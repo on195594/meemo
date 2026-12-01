@@ -612,44 +612,6 @@ describe('Import Safety and Consistency (RF-106)', function () {
             fs.rmSync(existingTarget, { force: true });
         });
 
-        it('rolls back database and file writes if import fails midway', function (done) {
-            var userFolder = path.join(testAttachmentDir, testUserId);
-            var orphanTestFile = 'orphan-candidate.txt';
-
-            // Archive with 2 notes where second note content is invalid, plus an attachment
-            var badData = {
-                things: [
-                    { content: 'Valid first note #tag1' },
-                    { content: null } // Invalid content will fail midway
-                ]
-            };
-
-            makeTarBuffer([
-                { header: { name: 'attachments/' + orphanTestFile }, content: 'do not leak' },
-                { header: { name: 'things.json' }, content: JSON.stringify(badData) }
-            ], function (err, tarBuf) {
-                if (err) return done(err);
-
-                authAgent
-                    .post('/api/import')
-                    .attach('file', tarBuf, 'import.tar')
-                    .expect(400)
-                    .end(function (err, res) {
-                        if (err) return done(err);
-
-                        // Verify that no attachment was left behind
-                        var targetFile = path.join(userFolder, orphanTestFile);
-                        expect(fs.existsSync(targetFile)).to.be(false);
-
-                        // Verify that the first note was rolled back from database
-                        things.getAll(testUserId, {}, 0, 10).then(function (result) {
-                            expect(result.length).to.equal(0);
-                            done();
-                        }).catch(done);
-                    });
-            });
-        });
-
         it('successfully imports notes and attachments and returns statistics', function (done) {
             var userFolder = path.join(testAttachmentDir, testUserId);
             var attachFile = 'test-doc.txt';

@@ -27,12 +27,10 @@ describe('Attachment Authorization (RF-104)', function () {
 
     var alicePrivateThingId;
     var alicePublicThingId;
-    var bobPrivateThingId;
 
     var alicePrivateFile = 'alice_secret_doc.txt';
     var alicePublicFile = 'alice_public_banner.txt';
     var aliceOrphanFile = 'alice_orphan_data.txt';
-    var bobPrivateFile = 'bob_secret_notes.txt';
 
     before(async function () {
         previousDb = config.db;
@@ -48,16 +46,13 @@ describe('Attachment Authorization (RF-104)', function () {
         await users.create('alice', 'alice@example.com', 'Alice', 'Password123!');
         await users.create('bob', 'bob@example.com', 'Bob', 'Password123!');
 
-        // Create storage folders and files
+        // Create storage folder and files
         var aliceDir = path.join(testAttachmentDir, 'alice');
-        var bobDir = path.join(testAttachmentDir, 'bob');
         fs.mkdirSync(aliceDir, { recursive: true });
-        fs.mkdirSync(bobDir, { recursive: true });
 
         fs.writeFileSync(path.join(aliceDir, alicePrivateFile), 'Alice Private Secret');
         fs.writeFileSync(path.join(aliceDir, alicePublicFile), 'Alice Public Content');
         fs.writeFileSync(path.join(aliceDir, aliceOrphanFile), 'Alice Orphan Unlinked');
-        fs.writeFileSync(path.join(bobDir, bobPrivateFile), 'Bob Private Secret');
 
         // Create notes for Alice: one private, one public
         var privAttach = [{ identifier: alicePrivateFile, fileName: 'secret.txt', type: 'unknown' }];
@@ -70,11 +65,6 @@ describe('Attachment Authorization (RF-104)', function () {
         // Make it public
         await logic.put('alice', t2Id, 'Alice public note', pubAttach, true, false, false, false, undefined, thing2.revision);
         alicePublicThingId = t2Id;
-
-        // Create private note for Bob
-        var bobAttach = [{ identifier: bobPrivateFile, fileName: 'bob.txt', type: 'unknown' }];
-        var thing3 = await logic.add('bob', 'Bob private note', bobAttach);
-        bobPrivateThingId = thing3._id.toString();
 
         // Set up authenticated agents
         aliceAgent = request.agent(app);

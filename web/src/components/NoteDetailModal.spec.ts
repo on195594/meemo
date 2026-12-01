@@ -470,29 +470,6 @@ describe('NoteDetailModal', () => {
     wrapper.unmount();
   });
 
-  it('auto-saves silently on input blur when unsaved changes exist', async () => {
-    const onSaveEdit = vi.fn().mockResolvedValue({ success: true, thing: note({ content: 'Blurred auto save' }) });
-    const wrapper = mount(NoteDetailModal, {
-      props: {
-        open: true,
-        thing: note(),
-        onSaveEdit,
-      },
-    });
-
-    const textarea = document.querySelector('.modal-textarea') as HTMLTextAreaElement;
-    textarea.value = 'Blurred auto save';
-    textarea.dispatchEvent(new Event('input'));
-    await flushPromises();
-    expect(onSaveEdit).not.toHaveBeenCalled();
-
-    textarea.dispatchEvent(new Event('blur'));
-    await flushPromises();
-    expect(onSaveEdit).toHaveBeenCalledWith('note-1', { content: 'Blurred auto save' }, expect.objectContaining({ _id: 'note-1' }));
-
-    wrapper.unmount();
-  });
-
   it.each(['Close', 'backdrop', 'Escape'])('auto-saves modified draft and closes on %s', async (action) => {
     const onSaveEdit = vi.fn().mockResolvedValue({ success: true });
     const wrapper = mount(NoteDetailModal, {

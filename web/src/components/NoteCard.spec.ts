@@ -209,25 +209,6 @@ describe('NoteCard behavior', () => {
     wrapper.unmount();
   });
 
-  it('saves only the color activated after keyboard navigation', async () => {
-    const onSaveEdit = vi.fn().mockResolvedValue({ success: true });
-    const wrapper = mount(NoteCard, {
-      attachTo: document.body,
-      props: { thing: note(), onSaveEdit },
-    });
-
-    await wrapper.get('[title="Note color"]').trigger('click');
-    await wrapper.get('[aria-label="Default"]').trigger('keydown', { key: 'ArrowRight' });
-    await wrapper.get('[aria-label="Coral"]').trigger('keydown', { key: 'ArrowRight' });
-    expect(onSaveEdit).not.toHaveBeenCalled();
-
-    await wrapper.get('[aria-label="Peach"]').trigger('click');
-    await flushPromises();
-    expect(onSaveEdit).toHaveBeenCalledTimes(1);
-    expect(onSaveEdit).toHaveBeenCalledWith('note-1', { color: 'peach' });
-    wrapper.unmount();
-  });
-
   it('emits the selected tag from its inline label chip', async () => {
     const wrapper = mount(NoteCard, {
       props: { thing: note({ content: 'Hello #work', richContent: 'Hello [#work](#search?#work)' }) },

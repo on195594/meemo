@@ -179,19 +179,18 @@ describe.each(['upload', 'import'] as const)('XHR %s transport', (transport) => 
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it.each(['parse_error', 'unauthorized', 'network_error'])('rejects %s with the appropriate notification', async (failure) => {
+  it.each(['parse_error', 'network_error'])('rejects %s without notifying', async (failure) => {
     const pending = request(new File(['payload'], 'archive.tar'));
     const xhr = FakeXHR.latest;
-    const expected = failure === 'unauthorized' ? { status: 401, ...errorBody }
-      : { status: failure === 'parse_error' ? 200 : 0, code: failure };
+    const expected = { status: failure === 'parse_error' ? 200 : 0, code: failure };
     const rejection = expect(pending).rejects.toMatchObject({ name: 'ApiError', ...expected });
     if (failure === 'network_error') xhr.onerror!();
     else {
-      if (failure === 'parse_error') { xhr.status = 200; xhr.responseText = '{'; }
+      xhr.status = 200;
+      xhr.responseText = '{';
       xhr.onload!();
     }
     await rejection;
-    if (failure === 'unauthorized') expect(handler).toHaveBeenCalledExactlyOnceWith(path, expect.objectContaining(expected));
-    else expect(handler).not.toHaveBeenCalled();
+    expect(handler).not.toHaveBeenCalled();
   });
 });

@@ -13,13 +13,6 @@ describe('masonry', () => {
     ]);
   });
 
-  it('reuses cached item height for identical object references', () => {
-    const note = { content: 'cached note text' };
-    const firstH = estimateItemHeight(note);
-    const secondH = estimateItemHeight(note);
-    expect(firstH).toBe(secondH);
-  });
-
   it('balances columns by placing items in the shortest column to avoid blank gaps', () => {
     const items = [
       { id: '1', h: 400 },

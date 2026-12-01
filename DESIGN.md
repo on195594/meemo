@@ -46,7 +46,7 @@ typography:
     fontSize: "0.8125rem"
 rounded:
   none: "0px"
-  xs: "4px"
+  xs: "6px"
   sm: "8px"
   control: "10px"
   md: "12px"
@@ -70,10 +70,10 @@ components:
     rounded: "{rounded.md}"
     padding: "16px 18px"
   search-pill:
-    backgroundColor: "{colors.surface-container-low}"
+    backgroundColor: "{colors.surface-container-high}"
     textColor: "{colors.on-surface}"
-    rounded: "{rounded.control}"
-    padding: "0 6px"
+    rounded: "{rounded.md}"
+    padding: "0 6px 0 4px"
 ---
 
 # Design System
@@ -93,11 +93,12 @@ Light and dark themes are declared on `:root[data-theme="dark"]` and `@media (pr
 - `keep-snackbar`: `#141923` (Light) / `#ecf0f6` (Dark): high-contrast snackbar surface.
 - `surface`: `#f6f7f9` (Light) / `#0e1117` (Dark): stone-mist workspace canvas.
 - `surface-container`: `#ffffff` (Light) / `#161b24` (Dark): default cards, dialogs, and popovers.
-- `surface-container-low`: `#edf0f5` (Light) / `#1b222e` (Dark): recessed inputs, search field, and segmented tabs.
-- `surface-container-high`: `#e8ecf2` (Light) / `#1f2735` (Dark): hover fills and elevated chrome surfaces.
+- `surface-container-low`: `#edf0f5` (Light) / `#1b222e` (Dark): recessed inputs and segmented tabs.
+- `surface-container-high`: `#e8ecf2` (Light) / `#1f2735` (Dark): search field, hover fills, and elevated chrome surfaces.
 - `on-surface`: `#141923` (Light) / `#ecf0f6` (Dark): primary reading text.
 - `on-surface-variant`: `#505a6b` (Light) / `#94a0b4` (Dark): secondary metadata, placeholders, and rest-state icons; overridden on tinted cards for >= 4.6:1 contrast.
-- `outline-variant` / `note-border-color`: `#dce2ea` (Light) / `#293242` (Dark): 1px card hairlines and dividers. Tinted notes use `--note-tinted-border` (`9%` / `11%` translucent edge).
+- `outline`: `#737f93` (Light) / `#66748c` (Dark): form input borders, blockquote borders, and default color swatch ring.
+- `outline-variant` / `note-border-color`: `#dce2ea` (Light) / `#293242` (Dark): 1px card hairlines and dividers; `--note-border-hover` (`#b6c1d1` Light / `#404e66` Dark) on resting card/composer hover. Tinted notes use `--note-tinted-border` (`9%` / `11%` translucent edge).
 
 ### 12-Color Note Palette
 Note fills are read with `--md-sys-color-on-surface` (Light / Dark hexes):
@@ -110,21 +111,22 @@ Two type families across the interface with zero external CDN requests: system s
 Body sizes use three steps with a `13px` minimum floor:
 - Headings (`--text-heading`): `1.0625rem` (`17px`, weight 600)
 - Body & Controls (`--text-body`): `0.9375rem` (`15px`, weight 400/500)
+- Editable Inputs (`--text-input`): `var(--text-body)` (`15px`) on desktop, bumped to `1rem` (`16px`) under `<= 767px` or `pointer: coarse` to prevent iOS Safari focus zoom
 - Secondary metadata, inline code & tags (`--text-sm`): `0.8125rem` (`13px`)
 - Exempt scales: navbar wordmark (`--text-brand`: `1.25rem` / `20px`) and guest hero display (`--text-display`: `clamp(2.75rem, 6vw, 4.75rem)`)
 
 ## Layout
 
-- **Header bar**: `64px` full width. Translucent mist surface (`backdrop-filter: blur(12px)`) with a `1px` bottom hairline in signed-in workspace mode; transparent borderless header in guest mode transitioning smoothly when scrolled (`.is-scrolled`). Includes hamburger, architectural brand mark + wordmark, search box (max `680px`, `10px` radius, subtle border + focus ring), grid/list toggle, theme toggle, and user menu.
+- **Header bar**: `64px` full width. Translucent mist surface (`backdrop-filter: blur(14px)`, or `blur(16px)` with custom background) with a `1px` bottom hairline in signed-in workspace mode; transparent borderless header on guest root (`/`) transitioning smoothly when scrolled (`.is-scrolled`). Includes hamburger, architectural brand mark + wordmark, search box (max `640px`, `12px` radius, subtle border + focus ring), grid/list toggle, theme toggle, and user menu.
 - **Sidebar**: Notes, Archive, Trash (`tag` / `archived` / `deleted` route queries). Desktop: `72px` icon rail (hover peek) or remembered `248px` expanded sidebar with `10px` inset nav rows; `< 768px`: modal overlay drawer with focus trap and Escape/scrim dismissal.
-- **Masonry grid**: `268px` cards with `20px` gaps (switching to flexible `>= 160px` columns / `10px` gaps when stream `< 600px`), placing items into the shortest column from bounded height estimates (`web/src/utils/masonry.ts`); ties break left-to-right. List view uses a centered `620px` column.
+- **Masonry grid**: `268px` cards with `20px` gaps (switching to flexible `>= 160px` columns / `10px` gaps when stream `< 600px`), placing items into the shortest column using measured card heights with bounded `estimateItemHeight` fallback (`web/src/utils/masonry.ts`); ties break left-to-right. List view uses a centered `640px` column (`760px` in wide mode).
 - **Composer**: `620px` centered; collapsed quick actions or expanded title/body/toolbar with cobalt focus border; saves non-empty drafts on Close/Escape/outside click (retains draft on error and across tab switches).
-- **Modals & snackbar**: Note dialog `min(660px, 100%)` (full screen `< 600px`), auth `440px`, import `480px`, settings `500px`, cheatsheet `560px` — all sharing `20px` corner radius and `--keep-shadow-dialog`. Bottom-left snackbar auto-dismisses (`6s` with Undo, `3s` otherwise).
+- **Modals & snackbar**: Note dialog `min(660px, 100%)` (`16px` corner radius, full screen `< 600px`), and utility dialogs — auth `440px`, import `480px`, settings `500px`, cheatsheet `560px` (`20px` corner radius) — sharing `--keep-shadow-dialog`. Bottom-left snackbar auto-dismisses (`6s` with Undo, `3s` otherwise).
 
 ## Elevation & shapes
 
 - **Elevation**: Resting default cards use `--note-border-color` + `--keep-shadow-rest`; `--keep-shadow-hover` lifts hovered/focused cards (`translateY(-2px)`) and active composer; `--keep-shadow-raised` for focused composer and peeking rail; `--keep-shadow-dialog` for dialogs, action panels, popovers, batch bar, and mobile drawer.
-- **Shapes**: `--keep-card-radius` (`12px`) for cards, composer, action menus, and color popovers; `10px` for buttons, inputs, search field, and sidebar nav items; `20px` (`--md-sys-shape-corner-lg` / modal cards) for note detail and utility dialogs; `9999px` (`full`) for user avatars and color swatches.
+- **Shapes**: `--keep-card-radius` (`12px` / `--md-sys-shape-corner-md`) for cards, composer, search field, action menus, and color popovers; `10px` for buttons, inputs, user avatars, and sidebar nav items; `16px` (`--md-sys-shape-corner-lg`) for the note detail dialog; `20px` (`--md-sys-shape-corner-xl` / modal cards) for utility dialogs; `9999px` (`full`) for color swatches, selection checks, and attachment chips.
 
 ## Components
 

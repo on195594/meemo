@@ -13,15 +13,12 @@ var config = require('../config.js');
 var things = require('../database/things.js');
 var thingService = require('../services/thing-service.js');
 var settings = require('../database/settings.js');
-var appModule = require('../../app.js');
-var createApp = appModule.createApp;
 
 describe('Unified Collections Model (RF-204)', function () {
     this.timeout(20000);
 
     var dbClient;
     var db;
-    var app;
 
     before(async function () {
         this.timeout(20000);
@@ -37,7 +34,6 @@ describe('Unified Collections Model (RF-204)', function () {
         // Ensure indexes on unified collections
         await things.ensureIndexes();
         await settings.ensureIndexes();
-        app = createApp({ sessionMemory: true });
     });
 
     after(async function () {

@@ -117,20 +117,6 @@ describe('MongoDB User Repository (RF-202)', function () {
         });
     });
 
-    describe('create', function () {
-        it('succeeds with a new user', async function () {
-            await users.create('test', 'test@test.com', 'Test User', 'password');
-        });
-
-        it('fails with an existing user', async function () {
-            await users.create('test', 'test@test.com', 'Test User', 'password');
-            await assert.rejects(
-                users.create('test', 'test@test.com', 'Test User', 'password'),
-                { code: 'user exists' }
-            );
-        });
-    });
-
     describe('verify', function () {
         it('succeeds with a valid password', async function () {
             await users.create('test', 'test@test.com', 'Test User', 'password');

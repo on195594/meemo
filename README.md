@@ -4,7 +4,7 @@ Meemo is a self-hosted manager for notes, ideas, links, bookmarks, and tasks bac
 
 ## Features
 
-- Google Keep-inspired card stream and expanded note editor with 12-color theming, checklists, hashtags, wikilinks, and auto-save
+- Atelier Index masonry/list card stream and expanded note editor with 12-color theming, checklists, hashtags, wikilinks, and auto-save
 - Fast 4,000-char / 40-line list previews with MongoDB `$text` search and relevance scoring
 - Attachments, archive, pinned notes, note duplication ("Make a copy"), public sharing/RSS, private links, and reversible Trash
 - Portable `.tar` import/export containing JSON notes and attachment files
