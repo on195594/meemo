@@ -1,5 +1,5 @@
 <template>
-  <div class="notes-view" :class="{ 'is-wide': settings.wide, 'is-selecting': isSelectionMode }">
+  <div class="notes-view" :class="{ 'is-wide': settings.wide, 'is-selecting': isSelectionMode, 'is-guest': !isAuthenticated }">
     <!-- Unauthenticated View States -->
     <template v-if="!isAuthenticated">
       <div v-if="authLoading" class="loading-state">
@@ -7,25 +7,54 @@
         <p>Loading Meemo...</p>
       </div>
 
-      <!-- First-User Setup Prompt -->
-      <div v-else-if="isFirstUser" class="auth-hero first-user-hero">
-        <div class="hero-icon"><UiIcon name="note" /></div>
-        <h1>Welcome to Meemo</h1>
-        <p>No user account exists yet. Create your administrator account to start writing and organizing your thoughts.</p>
-        <button type="button" class="hero-btn primary" @click="triggerAuthModal('register')">
-          Create Administrator Account
-        </button>
-      </div>
-
-      <!-- General Sign In Prompt -->
-      <div v-else class="auth-hero login-hero">
-        <div class="hero-icon"><UiIcon name="lock" /></div>
-        <h1>Sign In to Meemo</h1>
-        <p>Log in with your credentials to access your notes, attachments, and settings.</p>
-        <button type="button" class="hero-btn primary" @click="triggerAuthModal('login')">
-          Log In
-        </button>
-      </div>
+      <!-- Guest Welcome / Sign In Prompt -->
+      <section
+        v-else
+        class="auth-hero"
+        :class="isFirstUser ? 'first-user-hero' : 'login-hero'"
+        :aria-labelledby="isFirstUser ? 'welcome-heading' : 'signin-heading'"
+      >
+        <div class="hero-copy">
+          <template v-if="isFirstUser">
+            <h1 id="welcome-heading">Welcome to Meemo</h1>
+            <p>Create your administrator account to capture markdown notes, checklists, and files in a calm workspace.</p>
+            <button type="button" class="hero-btn primary" @click="triggerAuthModal('register')">
+              Create Administrator Account
+            </button>
+          </template>
+          <template v-else>
+            <h1 id="signin-heading">Quiet space for your notes</h1>
+            <p>Sign in to open your markdown notes, checklists, attachments, and personal stream.</p>
+            <button type="button" class="hero-btn primary" @click="triggerAuthModal('login')">
+              Log In
+            </button>
+          </template>
+        </div>
+        <div class="hero-stage" aria-hidden="true">
+          <div class="stage-sheet sheet-left">
+            <div class="sheet-title-bar"></div>
+            <div class="sheet-line w-85"></div>
+            <div class="sheet-line w-60"></div>
+            <div class="sheet-checks">
+              <span class="sheet-check checked"></span><span class="sheet-line w-70"></span>
+              <span class="sheet-check"></span><span class="sheet-line w-55"></span>
+            </div>
+          </div>
+          <div class="stage-sheet sheet-center">
+            <div class="sheet-title-bar wide"></div>
+            <div class="sheet-line w-90"></div>
+            <div class="sheet-line w-75"></div>
+            <div class="sheet-line w-45"></div>
+            <div class="sheet-divider"></div>
+            <div class="sheet-line w-65"></div>
+          </div>
+          <div class="stage-sheet sheet-right">
+            <div class="sheet-title-bar"></div>
+            <div class="sheet-line w-80"></div>
+            <div class="sheet-line w-50"></div>
+          </div>
+        </div>
+      </section>
     </template>
 
     <!-- Authenticated Notes Workspace -->
@@ -280,12 +309,12 @@ const viewTitle = computed(() => {
 
 const useListLayout = computed(() => viewMode.value === 'list' || typeof ResizeObserver === 'undefined');
 const gridWidth = computed(() => {
-  if (useListLayout.value) return '600px';
+  if (useListLayout.value) return settings.value.wide ? '760px' : '640px';
   if (isCompact.value) return '100%';
-  return `${columnCount.value * 240 + (columnCount.value - 1) * 16}px`;
+  return `${columnCount.value * 268 + (columnCount.value - 1) * 20}px`;
 });
 
-// Column count follows the stream width; Keep uses 240px cards (160px on phones).
+// Column count follows the stream width; desktop uses 268px sheets (160px on phones).
 const streamRef = ref<HTMLElement | null>(null);
 const streamWidth = ref(0);
 let resizeObserver: ResizeObserver | null = null;
@@ -293,7 +322,7 @@ let resizeObserver: ResizeObserver | null = null;
 const isCompact = computed(() => streamWidth.value > 0 && streamWidth.value < 600);
 const columnCount = computed(() => {
   if (useListLayout.value) return 1;
-  return columnCountFor(streamWidth.value, isCompact.value ? 160 : 240, isCompact.value ? 8 : 16);
+  return columnCountFor(streamWidth.value, isCompact.value ? 160 : 268, isCompact.value ? 10 : 20);
 });
 
 const categorizedThings = computed(() => {
@@ -310,7 +339,7 @@ const categorizedThings = computed(() => {
 const pinnedThings = computed(() => categorizedThings.value.pinned);
 const otherThings = computed(() => categorizedThings.value.other);
 const measuredHeights = shallowRef<Record<string, number>>({});
-const masonryGap = computed(() => (isCompact.value ? 8 : 16));
+const masonryGap = computed(() => (isCompact.value ? 10 : 20));
 function cardHeight(item: Thing): number {
   return measuredHeights.value[item._id] || estimateItemHeight(item);
 }
@@ -321,19 +350,19 @@ function cardPlacementStyle(entry: MasonryPlacement<Thing>): CSSProperties | und
   if (useListLayout.value) return undefined;
   if (isCompact.value) {
     const n = columnCount.value;
-    const widthExpr = `calc((100% - ${(n - 1) * 8}px) / ${n})`;
+    const widthExpr = `calc((100% - ${(n - 1) * 10}px) / ${n})`;
     return {
       position: 'absolute',
       top: `${entry.top}px`,
       width: widthExpr,
-      left: `calc(${entry.column} * (${widthExpr} + 8px))`,
+      left: `calc(${entry.column} * (${widthExpr} + 10px))`,
     };
   }
   return {
     position: 'absolute',
     top: `${entry.top}px`,
-    left: `${entry.column * 256}px`,
-    width: '240px',
+    left: `${entry.column * 288}px`,
+    width: '268px',
   };
 }
 
@@ -784,7 +813,11 @@ onUnmounted(() => {
 
 <style scoped>
 .notes-view {
-  padding: 32px 16px 96px;
+  padding: 28px 24px 96px;
+}
+
+.notes-view.is-guest {
+  padding: 0 24px 72px;
 }
 
 .notes-view.is-selecting {
@@ -805,7 +838,7 @@ onUnmounted(() => {
   position: relative;
   width: 100%;
   height: 3px;
-  background-color: var(--md-sys-color-surface-container-high, rgba(0, 0, 0, 0.08));
+  background-color: var(--md-sys-color-surface-container-high);
   overflow: hidden;
   border-radius: 2px;
   margin-bottom: 0.75rem;
@@ -819,7 +852,7 @@ onUnmounted(() => {
   width: 40%;
   background-color: var(--md-sys-color-primary);
   border-radius: 2px;
-  animation: search-indeterminate 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: search-indeterminate 1.2s var(--md-sys-motion-easing) infinite;
 }
 
 @keyframes search-indeterminate {
@@ -833,7 +866,7 @@ onUnmounted(() => {
 
 .notes-card-list.is-refreshing {
   opacity: 0.75;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -846,8 +879,9 @@ onUnmounted(() => {
 
 .loading-state {
   text-align: center;
-  padding: 3rem 1rem;
+  padding: 4rem 1rem;
   color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--text-body);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -855,9 +889,9 @@ onUnmounted(() => {
 }
 
 .spinner {
-  width: 28px;
-  height: 28px;
-  border: 3px solid var(--md-sys-color-outline-variant);
+  width: 26px;
+  height: 26px;
+  border: 2.5px solid var(--md-sys-color-outline-variant);
   border-top-color: var(--md-sys-color-primary);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -867,69 +901,182 @@ onUnmounted(() => {
   to { transform: rotate(360deg); }
 }
 
+/* Guest opening stage: bleeds behind the borderless top nav to y = 0 */
 .auth-hero {
-  text-align: center;
-  max-width: 560px;
-  margin: 3rem auto 0;
-  padding: 2.5rem 1.5rem;
-  background: var(--md-sys-color-surface-container);
-  border-radius: 12px;
-  border: 1px solid var(--md-sys-color-outline-variant);
-  box-shadow: var(--md-sys-elevation-2);
+  position: relative;
+  margin: -64px -24px 0;
+  padding: calc(64px + clamp(2.25rem, 6vh, 4.5rem)) 24px 2rem;
+  min-height: calc(100dvh - 16px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
+  justify-content: center;
+  gap: clamp(2.5rem, 5vh, 3.75rem);
+  text-align: center;
+  background: radial-gradient(
+    ellipse 78% 52% at 50% 0%,
+    color-mix(in srgb, var(--md-sys-color-primary) 11%, transparent),
+    transparent 72%
+  );
+  overflow: hidden;
 }
 
-.hero-icon .ui-icon {
-  width: 2.5rem;
-  height: 2.5rem;
-  color: var(--md-sys-color-primary);
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.125rem;
+  max-width: min(820px, 100%);
 }
 
 .auth-hero h1 {
-  font-size: 1.5rem;
+  font-size: var(--text-display);
+  font-weight: 700;
+  line-height: 1.0;
+  letter-spacing: -0.035em;
   color: var(--md-sys-color-on-surface);
-  margin: 0;
+  max-width: 16ch;
 }
 
 .auth-hero p {
   color: var(--md-sys-color-on-surface-variant);
-  max-width: 480px;
-  font-size: 1rem;
+  max-width: 44ch;
+  font-size: var(--text-body);
+  line-height: 1.6;
 }
 
 .hero-btn {
-  padding: 0.65rem 1.5rem;
-  border-radius: 6px;
-  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 28px;
+  border-radius: 10px;
+  font-size: var(--text-body);
   font-weight: 600;
   border: none;
   cursor: pointer;
-  transition: background-color var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing);
-  margin-top: 0.5rem;
+  margin-top: 0.375rem;
+  transition: transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              box-shadow var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .hero-btn.primary {
   background-color: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
+  box-shadow: var(--keep-shadow-rest);
 }
 
 .hero-btn.primary:hover {
-  opacity: 0.9;
+  transform: translateY(-1px);
+  box-shadow: var(--keep-shadow-hover);
 }
 
+.hero-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 280px) minmax(0, 220px);
+  align-items: end;
+  gap: 18px;
+  width: min(760px, 100%);
+  padding-top: 0.5rem;
+}
+
+.stage-sheet {
+  border-radius: var(--keep-card-radius);
+  padding: 18px;
+  border: 1px solid var(--note-tinted-border);
+  box-shadow: var(--keep-shadow-raised);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stage-sheet.sheet-left {
+  background-color: var(--note-color-fog);
+  transform: translateY(-8px);
+}
+
+.stage-sheet.sheet-center {
+  background-color: var(--note-color-default);
+  border-color: var(--note-border-color);
+  padding: 22px;
+  min-height: 188px;
+}
+
+.stage-sheet.sheet-right {
+  background-color: var(--note-color-mint);
+  transform: translateY(-4px);
+}
+
+.sheet-title-bar {
+  width: 52%;
+  height: 10px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 22%, transparent);
+  margin-bottom: 4px;
+}
+
+.sheet-title-bar.wide {
+  width: 64%;
+  height: 12px;
+  background: color-mix(in srgb, var(--md-sys-color-primary) 38%, var(--md-sys-color-on-surface) 18%);
+}
+
+.sheet-line {
+  height: 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
+}
+
+.sheet-line.w-90 { width: 90%; }
+.sheet-line.w-85 { width: 85%; }
+.sheet-line.w-80 { width: 80%; }
+.sheet-line.w-75 { width: 75%; }
+.sheet-line.w-70 { width: 70%; }
+.sheet-line.w-65 { width: 65%; }
+.sheet-line.w-60 { width: 60%; }
+.sheet-line.w-55 { width: 55%; }
+.sheet-line.w-50 { width: 50%; }
+.sheet-line.w-45 { width: 45%; }
+
+.sheet-divider {
+  height: 1px;
+  background: var(--md-sys-color-outline-variant);
+  margin: 4px 0;
+}
+
+.sheet-checks {
+  display: grid;
+  grid-template-columns: 12px 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.sheet-check {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1.5px solid color-mix(in srgb, var(--md-sys-color-on-surface) 32%, transparent);
+}
+
+.sheet-check.checked {
+  background: var(--md-sys-color-primary);
+  border-color: var(--md-sys-color-primary);
+}
 
 /* Search results banner */
 .active-filter-bar {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 1rem;
-  max-width: 600px;
-  margin: 0 auto 1.5rem;
-  font-size: var(--md-sys-typescale-body-medium);
+  max-width: 640px;
+  margin: 0 auto 1.25rem;
+  padding: 0.5rem 0.25rem;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  font-size: var(--text-body);
   color: var(--md-sys-color-on-surface-variant);
 }
 
@@ -941,12 +1088,14 @@ onUnmounted(() => {
   min-height: 36px;
   padding: 0 0.75rem;
   border: none;
-  border-radius: var(--md-sys-shape-corner-xs);
+  border-radius: var(--md-sys-shape-corner-sm);
   background: none;
-  color: var(--md-sys-color-on-surface);
-  font-size: var(--md-sys-typescale-label-large);
-  font-weight: 500;
+  color: var(--md-sys-color-primary);
+  font-size: var(--text-body);
+  font-weight: 600;
   cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .clear-all-link:hover {
@@ -954,15 +1103,16 @@ onUnmounted(() => {
 }
 
 .error-banner {
-  max-width: 600px;
-  margin: 0 auto 1rem;
+  max-width: 640px;
+  margin: 0 auto 1.25rem;
   background: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
   padding: 0.75rem 1rem;
   border-radius: var(--keep-card-radius);
+  font-size: var(--text-body);
 }
 
-/* Keep-style snackbar */
+/* Snackbar */
 .snackbar {
   position: fixed;
   left: 24px;
@@ -974,40 +1124,30 @@ onUnmounted(() => {
   min-width: 288px;
   max-width: min(568px, calc(100vw - 48px));
   min-height: 48px;
-  padding: 6px 8px 6px 24px;
-  border-radius: 4px;
+  padding: 6px 10px 6px 18px;
+  border-radius: 10px;
   background: var(--keep-snackbar);
   color: var(--keep-on-snackbar);
-  font-size: var(--md-sys-typescale-body-medium);
-  box-shadow: 0 3px 5px -1px rgba(0, 0, 0, 0.2), 0 6px 10px 0 rgba(0, 0, 0, 0.14), 0 1px 18px 0 rgba(0, 0, 0, 0.12);
+  font-size: var(--text-body);
+  box-shadow: var(--keep-shadow-dialog);
 }
 
 .snackbar-text {
   flex: 1;
-  padding: 8px 0;
+  padding: 6px 0;
 }
 
 .snackbar-action {
   min-height: 36px;
   padding: 0 12px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--md-sys-shape-corner-xs);
   background: transparent;
   color: var(--keep-accent);
-  font-size: var(--md-sys-typescale-label-large);
-  font-weight: 500;
-  letter-spacing: 0.0178em;
+  font-size: var(--text-body);
+  font-weight: 600;
   cursor: pointer;
-}
-
-:root[data-theme="dark"] .snackbar-action {
-  color: #8a5a00;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .snackbar-action {
-    color: #8a5a00;
-  }
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .snackbar-action:hover,
@@ -1022,16 +1162,17 @@ onUnmounted(() => {
   width: 36px;
   height: 36px;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--md-sys-shape-corner-sm);
   background: transparent;
   color: inherit;
   cursor: pointer;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .snackbar-enter-active,
 .snackbar-leave-active {
   transition: transform var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing),
-              opacity var(--md-sys-motion-duration-medium) ease;
+              opacity var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing);
 }
 
 .snackbar-enter-from,
@@ -1046,7 +1187,7 @@ onUnmounted(() => {
   width: 100%;
 }
 
-/* Flat masonry: fixed 240px Keep columns, centered. */
+/* Flat masonry: 268px architectural sheets, centered. */
 .m3-notes-masonry {
   position: relative;
   width: 100%;
@@ -1057,51 +1198,70 @@ onUnmounted(() => {
 .m3-notes-masonry.is-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  max-width: 600px;
+  gap: 14px;
+  max-width: 640px;
+}
+
+.notes-view.is-wide .m3-notes-masonry.is-list {
+  max-width: 760px;
 }
 
 .m3-notes-masonry.is-list.is-compact {
-  gap: 8px;
+  gap: 10px;
 }
 
 .notes-section + .notes-section {
-  margin-top: 32px;
+  margin-top: 36px;
 }
 
 .section-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   max-width: var(--grid-width, 100%);
-  margin: 0 auto 8px;
-  padding-left: 12px;
-  font-size: var(--md-sys-typescale-label-small);
+  margin: 0 auto 14px;
+  padding-left: 2px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  line-height: 1rem;
-  text-transform: uppercase;
+  line-height: 1.3;
   color: var(--md-sys-color-on-surface-variant);
   user-select: none;
 }
 
+.section-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--md-sys-color-outline-variant);
+}
+
 .load-more-section {
   text-align: center;
-  padding: 1.5rem 0;
+  padding: 2rem 0 0.5rem;
 }
 
 .load-more-btn {
+  min-height: 42px;
   background-color: var(--md-sys-color-surface-container);
   border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: 8px;
-  padding: 0.6rem 1.5rem;
-  font-size: 0.9rem;
-  font-weight: 500;
-  color: var(--md-sys-color-primary);
+  border-radius: 10px;
+  padding: 0.55rem 1.5rem;
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
   cursor: pointer;
-  transition: all var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing);
+  box-shadow: var(--keep-shadow-rest);
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .load-more-btn:hover:not(:disabled) {
   background-color: var(--md-sys-color-primary-container);
   border-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary-container);
+  transform: translateY(-1px);
 }
 
 .load-more-btn:disabled {
@@ -1113,51 +1273,71 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 18vh 1.5rem 3rem;
+  padding: 16vh 1.5rem 3rem;
   text-align: center;
   color: var(--md-sys-color-on-surface-variant);
 }
 
 .empty-icon .ui-icon {
-  width: 120px;
-  height: 120px;
-  stroke-width: 1;
+  width: 72px;
+  height: 72px;
+  stroke-width: 1.2;
   margin-bottom: 1.25rem;
-  opacity: 0.25;
-  color: var(--md-sys-color-on-surface);
-}
-
-.empty-state h2 {
-  font-size: var(--md-sys-typescale-title-large);
-  font-weight: 400;
+  opacity: 0.35;
   color: var(--md-sys-color-on-surface-variant);
 }
 
-@media (max-width: 599px) {
-  .notes-view {
-    padding: 16px 8px 96px;
-  }
-
-  .snackbar {
-    left: 8px;
-    right: 8px;
-    bottom: max(8px, env(safe-area-inset-bottom));
-    min-width: 0;
-    max-width: none;
-  }
+.empty-state h2 {
+  font-size: var(--text-heading);
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 @media (max-width: 767px) {
+  .notes-view.is-guest {
+    padding: 0 16px 56px;
+  }
+
+  .auth-hero {
+    margin: -64px -16px 0;
+    padding: calc(64px + 2.5rem) 16px 2rem;
+    gap: 2.25rem;
+  }
+
+  .hero-stage {
+    grid-template-columns: 1fr;
+    max-width: 340px;
+  }
+
+  .stage-sheet.sheet-left,
+  .stage-sheet.sheet-right {
+    display: none;
+  }
+
   .workspace-title.is-named-view {
     position: static;
     width: auto;
     height: auto;
     overflow: visible;
     clip-path: none;
-    margin: 0 8px 16px;
-    font-size: var(--md-sys-typescale-title-large);
-    font-weight: 400;
-    color: var(--md-sys-color-on-surface-variant);
+    margin: 0 4px 16px;
+    font-size: var(--text-heading);
+    font-weight: 600;
+    color: var(--md-sys-color-on-surface);
+  }
+}
+
+@media (max-width: 599px) {
+  .notes-view {
+    padding: 16px 12px 96px;
+  }
+
+  .snackbar {
+    left: 10px;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    min-width: 0;
+    max-width: none;
   }
 }
 

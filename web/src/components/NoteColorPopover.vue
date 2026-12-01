@@ -102,8 +102,8 @@ function handleKeydown(event: KeyboardEvent, index: number) {
   background: var(--md-sys-color-surface-container);
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--keep-card-radius);
-  box-shadow: var(--keep-shadow-raised);
-  padding: 8px;
+  box-shadow: var(--keep-shadow-dialog);
+  padding: 10px;
   display: grid;
   grid-template-columns: repeat(4, var(--keep-control-size));
   gap: 4px;
@@ -114,12 +114,11 @@ function handleKeydown(event: KeyboardEvent, index: number) {
   width: var(--keep-control-size);
   height: var(--keep-control-size);
   border-radius: var(--md-sys-shape-corner-full);
-  /* The hit area grows on touch screens; the color remains 28px. */
   border: calc((var(--keep-control-size) - 28px) / 2) solid transparent;
   background-clip: content-box;
   cursor: v-bind('waitCursor && disabled ? "wait" : "pointer"');
   padding: 0;
-  box-shadow: inset 0 0 0 1px var(--md-sys-color-outline-variant);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--md-sys-color-on-surface) 16%, transparent);
   transition: transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
@@ -127,21 +126,17 @@ function handleKeydown(event: KeyboardEvent, index: number) {
   transform: scale(1.1);
 }
 
-/* Selection ring sits in the transparent border, 2px off the swatch */
 .color-swatch-btn.active {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: -4px;
 }
 
 .color-swatch-btn.is-default {
-  box-shadow: inset 0 0 0 2px var(--md-sys-color-outline-variant);
+  box-shadow: inset 0 0 0 1.5px var(--md-sys-color-outline);
 }
 
 .color-swatch-btn:focus-visible {
   outline: 2px solid var(--md-sys-color-on-surface);
   outline-offset: -2px;
 }
-
-
-
 </style>

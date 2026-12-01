@@ -130,10 +130,12 @@ defineExpose({ close });
   height: var(--keep-control-size);
   padding: 0;
   border: 0;
-  border-radius: var(--md-sys-shape-corner-full);
+  border-radius: 10px;
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
   cursor: pointer;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 .action-menu-trigger:hover:not(:disabled),
 .action-menu-trigger[aria-expanded="true"] {
@@ -142,10 +144,10 @@ defineExpose({ close });
 }
 .action-menu-trigger:active:not(:disabled) { background: var(--md-sys-state-pressed); }
 .action-menu-trigger:disabled { cursor: wait; opacity: 0.5; }
-.action-menu-trigger :deep(.ui-icon) { width: 20px; height: 20px; }
+.action-menu-trigger :deep(.ui-icon) { width: 18px; height: 18px; }
 .action-menu-panel {
   position: fixed;
-  min-width: min(200px, calc(100vw - 16px));
+  min-width: min(210px, calc(100vw - 16px));
   max-width: calc(100vw - 16px);
   max-height: calc(100dvh - 16px);
   overflow-y: auto;
@@ -154,23 +156,26 @@ defineExpose({ close });
   border-radius: var(--keep-card-radius);
   background: var(--md-sys-color-surface-container);
   color: var(--md-sys-color-on-surface);
-  box-shadow: var(--keep-shadow-raised);
+  box-shadow: var(--keep-shadow-dialog);
   z-index: 1100;
 }
 .action-menu-panel :deep([role="menuitem"]) {
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
+  gap: 10px;
+  width: calc(100% - 12px);
+  margin: 0 6px;
   min-height: var(--keep-control-size);
-  padding: 8px 16px;
+  padding: 8px 12px;
   border: 0;
+  border-radius: 8px;
   background: transparent;
   color: inherit;
   text-align: left;
   text-decoration: none;
-  font-size: var(--md-sys-typescale-label-large);
+  font-size: var(--text-body);
   cursor: pointer;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 .action-menu-panel :deep([role="menuitem"]:hover),
 .action-menu-panel :deep([role="menuitem"]:focus-visible) { background: var(--md-sys-state-hover); }

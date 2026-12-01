@@ -65,20 +65,20 @@ onMounted(async () => {
 <style scoped>
 .shared-note-view {
   max-width: 700px;
-  margin: 2rem auto;
-  padding: 1.5rem;
+  margin: 28px auto;
+  padding: 24px 20px;
 }
 .status-indicator {
   text-align: center;
   color: var(--md-sys-color-on-surface-variant);
-  font-size: var(--md-sys-typescale-body-medium);
-  margin-top: 2rem;
+  font-size: var(--text-body);
+  margin-top: 32px;
 }
 .error-banner {
   background: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
-  padding: 0.75rem 1rem;
-  border-radius: var(--md-sys-shape-corner-md);
-  font-size: var(--md-sys-typescale-body-medium);
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: var(--text-sm);
 }
 </style>

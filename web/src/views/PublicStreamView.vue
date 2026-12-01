@@ -99,39 +99,42 @@ onMounted(async () => {
 .public-stream-view {
   max-width: 800px;
   margin: 0 auto;
-  padding: 1.5rem;
+  padding: 24px 20px;
 }
 .stream-header {
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
-  padding-bottom: 1rem;
-  margin-bottom: 1.5rem;
+  padding-bottom: 14px;
+  margin-bottom: 24px;
 }
 .stream-header h1 {
-  font-size: var(--md-sys-typescale-headline-small);
-  font-weight: 400;
+  font-size: var(--text-heading);
+  font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--md-sys-color-on-surface);
+  margin: 0;
 }
 .notes-list {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 16px;
 }
 .status-indicator {
   text-align: center;
   color: var(--md-sys-color-on-surface-variant);
-  font-size: var(--md-sys-typescale-body-medium);
-  margin-top: 2rem;
+  font-size: var(--text-body);
+  margin-top: 32px;
 }
 .error-banner {
   background: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
-  padding: 0.75rem 1rem;
-  border-radius: var(--md-sys-shape-corner-md);
-  font-size: var(--md-sys-typescale-body-medium);
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: var(--text-sm);
 }
 .empty-state {
   text-align: center;
   color: var(--md-sys-color-on-surface-variant);
-  margin-top: 3rem;
+  font-size: var(--text-body);
+  margin-top: 48px;
 }
 </style>

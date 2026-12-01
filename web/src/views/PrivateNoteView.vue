@@ -50,34 +50,35 @@ watch(() => String(route.params.thingId), loadThing, { immediate: true });
 <style scoped>
 .private-note-view {
   max-width: 700px;
-  margin: 2rem auto;
-  padding: 1.5rem;
+  margin: 28px auto;
+  padding: 24px 20px;
 }
 .status-indicator {
   text-align: center;
   color: var(--md-sys-color-on-surface-variant);
-  font-size: var(--md-sys-typescale-body-medium);
-  margin-top: 2rem;
+  font-size: var(--text-body);
+  margin-top: 32px;
 }
 .error-banner {
   background: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
-  padding: 0.75rem 1rem;
-  border-radius: var(--md-sys-shape-corner-md);
-  font-size: var(--md-sys-typescale-body-medium);
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: var(--text-sm);
 }
 .back-link {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
-  margin-bottom: 1rem;
-  padding: 0.25rem 0.75rem 0.25rem 0.5rem;
-  border-radius: var(--md-sys-shape-corner-full);
+  gap: 6px;
+  min-height: 38px;
+  margin-bottom: 16px;
+  padding: 4px 12px;
+  border-radius: 10px;
   color: var(--md-sys-color-primary);
-  font-size: var(--md-sys-typescale-label-large);
+  font-size: var(--text-body);
   font-weight: 500;
   text-decoration: none;
-  transition: background-color var(--md-sys-motion-duration-short) ease;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 .back-link:hover {
   background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);

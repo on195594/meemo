@@ -6,7 +6,7 @@
           {{ isFirstUser ? 'Create First Account' : (activeTab === 'login' ? 'Log In to Meemo' : 'Create Account') }}
         </h2>
         <button type="button" class="close-btn" @click="handleClose" aria-label="Close modal">
-          &times;
+          <UiIcon name="close" />
         </button>
       </header>
 
@@ -150,6 +150,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue';
+import UiIcon from './UiIcon.vue';
 import { useAuth } from '../composables/useAuth';
 
 const props = withDefaults(
@@ -305,10 +306,10 @@ async function handleRegister() {
   background: var(--md-sys-color-surface-container);
   color: var(--md-sys-color-on-surface);
   border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--md-sys-shape-corner-2xl);
+  border-radius: 20px;
   width: 100%;
   max-width: 440px;
-  box-shadow: var(--md-sys-elevation-3);
+  box-shadow: var(--keep-shadow-dialog);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -330,12 +331,13 @@ async function handleRegister() {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1.5rem 1rem 0.75rem 1.5rem;
+  padding: 20px 16px 12px 24px;
 }
 
 .modal-title {
-  font-size: var(--md-sys-typescale-headline-small);
-  font-weight: 400;
+  font-size: var(--text-heading);
+  font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--md-sys-color-on-surface);
   margin: 0;
 }
@@ -344,17 +346,20 @@ async function handleRegister() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   background: none;
   border: none;
-  font-size: 1.5rem;
-  line-height: 1;
   color: var(--md-sys-color-on-surface-variant);
   cursor: pointer;
-  border-radius: var(--md-sys-shape-corner-full);
-  transition: background-color var(--md-sys-motion-duration-short) ease,
-              color var(--md-sys-motion-duration-short) ease;
+  border-radius: 10px;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
+}
+
+.close-btn .ui-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .close-btn:hover {
@@ -363,90 +368,79 @@ async function handleRegister() {
 }
 
 .first-user-banner {
-  margin: 0.5rem 1.5rem 0.75rem;
-  padding: 0.75rem 1rem;
+  margin: 6px 24px 12px;
+  padding: 12px 14px;
   background-color: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
-  border-radius: var(--md-sys-shape-corner-md);
-  font-size: var(--md-sys-typescale-body-medium);
+  border-radius: 10px;
+  font-size: var(--text-body);
 }
 
 .tab-switcher {
   display: flex;
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
-  margin: 0 1.5rem;
+  gap: 4px;
+  padding: 4px;
+  margin: 4px 24px 0;
+  border-radius: 10px;
+  background-color: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .tab-btn {
   position: relative;
   flex: 1;
-  min-height: 48px;
-  background: none;
+  min-height: 40px;
+  background: transparent;
   border: none;
-  padding: 0.75rem;
-  font-size: var(--md-sys-typescale-title-small);
+  padding: 8px 12px;
+  font-size: var(--text-body);
   font-weight: 500;
   color: var(--md-sys-color-on-surface-variant);
   cursor: pointer;
-  border-radius: var(--md-sys-shape-corner-sm) var(--md-sys-shape-corner-sm) 0 0;
-  transition: background-color var(--md-sys-motion-duration-short) ease,
-              color var(--md-sys-motion-duration-short) ease;
+  border-radius: 7px;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              box-shadow var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .tab-btn:hover {
-  background: var(--md-sys-state-hover);
   color: var(--md-sys-color-on-surface);
 }
 
-/* M3 primary tab indicator: 3px, rounded top, grows from the center */
-.tab-btn::after {
-  content: '';
-  position: absolute;
-  left: 25%;
-  right: 25%;
-  bottom: -1px;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
-  background: var(--md-sys-color-primary);
-  transform: scaleX(0);
-  transition: transform var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing);
-}
-
 .tab-btn.active {
-  color: var(--md-sys-color-primary);
-}
-
-.tab-btn.active::after {
-  transform: scaleX(1);
+  background-color: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+  font-weight: 600;
+  box-shadow: var(--keep-shadow-rest);
 }
 
 .error-banner {
-  margin: 1rem 1.5rem 0;
-  padding: 0.625rem 1rem;
+  margin: 14px 24px 0;
+  padding: 10px 14px;
   background-color: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
-  border-radius: var(--md-sys-shape-corner-md);
-  font-size: var(--md-sys-typescale-body-medium);
+  border-radius: 10px;
+  font-size: var(--text-sm);
 }
 
 .auth-form {
-  padding: 1.25rem 1.5rem 1.5rem;
+  padding: 18px 24px 24px;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 16px;
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 6px;
 }
 
 .form-group label {
-  font-size: var(--md-sys-typescale-label-large);
+  font-size: var(--text-body);
   font-weight: 500;
-  color: var(--md-sys-color-on-surface-variant);
-  transition: color var(--md-sys-motion-duration-short) ease;
+  color: var(--md-sys-color-on-surface);
+  transition: color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .form-group:focus-within label {
@@ -454,52 +448,52 @@ async function handleRegister() {
 }
 
 .form-input {
-  min-height: 48px;
-  padding: 0.625rem 1rem;
+  min-height: 44px;
+  padding: 10px 14px;
   border: 1px solid var(--md-sys-color-outline);
-  border-radius: var(--md-sys-shape-corner-xs);
-  font-size: var(--md-sys-typescale-body-large);
-  background-color: transparent;
+  border-radius: 10px;
+  font-size: var(--text-input);
+  background-color: var(--md-sys-color-surface-container-low);
   color: var(--md-sys-color-on-surface);
   outline: none;
-  transition: border-color var(--md-sys-motion-duration-short) ease,
-              box-shadow var(--md-sys-motion-duration-short) ease;
+  transition: border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              box-shadow var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .form-input:hover {
   border-color: var(--md-sys-color-on-surface);
 }
 
-/* M3 outlined field focus: 2px primary stroke without layout shift */
 .form-input:focus,
 .form-input:focus-visible {
   outline: none;
+  background-color: var(--md-sys-color-surface-container);
   border-color: var(--md-sys-color-primary);
   box-shadow: inset 0 0 0 1px var(--md-sys-color-primary);
 }
 
 .field-hint {
-  font-size: var(--md-sys-typescale-body-small);
+  font-size: var(--text-sm);
   color: var(--md-sys-color-on-surface-variant);
 }
 
 .form-actions {
-  margin-top: 0.5rem;
+  margin-top: 6px;
 }
 
 .submit-btn {
   width: 100%;
-  min-height: 48px;
-  padding: 0.65rem 1.5rem;
+  min-height: 44px;
+  padding: 10px 20px;
   border: none;
-  border-radius: var(--md-sys-shape-corner-full);
-  font-size: var(--md-sys-typescale-label-large);
+  border-radius: 10px;
+  font-size: var(--text-body);
   font-weight: 600;
-  letter-spacing: 0.01em;
   cursor: pointer;
-  transition: box-shadow var(--md-sys-motion-duration-short) ease,
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
               transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
-              opacity var(--md-sys-motion-duration-short) ease;
+              opacity var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .submit-btn.primary {
@@ -508,16 +502,15 @@ async function handleRegister() {
 }
 
 .submit-btn.primary:hover:not(:disabled) {
-  box-shadow: var(--md-sys-elevation-1);
+  background-color: color-mix(in srgb, var(--md-sys-color-primary) 88%, var(--md-sys-color-on-surface));
 }
 
 .submit-btn.primary:active:not(:disabled) {
-  transform: scale(0.98);
-  box-shadow: none;
+  transform: scale(0.99);
 }
 
 .submit-btn:disabled {
-  opacity: 0.38;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 </style>

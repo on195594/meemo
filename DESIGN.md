@@ -1,129 +1,145 @@
 ---
 name: Meemo Design System
-description: Material Design 3 and Google Keep inspired visual system for Meemo
+description: Atelier Index visual system for Meemo (stone-mist paper, cobalt ink, and archival stationery sheets)
 colors:
-  primary: "#0b57d0"
+  primary: "#1d4ed8"
   on-primary: "#ffffff"
-  primary-container: "#d3e3fd"
-  on-primary-container: "#041e49"
-  secondary: "#535f70"
+  primary-container: "#e0e9fe"
+  on-primary-container: "#102a72"
+  secondary: "#475569"
   on-secondary: "#ffffff"
-  surface: "#ffffff"
-  on-surface: "#202124"
-  on-surface-variant: "#5f6368"
-  surface-container-low: "#f1f3f4"
+  surface: "#f6f7f9"
+  on-surface: "#141923"
+  on-surface-variant: "#505a6b"
+  surface-container-low: "#edf0f5"
   surface-container: "#ffffff"
-  surface-container-high: "#f1f3f4"
-  outline: "#747775"
-  outline-variant: "#e0e0e0"
-  error: "#ba1a1a"
-  error-container: "#ffdad6"
-  keep-accent: "#fbbc04"
-  keep-nav-active: "#feefc3"
-  keep-snackbar: "#323232"
-  note-coral: "#faafa8"
-  note-peach: "#f39f76"
-  note-sand: "#fff8b8"
-  note-mint: "#e2f6d3"
-  note-sage: "#b4ddd3"
-  note-fog: "#d4e4ed"
-  note-storm: "#aeccdc"
-  note-dusk: "#d3bfdb"
-  note-blossom: "#f6e2dd"
-  note-clay: "#e9e3d4"
-  note-chalk: "#efeff1"
+  surface-container-high: "#e8ecf2"
+  outline: "#737f93"
+  outline-variant: "#dce2ea"
+  error: "#c42b2b"
+  error-container: "#fdecec"
+  keep-accent: "#93c5fd"
+  keep-nav-active: "#e3ecfe"
+  keep-snackbar: "#141923"
+  note-coral: "#fce0dc"
+  note-peach: "#fce7d2"
+  note-sand: "#fbf3cc"
+  note-mint: "#ddf3e4"
+  note-sage: "#d3eceb"
+  note-fog: "#dcebf7"
+  note-storm: "#d3dff2"
+  note-dusk: "#e8dff5"
+  note-blossom: "#f7e1ea"
+  note-clay: "#ece6dc"
+  note-chalk: "#e9edf2"
 typography:
   body:
-    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif"
+    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif"
+    fontSize: "0.9375rem"
     fontWeight: 400
+  heading:
+    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif"
+    fontSize: "1.0625rem"
+    fontWeight: 600
+  mono:
+    fontFamily: "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Monaco, Consolas, monospace"
+    fontSize: "0.8125rem"
 rounded:
   none: "0px"
   xs: "4px"
   sm: "8px"
+  control: "10px"
   md: "12px"
   lg: "16px"
-  xl: "24px"
-  2xl: "28px"
+  modal: "20px"
   full: "9999px"
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
-    rounded: "{rounded.sm}"
-    padding: "8px 16px"
+    rounded: "{rounded.control}"
+    padding: "10px 20px"
   button-secondary:
-    backgroundColor: "{colors.surface-container-high}"
+    backgroundColor: "transparent"
     textColor: "{colors.on-surface}"
-    rounded: "{rounded.sm}"
-    padding: "8px 16px"
+    rounded: "{rounded.control}"
+    padding: "8px 18px"
   note-card:
     backgroundColor: "{colors.surface-container}"
     textColor: "{colors.on-surface}"
-    rounded: "{rounded.sm}"
-    padding: "12px 16px"
+    rounded: "{rounded.md}"
+    padding: "16px 18px"
   search-pill:
-    backgroundColor: "{colors.surface-container-high}"
+    backgroundColor: "{colors.surface-container-low}"
     textColor: "{colors.on-surface}"
-    rounded: "{rounded.sm}"
-    padding: "0 4px"
+    rounded: "{rounded.control}"
+    padding: "0 6px"
 ---
 
 # Design System
 
 ## Overview
 
-Meemo pairs Material Design 3 structural tokens with a Google Keep-inspired spatial note canvas: independent note cards in a responsive masonry layout, the 12-tone Keep color palette, 1px resting outlines with soft hover shadows, and keyboard-first focus/search ergonomics.
+Meemo uses the **Atelier Index** visual system: cool stone-mist workspace paper (`#f6f7f9`) paired with crisp white and tinted archival stationery sheets (`#ffffff` + 11 subtle fills), cobalt ink (`#1d4ed8` in light mode, `#7fb0ff` in dark mode), architectural 1px hairlines, and typographic clarity without decorative clutter.
 
 ## Colors
 
 Light and dark themes are declared on `:root[data-theme="dark"]` and `@media (prefers-color-scheme: dark)`. Custom background images apply `.has-custom-bg` canvas tinting for readable contrast.
 
 ### Structural tokens
-- `primary`: `#0b57d0` (Light) / `#a8c7fa` (Dark) — Links, focus rings, primary buttons, avatar.
-- `keep-accent`: `#fbbc04` — Snackbar Undo label (not used for focus rings; below 3:1 on white).
-- `keep-nav-active`: `#feefc3` (Light) / `#41331c` (Dark) — Active sidebar pill.
-- `keep-snackbar`: `#323232` (Light) / `#e8eaed` (Dark) — Snackbar surface.
-- `surface` / `surface-container`: `#ffffff` (Light) / `#202124` (Dark) — App canvas, default cards, dialogs.
-- `surface-container-high`: `#f1f3f4` (Light) / `#525355` (Dark) — Search box.
-- `on-surface`: `#202124` (Light) / `#e8eaed` (Dark) — Primary reading text.
-- `on-surface-variant`: `#5f6368` (Light) / `#9aa0a6` (Dark) — Secondary labels/icons; overridden on colored notes to 87% `on-surface` (min 4.6:1 contrast across all Keep fills).
-- `outline-variant` / `note-border-color`: `#e0e0e0` (Light) / `#5f6368` (Dark) — Default-card border and dividers (omitted on colored cards).
+- `primary`: `#1d4ed8` (Light) / `#7fb0ff` (Dark): primary actions, links, focus rings, active accents, and user monogram avatar.
+- `keep-accent`: `#93c5fd` (Light) / `#1d4ed8` (Dark): snackbar Undo accent.
+- `keep-nav-active`: `#e3ecfe` (Light) / `#1a2b4c` (Dark): active inset sidebar item.
+- `keep-snackbar`: `#141923` (Light) / `#ecf0f6` (Dark): high-contrast snackbar surface.
+- `surface`: `#f6f7f9` (Light) / `#0e1117` (Dark): stone-mist workspace canvas.
+- `surface-container`: `#ffffff` (Light) / `#161b24` (Dark): default cards, dialogs, and popovers.
+- `surface-container-low`: `#edf0f5` (Light) / `#1b222e` (Dark): recessed inputs, search field, and segmented tabs.
+- `surface-container-high`: `#e8ecf2` (Light) / `#1f2735` (Dark): hover fills and elevated chrome surfaces.
+- `on-surface`: `#141923` (Light) / `#ecf0f6` (Dark): primary reading text.
+- `on-surface-variant`: `#505a6b` (Light) / `#94a0b4` (Dark): secondary metadata, placeholders, and rest-state icons; overridden on tinted cards for >= 4.6:1 contrast.
+- `outline-variant` / `note-border-color`: `#dce2ea` (Light) / `#293242` (Dark): 1px card hairlines and dividers. Tinted notes use `--note-tinted-border` (`9%` / `11%` translucent edge).
 
 ### 12-Color Note Palette
 Note fills are read with `--md-sys-color-on-surface` (Light / Dark hexes):
-Default (`#ffffff` / `#202124`), Coral (`#faafa8` / `#77172e`), Peach (`#f39f76` / `#692b17`), Sand (`#fff8b8` / `#7c4a03`), Mint (`#e2f6d3` / `#264d3b`), Sage (`#b4ddd3` / `#0c625d`), Fog (`#d4e4ed` / `#256377`), Storm (`#aeccdc` / `#284255`), Dusk (`#d3bfdb` / `#472e5b`), Blossom (`#f6e2dd` / `#6c394f`), Clay (`#e9e3d4` / `#4b443a`), Chalk (`#efeff1` / `#232427`).
+Default (`#ffffff` / `#161b24`), Coral (`#fce0dc` / `#3f1c24`), Peach (`#fce7d2` / `#3d2419`), Sand (`#fbf3cc` / `#393017`), Mint (`#ddf3e4` / `#183328`), Sage (`#d3eceb` / `#153336`), Fog (`#dcebf7` / `#192f42`), Storm (`#d3dff2` / `#1e2942`), Dusk (`#e8dff5` / `#2d2240`), Blossom (`#f7e1ea` / `#3b2030`), Clay (`#ece6dc` / `#2e2a25`), Chalk (`#e9edf2` / `#202632`).
 
 ## Typography
 
-Multilingual system/CJK sans stack (`--md-sys-typescale-font`), monospace code (`--md-sys-typescale-font-mono`), and M3 type scale tokens in `web/src/styles/tokens.css`.
+Two type families across the interface with zero external CDN requests: system sans (`--md-sys-typescale-font`, with CJK fallbacks) for UI and reading prose, and system monospace (`--md-sys-typescale-font-mono`) reserved strictly for inline code, `<pre>` blocks, and technical endpoints. Numeric counters and timestamps use `font-variant-numeric: tabular-nums`.
+
+Body sizes use three steps with a `13px` minimum floor:
+- Headings (`--text-heading`): `1.0625rem` (`17px`, weight 600)
+- Body & Controls (`--text-body`): `0.9375rem` (`15px`, weight 400/500)
+- Secondary metadata, inline code & tags (`--text-sm`): `0.8125rem` (`13px`)
+- Exempt scales: navbar wordmark (`--text-brand`: `1.25rem` / `20px`) and guest hero display (`--text-display`: `clamp(2.75rem, 6vw, 4.75rem)`)
 
 ## Layout
 
-- **Header bar**: 64px full width, 1px bottom divider, hamburger, logo, search box (max 720px, 8px radius, focus shadow), grid/list toggle, theme toggle, avatar.
-- **Sidebar**: Notes, Archive, Trash (`tag` / `archived` / `deleted` route queries). Desktop: 80px icon rail (hover peek) or remembered 280px expanded sidebar; `< 768px`: modal overlay drawer with focus trap and Escape/scrim dismissal.
-- **Masonry grid**: Fixed 240px cards with 16px gaps (switching to flexible `>= 160px` columns / 8px gaps when stream `< 600px`), placing items into the shortest column from bounded height estimates (`web/src/utils/masonry.ts`); ties break left-to-right. List view uses a 600px single column.
-- **Composer**: 600px centered; collapsed quick actions or expanded title/body/toolbar; saves non-empty drafts on Close/Escape/outside click (retains draft on error and across tab switches).
-- **Modals & snackbar**: Note dialog `min(600px, 100%)` (full screen `< 600px`), auth/import 440–480px, settings 500px, cheatsheet 540px. Bottom-left snackbar auto-dismisses (6s with Undo, 3s otherwise).
+- **Header bar**: `64px` full width. Translucent mist surface (`backdrop-filter: blur(12px)`) with a `1px` bottom hairline in signed-in workspace mode; transparent borderless header in guest mode transitioning smoothly when scrolled (`.is-scrolled`). Includes hamburger, architectural brand mark + wordmark, search box (max `680px`, `10px` radius, subtle border + focus ring), grid/list toggle, theme toggle, and user menu.
+- **Sidebar**: Notes, Archive, Trash (`tag` / `archived` / `deleted` route queries). Desktop: `72px` icon rail (hover peek) or remembered `248px` expanded sidebar with `10px` inset nav rows; `< 768px`: modal overlay drawer with focus trap and Escape/scrim dismissal.
+- **Masonry grid**: `268px` cards with `20px` gaps (switching to flexible `>= 160px` columns / `10px` gaps when stream `< 600px`), placing items into the shortest column from bounded height estimates (`web/src/utils/masonry.ts`); ties break left-to-right. List view uses a centered `620px` column.
+- **Composer**: `620px` centered; collapsed quick actions or expanded title/body/toolbar with cobalt focus border; saves non-empty drafts on Close/Escape/outside click (retains draft on error and across tab switches).
+- **Modals & snackbar**: Note dialog `min(660px, 100%)` (full screen `< 600px`), auth `440px`, import `480px`, settings `500px`, cheatsheet `560px` — all sharing `20px` corner radius and `--keep-shadow-dialog`. Bottom-left snackbar auto-dismisses (`6s` with Undo, `3s` otherwise).
 
 ## Elevation & shapes
 
-- **Elevation**: Resting default cards use a 1px outline; `--keep-shadow-hover` lifts hovered/focused cards (`translateY(-2px)`) and focused search; `--keep-shadow-raised` for composer/popovers/peeking rail; `--keep-shadow-dialog` for note dialog and mobile drawer; `--md-sys-elevation-*` for auth, settings, and import dialogs.
-- **Shapes**: `--keep-card-radius` (`8px`) for cards, composer, note dialog, search, popovers; `4px` (`xs`) for snackbar, text buttons, code blocks; `9999px` (`full`) for icon buttons, chips, swatches, avatars, active sidebar pills; `28px` (`2xl`) for auth/settings/import/cheatsheet modals.
+- **Elevation**: Resting default cards use `--note-border-color` + `--keep-shadow-rest`; `--keep-shadow-hover` lifts hovered/focused cards (`translateY(-2px)`) and active composer; `--keep-shadow-raised` for focused composer and peeking rail; `--keep-shadow-dialog` for dialogs, action panels, popovers, batch bar, and mobile drawer.
+- **Shapes**: `--keep-card-radius` (`12px`) for cards, composer, action menus, and color popovers; `10px` for buttons, inputs, search field, and sidebar nav items; `20px` (`--md-sys-shape-corner-lg` / modal cards) for note detail and utility dialogs; `9999px` (`full`) for user avatars and color swatches.
 
 ## Components
 
-- **Note Card**: Edge-to-edge top image banners, file chips, inline `#tag` filter chips, checklists toggleable in place, title (`# Heading`, 16px/500) reserving pin space, 400px CSS body fade clip, hover/focus pin + selection check + color/More toolbar (always visible on touch devices; long-press starts multi-select). Timestamps show on read-only cards (Trash, shared, public).
+- **Note Card**: Edge-to-edge top image banners, file attachments, interactive inline `#tag` links and `.wikilink` pills, checklists toggleable in place, title (`# Heading`, `17px`/600) reserving pin space, `400px` CSS body fade clip, hover/focus pin + cobalt selection check + color/More toolbar (always visible on touch devices; long-press starts multi-select). Footer status metadata (`Public`, `Shared`, `Assistant edited`) and timestamps render as plain `13px` typographic metadata.
 - **Note Dialog**: Opens directly in Markdown editor mode (read-only rendered view for Trash/public). Close, Escape, or backdrop click saves with CAS; Escape inside open color/More popovers closes only that popover and restores trigger focus.
-- **Action Menus & Popovers**: Shared `ActionMenu.vue` (WAI-ARIA menu keyboard nav + focus restoration) and `usePopoverPosition.ts` (viewport-clamped positioning tracking scroll/resize); 40px/44px touch targets with 28px color circles; active swatch marked `aria-pressed`.
+- **Action Menus & Popovers**: Shared `ActionMenu.vue` (WAI-ARIA menu keyboard nav + focus restoration) and `usePopoverPosition.ts` (viewport-clamped positioning tracking scroll/resize); `40px`/`44px` touch targets with `28px` color circles; active swatch marked `aria-pressed`.
 
 ## Do's and Don'ts
 
 ### Do
-- Use CSS token variables (`var(--md-sys-color-*)`, `var(--note-color-*)`) across components and modals.
-- Animate with transform/opacity (`scaleX`) and respect `prefers-reduced-motion`.
+- Use CSS token variables (`var(--md-sys-color-*)`, `var(--note-color-*)`, `var(--text-*)`) across components and modals.
+- Animate only explicit GPU-friendly properties (`transform`, `opacity`, `background-color`, `border-color`, `box-shadow`) with `cubic-bezier(0.22, 1, 0.36, 1)` and respect `prefers-reduced-motion`.
 - Maintain WCAG AA text contrast (`>= 4.5:1`), `UiIcon` vectors, keyboard accessibility, and Escape dismissal on overlays.
 
 ### Don't
-- Don't use asymmetrical colored left borders (`border-left: 4px`) on cards or hardcode un-tokenized light colors.
-- Don't expose card action controls at rest on hover-capable devices or use emoji as UI icons.
+- Don't use `transition: all`, uppercase eyebrow labels, decorative non-interactive status pills, or emoji as UI icons.
+- Don't render UI or metadata text smaller than `13px` (`0.8125rem`).
 - Don't trap keyboard focus without Escape handling.

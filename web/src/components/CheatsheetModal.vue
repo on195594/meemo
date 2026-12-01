@@ -11,7 +11,7 @@
       <header class="modal-header">
         <h2 id="cheatsheet-title" class="modal-title">Markdown & Shortcuts Cheatsheet</h2>
         <button type="button" class="close-btn" @click="handleClose" aria-label="Close modal">
-          &times;
+          <UiIcon name="close" />
         </button>
       </header>
 
@@ -93,6 +93,8 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from './UiIcon.vue';
+
 defineProps<{
   modelValue: boolean;
 }>();
@@ -110,23 +112,23 @@ function handleClose() {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.45);
+  background-color: var(--md-sys-color-scrim);
   display: flex;
   justify-content: center;
   align-items: center;
   z-index: 1000;
   padding: 1rem;
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(6px);
 }
 
 .modal-card {
   background: var(--md-sys-color-surface-container);
   color: var(--md-sys-color-on-surface);
   border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--md-sys-shape-corner-2xl);
+  border-radius: 20px;
   width: 100%;
-  max-width: 540px;
-  box-shadow: var(--md-sys-elevation-3);
+  max-width: 560px;
+  box-shadow: var(--keep-shadow-dialog);
   overflow: hidden;
   max-height: 85vh;
   display: flex;
@@ -137,108 +139,134 @@ function handleClose() {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1.25rem 1.5rem 0.75rem;
+  padding: 18px 18px 14px 22px;
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .modal-title {
-  font-size: 1.2rem;
+  font-size: var(--text-heading);
   font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--md-sys-color-on-surface);
   margin: 0;
 }
 
 .close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
   background: none;
   border: none;
-  font-size: 1.5rem;
-  line-height: 1;
   color: var(--md-sys-color-on-surface-variant);
   cursor: pointer;
-  padding: 0.25rem;
-  border-radius: var(--md-sys-shape-corner-xs);
+  padding: 0;
+  border-radius: 10px;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
+}
+
+.close-btn .ui-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .close-btn:hover {
+  background-color: var(--md-sys-state-hover);
   color: var(--md-sys-color-on-surface);
 }
 
 .modal-body {
-  padding: 1.25rem 1.5rem;
+  padding: 18px 22px 22px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 20px;
 }
 
 .cheatsheet-section h3 {
-  font-size: 1rem;
+  font-size: var(--text-body);
   color: var(--md-sys-color-primary);
-  margin-bottom: 0.5rem;
+  margin: 0 0 10px;
   font-weight: 600;
 }
 
 .cheat-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.875rem;
+  font-size: var(--text-body);
 }
 
 .cheat-table th,
 .cheat-table td {
-  padding: 0.45rem 0.6rem;
-  border: 1px solid var(--md-sys-color-outline-variant);
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
   text-align: left;
+  vertical-align: top;
+}
+
+.cheat-table tr:last-child td {
+  border-bottom: none;
 }
 
 .cheat-table th {
-  background-color: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
+  font-weight: 600;
 }
 
 .cheat-table td {
   color: var(--md-sys-color-on-surface-variant);
 }
 
-.cheat-table code {
-  background: var(--md-sys-color-surface-container-high);
+.cheat-table td:first-child {
   color: var(--md-sys-color-on-surface);
-  padding: 0.1rem 0.35rem;
-  border-radius: var(--md-sys-shape-corner-xs);
-  font-family: monospace;
-  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.cheat-table code {
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: var(--text-sm);
 }
 
 kbd {
-  background: var(--md-sys-color-surface-container-high);
+  background: var(--md-sys-color-surface-container-low);
   color: var(--md-sys-color-on-surface);
   border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--md-sys-shape-corner-xs);
-  padding: 0.1rem 0.3rem;
-  font-size: 0.75rem;
-  font-family: monospace;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: var(--text-sm);
+  font-family: var(--md-sys-typescale-font);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
 }
 
 .modal-footer {
   display: flex;
   justify-content: flex-end;
-  padding: 0.75rem 1.5rem 1.25rem;
+  padding: 14px 22px 18px;
   border-top: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .btn-modal {
-  padding: 0.45rem 1rem;
-  border-radius: var(--md-sys-shape-corner-full);
-  font-size: 0.9rem;
+  min-height: 40px;
+  padding: 8px 18px;
+  border-radius: 10px;
+  font-size: var(--text-body);
   font-weight: 500;
   cursor: pointer;
-  background-color: var(--md-sys-color-surface-container-high);
+  background-color: transparent;
   color: var(--md-sys-color-on-surface);
   border: 1px solid var(--md-sys-color-outline-variant);
-  transition: opacity 0.2s;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .btn-modal:hover {
-  opacity: 0.9;
+  background-color: var(--md-sys-state-hover);
 }
 </style>

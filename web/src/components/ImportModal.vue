@@ -11,7 +11,7 @@
       <header class="modal-header">
         <h2 id="import-title" class="modal-title">Import Notes Archive</h2>
         <button type="button" class="close-btn" @click="handleClose" aria-label="Close modal">
-          &times;
+          <UiIcon name="close" />
         </button>
       </header>
 
@@ -29,7 +29,7 @@
           @drop.prevent="handleFileDrop"
           @click="triggerFileSelect"
         >
-          <span class="drop-icon">📦</span>
+          <span class="drop-icon"><UiIcon name="archive" /></span>
           <span v-if="selectedFile" class="file-name">
             {{ selectedFile.name }} ({{ formatFileSize(selectedFile.size) || '0 B' }})
           </span>
@@ -102,6 +102,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
+import UiIcon from './UiIcon.vue';
 import { api } from '../api/client';
 import { formatFileSize } from '../utils/attachments';
 
@@ -180,23 +181,23 @@ async function executeImport() {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.45);
+  background-color: var(--md-sys-color-scrim);
   display: flex;
   justify-content: center;
   align-items: center;
   z-index: 1000;
   padding: 1rem;
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(6px);
 }
 
 .modal-card {
   background: var(--md-sys-color-surface-container);
   color: var(--md-sys-color-on-surface);
   border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--md-sys-shape-corner-2xl);
+  border-radius: 20px;
   width: 100%;
   max-width: 480px;
-  box-shadow: var(--md-sys-elevation-3);
+  box-shadow: var(--keep-shadow-dialog);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -206,84 +207,118 @@ async function executeImport() {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1.25rem 1.5rem 0.75rem;
+  padding: 18px 18px 14px 22px;
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .modal-title {
-  font-size: 1.25rem;
+  font-size: var(--text-heading);
   font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--md-sys-color-on-surface);
   margin: 0;
 }
 
 .close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
   background: none;
   border: none;
-  font-size: 1.5rem;
-  line-height: 1;
   color: var(--md-sys-color-on-surface-variant);
   cursor: pointer;
-  padding: 0.25rem;
-  border-radius: var(--md-sys-shape-corner-xs);
+  padding: 0;
+  border-radius: 10px;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
+}
+
+.close-btn .ui-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .close-btn:hover {
+  background-color: var(--md-sys-state-hover);
   color: var(--md-sys-color-on-surface);
 }
 
 .modal-body {
-  padding: 1.25rem 1.5rem;
+  padding: 18px 22px 22px;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 16px;
 }
 
 .import-desc {
-  font-size: 0.9rem;
+  font-size: var(--text-body);
   color: var(--md-sys-color-on-surface-variant);
-  line-height: 1.5;
+  line-height: 1.55;
+  margin: 0;
 }
 
 .import-desc code {
-  background: var(--md-sys-color-surface-container-high);
+  background: var(--md-sys-color-surface-container-low);
   color: var(--md-sys-color-on-surface);
-  padding: 0.1rem 0.35rem;
-  border-radius: var(--md-sys-shape-corner-xs);
-  font-size: 0.85rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: var(--text-sm);
 }
 
 .drop-zone {
-  border: 2px dashed var(--md-sys-color-outline-variant);
-  border-radius: var(--md-sys-shape-corner-md);
-  padding: 2rem 1rem;
+  border: 1.5px dashed var(--md-sys-color-outline-variant);
+  border-radius: 12px;
+  padding: 28px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.5rem;
+  gap: 8px;
   cursor: pointer;
   background-color: var(--md-sys-color-surface-container-low);
-  transition: all 0.2s;
+  transition: border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
   text-align: center;
 }
 
 .drop-zone:hover,
 .drop-zone.dragging {
   border-color: var(--md-sys-color-primary);
-  background-color: var(--md-sys-color-primary-container);
+  background-color: color-mix(in srgb, var(--md-sys-color-primary) 7%, var(--md-sys-color-surface-container-low));
 }
 
 .drop-icon {
-  font-size: 2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-primary);
+}
+
+.drop-icon .ui-icon {
+  width: 22px;
+  height: 22px;
 }
 
 .drop-text {
-  font-size: 0.85rem;
+  font-size: var(--text-body);
   color: var(--md-sys-color-on-surface-variant);
 }
 
+.drop-text code {
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: var(--text-sm);
+  color: var(--md-sys-color-on-surface);
+}
+
 .file-name {
-  font-size: 0.9rem;
+  font-size: var(--text-body);
   font-weight: 600;
   color: var(--md-sys-color-primary);
 }
@@ -295,13 +330,13 @@ async function executeImport() {
 .progress-section {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 6px;
 }
 
 .progress-bar-container {
-  height: 8px;
+  height: 6px;
   background-color: var(--md-sys-color-surface-container-high);
-  border-radius: var(--md-sys-shape-corner-xs);
+  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -310,48 +345,52 @@ async function executeImport() {
   height: 100%;
   background-color: var(--md-sys-color-primary);
   transform-origin: left center;
-  transition: transform 0.2s ease;
+  transition: transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .progress-text {
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
   color: var(--md-sys-color-on-surface-variant);
   text-align: center;
 }
 
 .success-banner {
   background-color: var(--note-color-mint);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border: 1px solid var(--note-tinted-border);
   color: var(--md-sys-color-on-surface);
-  border-radius: var(--md-sys-shape-corner-sm);
-  padding: 0.75rem;
-  font-size: 0.875rem;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: var(--text-sm);
 }
 
 .error-banner {
   background-color: var(--md-sys-color-error-container);
-  border: 1px solid var(--md-sys-color-error);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-error) 28%, transparent);
   color: var(--md-sys-color-on-error-container);
-  border-radius: var(--md-sys-shape-corner-sm);
-  padding: 0.75rem;
-  font-size: 0.875rem;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: var(--text-sm);
 }
 
 .modal-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
-  padding: 0.75rem 1.5rem 1.25rem;
+  gap: 8px;
+  padding: 14px 22px 18px;
   border-top: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .btn-modal {
-  padding: 0.5rem 1rem;
-  border-radius: var(--md-sys-shape-corner-full);
-  font-size: 0.9rem;
+  min-height: 40px;
+  padding: 8px 18px;
+  border-radius: 10px;
+  font-size: var(--text-body);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              opacity var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .btn-modal.primary {
@@ -361,17 +400,17 @@ async function executeImport() {
 }
 
 .btn-modal.primary:hover:not(:disabled) {
-  opacity: 0.92;
+  background-color: color-mix(in srgb, var(--md-sys-color-primary) 88%, var(--md-sys-color-on-surface));
 }
 
 .btn-modal.secondary {
-  background-color: var(--md-sys-color-surface-container-high);
+  background-color: transparent;
   color: var(--md-sys-color-on-surface);
   border: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .btn-modal.secondary:hover:not(:disabled) {
-  background-color: var(--md-sys-color-surface-container-low, #e2e8f0);
+  background-color: var(--md-sys-state-hover);
 }
 
 .btn-modal:disabled {

@@ -11,13 +11,15 @@
       <header class="modal-header">
         <h2 id="settings-title" class="modal-title">Settings</h2>
         <button type="button" class="close-btn" @click="handleClose" aria-label="Close modal">
-          &times;
+          <UiIcon name="close" />
         </button>
       </header>
 
-      <router-link to="/assistant/connections" @click="handleClose">Manage assistant connections</router-link>
-
       <form @submit.prevent="handleSave" class="settings-form">
+        <router-link to="/assistant/connections" class="settings-link-row" @click="handleClose">
+          <span>Manage assistant connections</span>
+          <UiIcon name="chevronRight" />
+        </router-link>
         <!-- Error Banner -->
         <div v-if="errorMessage" class="error-banner" role="alert">
           {{ errorMessage }}
@@ -90,7 +92,8 @@
             title="Click to select background image"
           >
             <span v-if="!formBackgroundUrl" class="picker-placeholder">
-              📷 Click to upload background image
+              <UiIcon name="image" />
+              <span>Click to upload background image</span>
             </span>
           </div>
           <input
@@ -123,6 +126,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
+import UiIcon from './UiIcon.vue';
 import { useSettings, type ThemeMode, getStoredTheme, setStoredTheme } from '../composables/useSettings';
 
 const props = defineProps<{
@@ -228,23 +232,23 @@ async function handleSave() {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.45);
+  background-color: var(--md-sys-color-scrim);
   display: flex;
   justify-content: center;
   align-items: center;
   z-index: 1000;
   padding: 1rem;
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(6px);
 }
 
 .modal-card {
   background: var(--md-sys-color-surface-container);
   color: var(--md-sys-color-on-surface);
   border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--md-sys-shape-corner-2xl);
+  border-radius: 20px;
   width: 100%;
   max-width: 500px;
-  box-shadow: var(--md-sys-elevation-3);
+  box-shadow: var(--keep-shadow-dialog);
   overflow: hidden;
   max-height: 90vh;
   display: flex;
@@ -255,70 +259,117 @@ async function handleSave() {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1.25rem 1.5rem 0.75rem;
+  padding: 18px 18px 14px 22px;
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .modal-title {
-  font-size: 1.25rem;
+  font-size: var(--text-heading);
   font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--md-sys-color-on-surface);
   margin: 0;
 }
 
 .close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
   background: none;
   border: none;
-  font-size: 1.5rem;
-  line-height: 1;
   color: var(--md-sys-color-on-surface-variant);
   cursor: pointer;
-  padding: 0.25rem;
-  border-radius: 4px;
+  padding: 0;
+  border-radius: 10px;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
+}
+
+.close-btn .ui-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .close-btn:hover {
+  background-color: var(--md-sys-state-hover);
   color: var(--md-sys-color-on-surface);
 }
 
 .settings-form {
-  padding: 1.25rem 1.5rem;
+  padding: 18px 22px 22px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 18px;
+}
+
+.settings-link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--text-body);
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
+}
+
+.settings-link-row:hover {
+  border-color: var(--md-sys-color-primary);
+  background-color: var(--md-sys-state-hover);
+}
+
+.settings-link-row .ui-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .error-banner {
-  padding: 0.6rem 0.8rem;
-  background-color: var(--md-sys-color-error-container, #fff5f5);
-  border: 1px solid var(--md-sys-color-error, #fed7d7);
-  color: var(--md-sys-color-on-error-container, #c53030);
-  border-radius: 6px;
-  font-size: 0.875rem;
+  padding: 10px 14px;
+  background-color: var(--md-sys-color-error-container);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-error) 28%, transparent);
+  color: var(--md-sys-color-on-error-container);
+  border-radius: 10px;
+  font-size: var(--text-sm);
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 6px;
 }
 
 .form-label {
-  font-size: 0.875rem;
+  font-size: var(--text-body);
   font-weight: 600;
   color: var(--md-sys-color-on-surface);
 }
 
 .form-input,
 .form-select {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--md-sys-shape-corner-sm);
-  font-size: 0.95rem;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 10px;
+  font-size: var(--text-input);
   outline: none;
   background-color: var(--md-sys-color-surface-container-low);
   color: var(--md-sys-color-on-surface);
+  transition: border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
+}
+
+.form-input:hover,
+.form-select:hover {
+  border-color: var(--md-sys-color-on-surface);
 }
 
 .form-input:focus,
@@ -329,30 +380,35 @@ async function handleSave() {
 .checkbox-list {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  margin-top: 0.25rem;
+  gap: 8px;
+  margin-top: 2px;
 }
 
 .checkbox-label {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.9rem;
+  gap: 8px;
+  font-size: var(--text-body);
   color: var(--md-sys-color-on-surface);
   cursor: pointer;
 }
 
+.checkbox-label input[type="checkbox"] {
+  accent-color: var(--md-sys-color-primary);
+}
+
 .image-picker-box {
   width: 100%;
-  height: 90px;
-  border: 2px dashed var(--md-sys-color-outline-variant);
-  border-radius: var(--md-sys-shape-corner-sm);
+  height: 92px;
+  border: 1.5px dashed var(--md-sys-color-outline-variant);
+  border-radius: 10px;
   display: flex;
   justify-content: center;
   align-items: center;
   cursor: pointer;
   background-color: var(--md-sys-color-surface-container-low);
-  transition: border-color 0.2s;
+  transition: border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .image-picker-box:hover {
@@ -360,8 +416,16 @@ async function handleSave() {
 }
 
 .picker-placeholder {
-  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
   color: var(--md-sys-color-on-surface-variant);
+}
+
+.picker-placeholder .ui-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .hidden-file-input {
@@ -369,14 +433,15 @@ async function handleSave() {
 }
 
 .image-actions {
-  margin-top: 0.35rem;
+  margin-top: 4px;
 }
 
 .btn-clear-bg {
   background: none;
   border: none;
-  color: var(--md-sys-color-error, #e53e3e);
-  font-size: 0.8rem;
+  color: var(--md-sys-color-error);
+  font-size: var(--text-sm);
+  font-weight: 500;
   cursor: pointer;
   text-decoration: underline;
   padding: 0;
@@ -385,19 +450,22 @@ async function handleSave() {
 .modal-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-  padding-top: 0.75rem;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 14px;
   border-top: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .btn-modal {
-  padding: 0.5rem 1rem;
-  border-radius: var(--md-sys-shape-corner-full);
-  font-size: 0.9rem;
+  min-height: 40px;
+  padding: 8px 18px;
+  border-radius: 10px;
+  font-size: var(--text-body);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              opacity var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .btn-modal.primary {
@@ -407,21 +475,21 @@ async function handleSave() {
 }
 
 .btn-modal.primary:hover:not(:disabled) {
-  opacity: 0.9;
+  background-color: color-mix(in srgb, var(--md-sys-color-primary) 88%, var(--md-sys-color-on-surface));
 }
 
 .btn-modal.secondary {
-  background-color: var(--md-sys-color-surface-container-high);
+  background-color: transparent;
   color: var(--md-sys-color-on-surface);
   border: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .btn-modal.secondary:hover:not(:disabled) {
-  background-color: var(--md-sys-color-surface-container, #e2e8f0);
+  background-color: var(--md-sys-state-hover);
 }
 
 .btn-modal:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 </style>

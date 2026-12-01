@@ -433,54 +433,58 @@ defineExpose({
 .note-composer-card {
   position: relative;
   width: 100%;
-  max-width: 600px;
-  margin: 0 auto 32px;
+  max-width: 620px;
+  margin: 0 auto 28px;
   border: 1px solid var(--note-border-color);
   border-radius: var(--keep-card-radius);
-  box-shadow: var(--keep-shadow-raised);
+  box-shadow: var(--keep-shadow-rest);
   transition: background-color var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing),
-              box-shadow var(--md-sys-motion-duration-short) ease,
-              border-color var(--md-sys-motion-duration-short) ease;
+              box-shadow var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .note-composer-card:not(.focused):hover {
   border-color: var(--note-border-hover);
+  box-shadow: var(--keep-shadow-hover);
 }
 
-:root[data-theme="dark"] .note-composer-card {
-  box-shadow: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .note-composer-card {
-    box-shadow: none;
-  }
+.note-composer-card.focused {
+  border-color: color-mix(in srgb, var(--md-sys-color-primary) 55%, var(--note-border-color));
+  box-shadow: var(--keep-shadow-raised);
 }
 
 .note-composer-card.is-tinted {
-  border-color: transparent;
+  border-color: var(--note-tinted-border);
+}
+
+.note-composer-card.focused.is-tinted {
+  border-color: color-mix(in srgb, var(--md-sys-color-primary) 50%, var(--note-tinted-border));
 }
 
 .note-composer-card.dragging {
-  outline: 2px dashed var(--md-sys-color-on-surface-variant);
+  outline: 2px dashed var(--md-sys-color-primary);
   outline-offset: -6px;
 }
 
 .composer-title {
   display: block;
   width: 100%;
-  padding: 12px 16px 0;
+  padding: 16px 18px 2px;
   border: none;
   background: transparent;
   color: var(--md-sys-color-on-surface);
-  font-size: var(--md-sys-typescale-title-medium);
-  font-weight: 500;
-  line-height: 1.5rem;
-  letter-spacing: 0.00625em;
+  font-size: var(--text-heading);
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
 }
 
 .composer-body {
   display: flex;
+  align-items: center;
+}
+
+.note-composer-card.focused .composer-body {
   align-items: flex-start;
 }
 
@@ -488,21 +492,21 @@ defineExpose({
   flex: 1;
   min-width: 0;
   display: block;
-  min-height: 46px;
-  padding: 12px 16px;
+  min-height: 48px;
+  padding: 13px 18px;
   border: none;
   resize: none;
   overflow: hidden;
   background: transparent;
   color: var(--md-sys-color-on-surface);
-  font-size: var(--md-sys-typescale-body-medium);
-  line-height: 1.375rem;
-  letter-spacing: 0.0142em;
+  font-size: var(--text-input);
+  line-height: 1.6;
 }
 
 .note-composer-card:not(.focused) .composer-textarea {
-  font-size: var(--md-sys-typescale-title-medium);
+  font-size: var(--text-input);
   font-weight: 500;
+  color: var(--md-sys-color-on-surface);
 }
 
 .composer-title:focus-visible,
@@ -513,28 +517,28 @@ defineExpose({
 .composer-title::placeholder,
 .composer-textarea::placeholder {
   color: var(--md-sys-color-on-surface-variant);
-  opacity: 1;
+  opacity: 0.9;
 }
 
 .quick-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 1px 8px 0 0;
+  gap: 2px;
+  padding: 2px 8px 2px 0;
 }
 
 .upload-progress-box {
-  padding: 0 16px;
-  margin-top: 0.5rem;
+  padding: 0 18px;
+  margin-top: 6px;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 4px;
 }
 
 .progress-bar {
   height: 4px;
   background-color: var(--md-sys-color-surface-container-high);
-  border-radius: var(--md-sys-shape-corner-xs);
+  border-radius: 4px;
   overflow: hidden;
 }
 
@@ -546,25 +550,26 @@ defineExpose({
 }
 
 .progress-text {
-  font-size: var(--md-sys-typescale-body-small);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
   color: var(--md-sys-color-on-surface-variant);
 }
 
 .composer-attachments {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0.25rem 16px 0;
+  gap: 8px;
+  margin: 4px 18px 0;
 }
 
 .attachment-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+  gap: 6px;
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
   border-radius: var(--md-sys-shape-corner-full);
-  padding: 0.15rem 0.25rem 0.15rem 0.6rem;
-  font-size: var(--md-sys-typescale-label-medium);
+  padding: 4px 6px 4px 12px;
+  font-size: var(--text-sm);
   color: var(--md-sys-color-on-surface);
 }
 
@@ -595,10 +600,10 @@ defineExpose({
 .composer-error {
   background-color: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
-  border-radius: var(--md-sys-shape-corner-sm);
-  padding: 0.5rem 0.75rem;
-  font-size: var(--md-sys-typescale-body-medium);
-  margin: 0.5rem 16px 0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: var(--text-sm);
+  margin: 8px 18px 0;
 }
 
 .composer-actions {
@@ -606,39 +611,41 @@ defineExpose({
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 46px;
-  padding: 4px 15px 4px 8px;
+  min-height: 48px;
+  padding: 6px 14px 8px 10px;
+  border-top: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
 }
 
 .left-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 .btn-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: none;
-  border-radius: var(--md-sys-shape-corner-full);
+  border-radius: 10px;
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
   cursor: pointer;
-  transition: background-color var(--md-sys-motion-duration-short) ease;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .btn-icon .ui-icon {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
 }
 
 .btn-icon:hover:not(:disabled),
 .btn-icon.active {
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
   color: var(--md-sys-color-on-surface);
 }
 
@@ -657,17 +664,17 @@ defineExpose({
 }
 
 .btn-close {
-  min-height: var(--keep-control-size);
-  padding: 0 24px;
+  min-height: 36px;
+  padding: 0 18px;
   border: none;
-  border-radius: var(--md-sys-shape-corner-xs);
+  border-radius: 10px;
   background: transparent;
   color: var(--md-sys-color-on-surface);
-  font-size: var(--md-sys-typescale-label-large);
+  font-size: var(--text-body);
   font-weight: 500;
-  letter-spacing: 0.0178em;
   cursor: pointer;
-  transition: background-color var(--md-sys-motion-duration-short) ease;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .btn-close:hover:not(:disabled) {
@@ -681,7 +688,7 @@ defineExpose({
 
 @media (max-width: 599px) {
   .note-composer-card {
-    margin-bottom: 16px;
+    margin-bottom: 18px;
   }
 }
 </style>

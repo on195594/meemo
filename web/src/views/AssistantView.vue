@@ -1,6 +1,9 @@
 <template>
   <section class="assistant-view" aria-labelledby="assistant-heading" :aria-busy="loading || busy">
-    <router-link to="/">← Back to notes</router-link>
+    <router-link to="/" class="back-link">
+      <UiIcon name="arrowLeft" />
+      <span>Back to notes</span>
+    </router-link>
     <h1 id="assistant-heading">{{ authorizing ? 'Connect an assistant' : 'Assistant connections' }}</h1>
     <p v-if="!isAuthenticated">Log in to your Meemo account to continue.</p>
     <button v-if="!isAuthenticated" type="button" @click="openAuthModal?.('login')">Log in</button>
@@ -49,6 +52,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import UiIcon from '../components/UiIcon.vue';
 import { api, ApiError, type McpConnectionsResponse, type McpConsentResponse } from '../api/client';
 import { useAuth } from '../composables/useAuth';
 
@@ -140,19 +144,148 @@ onBeforeUnmount(() => { generation++; });
 </script>
 
 <style scoped>
-.assistant-view { max-width: 680px; margin: 2rem auto; padding: 1.5rem; color: var(--md-sys-color-on-surface); }
-h1 { font-size: 1.5rem; }
-p { line-height: 1.6; }
-a { color: var(--md-sys-color-primary); }
-.resource { display: block; padding: 1rem; overflow-wrap: anywhere; background: var(--md-sys-color-surface-container-high); border-radius: 8px; }
-.acknowledgement { display: flex; gap: .75rem; align-items: baseline; line-height: 1.6; }
-.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.5rem 0; }
-button { min-height: 44px; padding: .6rem 1rem; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 8px; background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); cursor: pointer; font: inherit; }
-button.primary { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
-button:disabled { opacity: .55; cursor: not-allowed; }
-button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 3px; }
-.error { padding: 1rem; border-radius: 8px; background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
-ul { padding: 0; list-style: none; }
-li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
-li span { color: var(--md-sys-color-on-surface-variant); }
+.assistant-view {
+  max-width: 680px;
+  margin: 32px auto;
+  padding: 28px 32px;
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 16px;
+  box-shadow: var(--keep-shadow-rest);
+  color: var(--md-sys-color-on-surface);
+}
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 10px 4px 6px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  font-size: var(--text-body);
+  font-weight: 500;
+  color: var(--md-sys-color-primary);
+  text-decoration: none;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
+}
+.back-link:hover {
+  background-color: var(--md-sys-state-hover);
+}
+.back-link .ui-icon {
+  width: 16px;
+  height: 16px;
+}
+h1 {
+  font-size: var(--text-heading);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 0 0 14px;
+}
+p {
+  font-size: var(--text-body);
+  line-height: 1.65;
+  max-width: 65ch;
+  color: var(--md-sys-color-on-surface-variant);
+  margin: 0 0 12px;
+}
+p strong {
+  color: var(--md-sys-color-on-surface);
+}
+a {
+  color: var(--md-sys-color-primary);
+}
+.resource {
+  display: block;
+  margin: 10px 0 14px;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: var(--text-sm);
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 10px;
+  color: var(--md-sys-color-on-surface);
+}
+.acknowledgement {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin: 14px 0;
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
+.acknowledgement input[type="checkbox"] {
+  accent-color: var(--md-sys-color-primary);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0;
+}
+button {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--text-body);
+  font-weight: 500;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
+}
+button:hover:not(:disabled) {
+  background: var(--md-sys-state-hover);
+}
+button.primary {
+  background: var(--md-sys-color-primary);
+  border-color: transparent;
+  color: var(--md-sys-color-on-primary);
+  font-weight: 600;
+}
+button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 88%, var(--md-sys-color-on-surface));
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+button:focus-visible, a:focus-visible, input:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+.error {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: var(--text-sm);
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+ul {
+  padding: 0;
+  margin: 8px 0 16px;
+  list-style: none;
+}
+li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+li span {
+  font-size: var(--text-sm);
+  color: var(--md-sys-color-on-surface-variant);
+}
+@media (max-width: 600px) {
+  .assistant-view {
+    margin: 16px;
+    padding: 20px;
+  }
+}
 </style>

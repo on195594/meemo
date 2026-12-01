@@ -189,67 +189,68 @@ defineExpose({ closeColorPicker: closeBatchColorPicker, showColorPicker: showBat
 </script>
 
 <style scoped>
-/* Floating Batch Action Bar */
 .batch-action-bar {
   position: fixed;
-  bottom: 2rem;
+  bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 500;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1.25rem;
-  background-color: var(--md-sys-color-surface-container-high);
+  gap: 20px;
+  background-color: var(--md-sys-color-surface-container);
   color: var(--md-sys-color-on-surface);
-  padding: 0.5rem 1rem;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  box-shadow: var(--md-sys-elevation-3);
+  padding: 6px 12px 6px 16px;
+  border-radius: 14px;
+  box-shadow: var(--keep-shadow-dialog);
   border: 1px solid var(--md-sys-color-outline-variant);
-  max-width: 90vw;
+  max-width: 92vw;
 }
 
 .batch-bar-leading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: 10px;
 }
 
 .batch-count {
-  font-size: 0.9rem;
+  font-size: var(--text-body);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .batch-text-btn {
-  min-height: 44px;
+  min-height: 40px;
   background: none;
   border: none;
   color: var(--md-sys-color-primary);
-  font-size: 0.825rem;
-  font-weight: 600;
+  font-size: var(--text-body);
+  font-weight: 500;
   cursor: pointer;
-  padding: 0.25rem 0.5rem;
-  border-radius: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
   white-space: nowrap;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .batch-text-btn:hover {
-  text-decoration: underline;
+  background-color: var(--md-sys-state-hover);
 }
 
 .batch-bar-actions {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 4px;
 }
 
 .batch-btn {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
-  border-radius: 50%;
+  border-radius: 10px;
   border: none;
   background: transparent;
   color: var(--md-sys-color-on-surface);
@@ -257,12 +258,13 @@ defineExpose({ closeColorPicker: closeBatchColorPicker, showColorPicker: showBat
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  font-size: 1.1rem;
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  font-size: var(--text-body);
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .batch-btn:hover {
-  background-color: var(--md-sys-color-surface-container);
+  background-color: var(--md-sys-state-hover);
 }
 
 .batch-btn.active {
@@ -275,43 +277,42 @@ defineExpose({ closeColorPicker: closeBatchColorPicker, showColorPicker: showBat
   color: var(--md-sys-color-error);
 }
 
-/* Batch Color Picker */
 .batch-color-wrapper {
   position: relative;
 }
 
 .batch-color-palette {
   position: absolute;
-  bottom: 50px;
+  bottom: 52px;
   left: 0;
-  background-color: var(--md-sys-color-surface-container-high);
-  padding: 8px;
-  border-radius: 16px;
+  background-color: var(--md-sys-color-surface-container);
+  padding: 10px;
+  border-radius: var(--keep-card-radius);
   display: grid;
-  grid-template-columns: repeat(4, 44px);
-  gap: 4px;
-  box-shadow: var(--md-sys-elevation-3, 0 4px 14px rgba(0, 0, 0, 0.25));
-  border: 1px solid var(--md-sys-color-outline-variant, rgba(0, 0, 0, 0.12));
+  grid-template-columns: repeat(4, 40px);
+  gap: 6px;
+  box-shadow: var(--keep-shadow-dialog);
+  border: 1px solid var(--md-sys-color-outline-variant);
   z-index: 600;
 }
 
 .batch-swatch {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  border: 1px solid var(--md-sys-color-outline-variant, rgba(0, 0, 0, 0.2));
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 16%, transparent);
   cursor: pointer;
-  transition: transform 0.1s ease;
+  transition: transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .batch-swatch:hover {
-  transform: scale(1.15);
+  transform: scale(1.1);
 }
 
-/* Transitions */
 .batch-bar-slide-enter-active,
 .batch-bar-slide-leave-active {
-  transition: transform 0.25s cubic-bezier(0.1, 0.9, 0.2, 1), opacity 0.2s ease;
+  transition: transform var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing),
+              opacity var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .batch-bar-slide-enter-from,
@@ -321,15 +322,14 @@ defineExpose({ closeColorPicker: closeBatchColorPicker, showColorPicker: showBat
 }
 
 @media (max-width: 640px) {
-
   .batch-action-bar {
-    bottom: max(1rem, env(safe-area-inset-bottom));
-    width: calc(100% - 2rem);
-    max-width: 400px;
-    padding: 0.5rem;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: calc(100% - 24px);
+    max-width: 420px;
+    padding: 8px 12px;
     flex-direction: column;
-    gap: 0.25rem;
-    border-radius: var(--md-sys-shape-corner-xl);
+    gap: 6px;
+    border-radius: 16px;
   }
 
   .batch-bar-leading,
@@ -344,7 +344,7 @@ defineExpose({ closeColorPicker: closeBatchColorPicker, showColorPicker: showBat
 
   .batch-bar-actions {
     border-top: 1px solid var(--md-sys-color-outline-variant);
-    padding-top: 0.25rem;
+    padding-top: 6px;
   }
 }
 </style>

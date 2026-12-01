@@ -12,39 +12,43 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  max-width: 480px;
-  margin: 4rem auto;
-  padding: 3rem 1.5rem;
-  background: var(--md-sys-color-surface-container-low);
-  border-radius: var(--md-sys-shape-corner-2xl);
+  max-width: 460px;
+  margin: 64px auto;
+  padding: 40px 28px;
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 20px;
+  box-shadow: var(--keep-shadow-rest);
 }
 h1 {
-  font-size: 4.5rem;
-  font-weight: 400;
+  font-size: var(--text-display);
+  font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
   color: var(--md-sys-color-primary);
-  margin-bottom: 1rem;
+  margin: 0 0 12px;
 }
 p {
   color: var(--md-sys-color-on-surface-variant);
-  font-size: var(--md-sys-typescale-body-large);
-  margin-bottom: 2rem;
+  font-size: var(--text-body);
+  line-height: 1.6;
+  margin: 0 0 24px;
 }
 .home-link {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  min-height: 44px;
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
-  padding: 0.5rem 1.5rem;
-  border-radius: var(--md-sys-shape-corner-full);
-  font-size: var(--md-sys-typescale-label-large);
-  font-weight: 500;
+  padding: 0 20px;
+  border-radius: 10px;
+  font-size: var(--text-body);
+  font-weight: 600;
   text-decoration: none;
-  transition: box-shadow var(--md-sys-motion-duration-short) ease;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 .home-link:hover {
-  box-shadow: var(--md-sys-elevation-1);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 88%, var(--md-sys-color-on-surface));
 }
 </style>

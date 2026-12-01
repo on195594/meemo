@@ -28,7 +28,7 @@
               title="Open original image in new tab"
               aria-label="Open original image in new tab"
             >
-              ↗
+              <UiIcon name="external" />
             </a>
             <button
               ref="closeBtnRef"
@@ -38,7 +38,7 @@
               aria-label="Close image preview"
               @click="close"
             >
-              ✕
+              <UiIcon name="close" />
             </button>
           </div>
         </div>
@@ -53,7 +53,7 @@
             aria-label="Previous image"
             @click.stop="prev"
           >
-            ‹
+            <UiIcon name="chevronLeft" />
           </button>
 
           <div class="image-wrapper" @click.stop>
@@ -74,7 +74,7 @@
             aria-label="Next image"
             @click.stop="next"
           >
-            ›
+            <UiIcon name="chevronRight" />
           </button>
         </div>
 
@@ -89,6 +89,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onUnmounted, nextTick } from 'vue';
+import UiIcon from './UiIcon.vue';
 
 export interface LightboxImage {
   src: string;
@@ -223,66 +224,71 @@ onUnmounted(() => {
   z-index: 1000;
   display: flex;
   flex-direction: column;
-  background-color: rgba(0, 0, 0, 0.88);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background-color: rgba(8, 10, 15, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   user-select: none;
 }
 
 .lightbox-header {
-  height: 56px;
+  height: 60px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 1.5rem;
-  color: #fff;
+  padding: 0 24px;
+  color: #f3f6fc;
   z-index: 10;
 }
 
 .lightbox-counter {
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   opacity: 0.85;
-  min-width: 50px;
+  min-width: 56px;
 }
 
 .lightbox-title {
   flex: 1;
   text-align: center;
-  font-size: 0.95rem;
+  font-size: var(--text-body);
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding: 0 1rem;
+  padding: 0 16px;
   opacity: 0.9;
 }
 
 .lightbox-actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 8px;
 }
 
 .lightbox-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-  font-size: 1.1rem;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3f6fc;
   cursor: pointer;
   text-decoration: none;
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
+}
+
+.lightbox-btn .ui-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .lightbox-btn:hover {
-  background: rgba(255, 255, 255, 0.25);
-  transform: scale(1.05);
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .lightbox-stage {
@@ -290,7 +296,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.5rem 1rem;
+  padding: 8px 16px;
   position: relative;
   overflow: hidden;
 }
@@ -301,49 +307,52 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0.5rem;
+  padding: 8px;
 }
 
 .lightbox-img {
   max-width: 90vw;
-  max-height: calc(100vh - 130px);
+  max-height: calc(100vh - 136px);
   object-fit: contain;
-  border-radius: 6px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  border-radius: 10px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
+  transition: opacity var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing),
+              transform var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing);
 }
 
 .nav-btn {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-  font-size: 2rem;
-  line-height: 1;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3f6fc;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   z-index: 10;
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
   flex-shrink: 0;
 }
 
+.nav-btn .ui-icon {
+  width: 22px;
+  height: 22px;
+}
+
 .nav-btn:hover {
-  background: rgba(255, 255, 255, 0.3);
-  transform: scale(1.08);
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .lightbox-footer {
-  min-height: 44px;
+  min-height: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0.5rem 1.5rem;
-  color: rgba(255, 255, 255, 0.85);
-  font-size: 0.875rem;
+  padding: 8px 24px;
+  color: rgba(243, 246, 252, 0.85);
+  font-size: var(--text-sm);
   text-align: center;
 }
 
@@ -356,7 +365,7 @@ onUnmounted(() => {
 
 .lightbox-fade-enter-active,
 .lightbox-fade-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing);
 }
 
 .lightbox-fade-enter-from,
@@ -368,11 +377,10 @@ onUnmounted(() => {
   .nav-btn {
     width: 38px;
     height: 38px;
-    font-size: 1.5rem;
   }
 
   .lightbox-header {
-    padding: 0 0.75rem;
+    padding: 0 12px;
   }
 }
 </style>

@@ -75,41 +75,43 @@ function trapTab(event: KeyboardEvent) {
 <style scoped>
 .app-sidebar-slot {
   position: relative;
-  flex: 0 0 80px;
-  width: 80px;
+  flex: 0 0 72px;
+  width: 72px;
   z-index: 50;
   transition: flex-basis var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing),
               width var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing);
 }
 
 .app-sidebar-slot.expanded {
-  flex-basis: 280px;
-  width: 280px;
+  flex-basis: 248px;
+  width: 248px;
 }
 
 .app-sidebar {
   position: sticky;
   top: 64px;
-  width: 80px;
+  width: 72px;
   max-height: calc(100vh - 64px);
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 8px 0;
-  background: var(--md-sys-color-surface);
-  border-radius: 0 var(--md-sys-shape-corner-lg) var(--md-sys-shape-corner-lg) 0;
+  padding: 12px 0;
+  background: transparent;
   transition: width var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing),
+              background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
               box-shadow var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing);
 }
 
 .app-sidebar-slot.expanded .app-sidebar {
-  width: 280px;
+  width: 248px;
 }
 
-/* Collapsed rail peeks open over the content on hover, like Keep. */
+/* Collapsed rail peeks open over the content on hover or focus. */
 @media (hover: hover) and (min-width: 768px) {
   .app-sidebar-slot:not(.expanded) .app-sidebar:hover,
   .app-sidebar-slot:not(.expanded) .app-sidebar:focus-within {
-    width: 280px;
+    width: 248px;
+    background: var(--md-sys-color-surface);
+    border-right: 1px solid var(--md-sys-color-outline-variant);
     box-shadow: var(--keep-shadow-raised);
   }
 }
@@ -117,31 +119,34 @@ function trapTab(event: KeyboardEvent) {
 .sidebar-item {
   display: flex;
   align-items: center;
-  gap: 0;
-  width: 100%;
-  height: 48px;
-  padding: 0 0 0 24px;
+  gap: 14px;
+  width: calc(100% - 24px);
+  height: 44px;
+  margin: 2px 12px;
+  padding: 0 12px;
   border: none;
-  border-radius: 0 var(--md-sys-shape-corner-full) var(--md-sys-shape-corner-full) 0;
+  border-radius: 10px;
   background: transparent;
-  color: var(--md-sys-color-on-surface);
-  font-size: var(--md-sys-typescale-label-large);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--text-body);
   font-weight: 500;
-  letter-spacing: 0.01785em;
   text-align: left;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color var(--md-sys-motion-duration-short) ease;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .sidebar-item .ui-icon {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
   color: var(--md-sys-color-on-surface-variant);
+  transition: color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .sidebar-label {
-  margin-left: 32px;
+  margin-left: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
@@ -149,23 +154,33 @@ function trapTab(event: KeyboardEvent) {
 
 .sidebar-item:hover {
   background: var(--md-sys-state-hover);
+  color: var(--md-sys-color-on-surface);
+}
+
+.sidebar-item:hover .ui-icon {
+  color: var(--md-sys-color-on-surface);
 }
 
 .sidebar-item.active {
   background: var(--keep-nav-active);
   color: var(--keep-on-nav-active);
+  font-weight: 600;
 }
 
 .sidebar-item.active .ui-icon {
   color: var(--keep-on-nav-active);
 }
 
-/* Collapsed rail: active item becomes a circle around the icon. */
+/* Collapsed rail: items settle into crisp 44px inset squares. */
 .app-sidebar-slot:not(.expanded) .app-sidebar:not(:hover):not(:focus-within) .sidebar-item {
-  width: 48px;
-  margin-left: 12px;
-  padding-left: 12px;
-  border-radius: var(--md-sys-shape-corner-full);
+  width: 44px;
+  margin: 2px 14px;
+  padding: 0 12px;
+  border-radius: 10px;
+}
+
+.app-sidebar-slot:not(.expanded) .app-sidebar:not(:hover):not(:focus-within) .sidebar-label {
+  opacity: 0;
 }
 
 .sidebar-item:focus-visible {
@@ -195,7 +210,8 @@ function trapTab(event: KeyboardEvent) {
     max-height: none;
     z-index: 300;
     padding-top: 16px;
-    background: var(--md-sys-color-surface);
+    background: var(--md-sys-color-surface-container);
+    border-right: 1px solid var(--md-sys-color-outline-variant);
     box-shadow: var(--keep-shadow-dialog);
     transform: translateX(-105%);
     visibility: hidden;
@@ -210,10 +226,14 @@ function trapTab(event: KeyboardEvent) {
   }
 
   .app-sidebar-slot:not(.expanded) .app-sidebar:not(:hover):not(:focus-within) .sidebar-item {
-    width: 100%;
-    margin-left: 0;
-    padding-left: 24px;
-    border-radius: 0 var(--md-sys-shape-corner-full) var(--md-sys-shape-corner-full) 0;
+    width: calc(100% - 24px);
+    margin: 2px 12px;
+    padding: 0 12px;
+    border-radius: 10px;
+  }
+
+  .app-sidebar-slot:not(.expanded) .app-sidebar:not(:hover):not(:focus-within) .sidebar-label {
+    opacity: 1;
   }
 
   .sidebar-scrim {

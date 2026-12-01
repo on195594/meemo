@@ -528,14 +528,14 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   border: 1px solid var(--note-border-color);
   border-radius: var(--keep-card-radius);
   color: var(--md-sys-color-on-surface);
-  transition: transform var(--md-sys-motion-duration-short) cubic-bezier(0.2, 0, 0, 1),
-              box-shadow var(--md-sys-motion-duration-short) ease,
-              border-color var(--md-sys-motion-duration-short) ease;
+  box-shadow: var(--keep-shadow-rest);
+  transition: transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              box-shadow var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
-/* Keep drops the outline on colored notes; the fill is the edge. */
 .note-card.is-tinted {
-  border-color: transparent;
+  border-color: var(--note-tinted-border);
 }
 
 .note-card:hover,
@@ -543,8 +543,14 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 .note-card.has-menu-open {
   transform: translateY(-2px);
   box-shadow: var(--keep-shadow-hover);
-  border-color: transparent;
+  border-color: var(--note-border-hover);
   z-index: 1;
+}
+
+.note-card.is-tinted:hover,
+.note-card.is-tinted:focus-within,
+.note-card.is-tinted.has-menu-open {
+  border-color: color-mix(in srgb, var(--md-sys-color-on-surface) 20%, transparent);
 }
 
 .note-card.is-clickable {
@@ -563,13 +569,14 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 }
 
 .note-card:focus-visible {
-  outline: 2px solid var(--md-sys-color-on-surface);
-  outline-offset: 0;
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
 }
 
-.note-card.is-selected {
-  border-color: var(--md-sys-color-on-surface);
-  box-shadow: inset 0 0 0 2px var(--md-sys-color-on-surface);
+.note-card.is-selected,
+.note-card.is-tinted.is-selected {
+  border-color: var(--md-sys-color-primary);
+  box-shadow: inset 0 0 0 1px var(--md-sys-color-primary), var(--keep-shadow-hover);
 }
 
 .card-images {
@@ -597,8 +604,8 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 }
 
 .card-body {
-  padding: 12px 16px 0;
-  min-height: 46px;
+  padding: 16px 18px 0;
+  min-height: 48px;
 }
 
 .card-body:empty {
@@ -606,7 +613,7 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 }
 
 .card-body :deep(> :first-child) {
-  padding-right: calc(var(--keep-control-size) - 4px);
+  padding-right: 32px;
 }
 
 .note-card:has(.card-images) .card-body :deep(> :first-child) {
@@ -622,26 +629,25 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   flex-shrink: 0;
   padding: 0;
   border: none;
-  border-radius: var(--md-sys-shape-corner-full);
+  border-radius: 10px;
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
   cursor: pointer;
-  transition: background-color var(--md-sys-motion-duration-short) ease,
-              color var(--md-sys-motion-duration-short) ease;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .action-btn:hover {
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 9%, transparent);
   color: var(--md-sys-color-on-surface);
 }
 
 .action-btn.active {
-  color: var(--md-sys-color-on-surface);
+  color: var(--md-sys-color-primary);
 }
 
-/* Harmonious action icons on colored notes (Keep) */
 .note-card.is-tinted .action-btn {
-  color: color-mix(in srgb, var(--md-sys-color-on-surface) 72%, transparent);
+  color: color-mix(in srgb, var(--md-sys-color-on-surface) 74%, transparent);
 }
 
 .note-card.is-tinted .action-btn:hover,
@@ -653,12 +659,11 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   cursor: wait;
 }
 
-/* Hover-revealed controls (Keep): pin, select check, toolbar. */
 .card-pin-btn,
 .card-select-btn,
 .card-actions {
   opacity: 0;
-  transition: opacity var(--md-sys-motion-duration-short) ease;
+  transition: opacity var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .note-card:hover :is(.card-pin-btn, .card-select-btn, .card-actions),
@@ -671,8 +676,8 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 
 .card-pin-btn {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 8px;
+  right: 8px;
   z-index: 2;
 }
 
@@ -680,14 +685,13 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   fill: currentColor;
 }
 
-/* Pinned notes retain visible pin button at rest (Keep) */
 .note-card.is-sticky .card-pin-btn {
   opacity: 1;
 }
 
 .note-card:has(.card-images) .card-pin-btn {
-  background: color-mix(in srgb, var(--md-sys-color-surface) 75%, transparent);
-  backdrop-filter: blur(4px);
+  background: color-mix(in srgb, var(--md-sys-color-surface) 80%, transparent);
+  backdrop-filter: blur(6px);
 }
 
 .note-card:has(.card-images) .card-pin-btn:hover {
@@ -696,8 +700,8 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 
 .card-select-btn {
   position: absolute;
-  top: -11px;
-  left: -11px;
+  top: -9px;
+  left: -9px;
   z-index: 3;
   display: inline-flex;
   align-items: center;
@@ -705,36 +709,37 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   width: 24px;
   height: 24px;
   padding: 0;
-  border: none;
+  border: 2px solid var(--md-sys-color-surface);
   border-radius: var(--md-sys-shape-corner-full);
-  background: var(--md-sys-color-on-surface);
-  color: var(--md-sys-color-surface);
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
   cursor: pointer;
-  box-shadow: var(--keep-shadow-hover);
+  box-shadow: var(--keep-shadow-rest);
 }
 
 .card-select-btn .ui-icon {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   stroke-width: 2.5;
 }
 
 .card-select-btn:not(.is-selected) {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 60%, transparent);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 70%, transparent);
+  color: var(--md-sys-color-surface);
 }
 
 .card-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   min-height: var(--keep-control-size);
-  margin: 4px 0;
-  padding: 0 8px;
+  margin: 6px 0 4px;
+  padding: 0 10px;
 }
 
 .action-btn .ui-icon {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
 }
 
 .color-picker-wrapper {
@@ -743,52 +748,45 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 }
 
 .action-error {
-  margin: 12px 16px 0;
+  margin: 12px 18px 0;
   background-color: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
-  border-radius: var(--md-sys-shape-corner-xs);
-  padding: 0.5rem 0.75rem;
-  font-size: var(--md-sys-typescale-body-small);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: var(--text-sm);
 }
 
 .card-body {
-  font-size: var(--md-sys-typescale-body-medium);
-  line-height: 1.43;
-  letter-spacing: 0.0142em;
+  font-size: var(--text-body);
+  line-height: 1.55;
   color: var(--md-sys-color-on-surface);
   word-break: break-word;
   overflow-wrap: break-word;
 }
 
 .card-preview-hint {
-  margin: 12px 16px 0;
-  color: var(--md-sys-color-on-surface);
-  font-size: var(--md-sys-typescale-body-small);
+  margin: 10px 18px 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 
-/* Heading typography hierarchy (Keep) */
 .card-body :deep(h1) {
-  font-size: var(--md-sys-typescale-title-medium);
-  font-weight: 500;
-  line-height: 1.5;
-  letter-spacing: 0.00625em;
+  font-size: var(--text-heading);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
   margin: 0;
 }
 
-.card-body :deep(h2) {
-  font-size: 0.9375rem;
-  font-weight: 500;
-  line-height: 1.4;
-  margin: 0;
-}
-
+.card-body :deep(h2),
 .card-body :deep(h3),
 .card-body :deep(h4),
 .card-body :deep(h5),
 .card-body :deep(h6) {
-  font-size: 0.875rem;
-  font-weight: 500;
-  line-height: 1.4;
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: 1.45;
   margin: 0;
 }
 
@@ -803,7 +801,7 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 
 .card-body :deep(blockquote) {
   padding: 0.25rem 0.75rem;
-  border-left: 3px solid var(--md-sys-color-outline);
+  border-left: 2px solid var(--md-sys-color-outline);
   color: var(--md-sys-color-on-surface-variant);
   margin: 0.5rem 0;
   font-style: italic;
@@ -817,51 +815,45 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 
 .card-body :deep(:not(pre) > code) {
   font-family: var(--md-sys-typescale-font-mono);
-  font-size: 0.85em;
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-  padding: 0.15em 0.35em;
-  border-radius: var(--md-sys-shape-corner-xs);
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
+  font-size: var(--text-sm);
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 9%, transparent);
 }
 
 .card-body :deep(mark) {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
-  border-radius: var(--md-sys-shape-corner-xs);
-  padding: 0 2px;
+  border-radius: 4px;
+  padding: 0 3px;
 }
 
 .card-body :deep(.wikilink) {
   display: inline;
   color: var(--md-sys-color-primary);
-  background-color: var(--md-sys-color-primary-container);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--md-sys-shape-corner-xs);
+  background-color: color-mix(in srgb, var(--md-sys-color-primary) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-primary) 22%, transparent);
+  border-radius: 6px;
   padding: 1px 6px;
-  font-size: 0.9em;
+  font-size: var(--text-sm);
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color var(--md-sys-motion-duration-short) ease;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .card-body :deep(.wikilink):hover {
   text-decoration: underline;
+  background-color: color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent);
 }
 
-.card-body :deep(img) {
-  max-width: 100%;
-  height: auto;
-  border-radius: var(--md-sys-shape-corner-md);
-  display: block;
-  margin: 0.75rem 0;
-}
-
+.card-body :deep(img),
 .card-body :deep(picture),
 .card-body :deep(video) {
   max-width: 100%;
   height: auto;
-  border-radius: var(--md-sys-shape-corner-md);
+  border-radius: 10px;
   display: block;
   margin: 0.75rem 0;
 }
@@ -869,13 +861,13 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 .card-body :deep(pre) {
   max-width: 100%;
   overflow-x: auto;
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent);
   color: var(--md-sys-color-on-surface);
-  border-radius: var(--md-sys-shape-corner-xs);
-  padding: 0.5rem 0.75rem;
-  font-size: 0.8125rem;
+  border-radius: 8px;
+  padding: 0.65rem 0.85rem;
+  font-size: var(--text-sm);
   font-family: var(--md-sys-typescale-font-mono);
-  line-height: 1.45;
+  line-height: 1.5;
   border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
 }
 
@@ -887,7 +879,7 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   border-collapse: collapse;
   border-spacing: 0;
   margin: 0.5rem 0;
-  font-size: var(--md-sys-typescale-body-small);
+  font-size: var(--text-sm);
 }
 
 .card-body :deep(th),
@@ -898,19 +890,19 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 }
 
 .card-body :deep(th) {
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent);
   font-weight: 600;
 }
 
 .card-body :deep(tr:nth-child(even) td) {
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 3%, transparent);
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 2.5%, transparent);
 }
 
 .card-attachments {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 8px 16px 0;
+  padding: 10px 18px 0;
 }
 
 .attachment-link {
@@ -920,20 +912,20 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   min-width: 0;
   max-width: 100%;
   color: var(--md-sys-color-on-surface);
-  font-size: var(--md-sys-typescale-body-small);
+  font-size: var(--text-sm);
   text-decoration: none;
 }
 
 .attachment-link:not(.card-image-link) {
-  padding: 4px 8px;
-  border-radius: var(--md-sys-shape-corner-xs);
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent);
   border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
-  transition: background-color var(--md-sys-motion-duration-short) ease;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .attachment-link:not(.card-image-link):hover {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
 }
 
 .attachment-link:not(.card-image-link):hover .attachment-name {
@@ -949,31 +941,29 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 .attachment-size {
   flex-shrink: 0;
   color: var(--md-sys-color-on-surface-variant);
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .card-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 10px 16px 0;
+  gap: 6px 12px;
+  padding: 12px 18px 0;
 }
 
 .card-footer:last-child {
-  padding-bottom: 12px;
+  padding-bottom: 14px;
 }
 
 .status-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: var(--md-sys-shape-corner-full);
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-  font-size: var(--md-sys-typescale-label-medium);
-  color: var(--md-sys-color-on-surface);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .status-chip .ui-icon {
@@ -982,15 +972,15 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 }
 
 .note-time {
-  font-size: var(--md-sys-typescale-label-medium);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
   color: var(--md-sys-color-on-surface-variant);
 }
 
 .card-body:last-child {
-  padding-bottom: 12px;
+  padding-bottom: 14px;
 }
 
-/* Links read as text; #tags read as Keep label chips. */
 .card-body :deep(a) {
   color: inherit;
   text-underline-offset: 2px;
@@ -1000,20 +990,22 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   display: inline-block;
   vertical-align: baseline;
   margin: 1px 2px;
-  padding: 0 6px;
-  border-radius: var(--md-sys-shape-corner-full);
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-  font-size: var(--md-sys-typescale-label-medium);
-  line-height: 1.5;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.45;
   text-decoration: none;
   white-space: nowrap;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .card-body :deep(a[href^="#search?#"]):hover {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 14%, transparent);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 13%, transparent);
 }
 
-/* Task List Interactive Checkbox Styles */
 .card-body :deep(ul.task-list),
 :deep(.task-list) {
   list-style: none;
@@ -1035,19 +1027,18 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 
 :deep(.task-list-item-checkbox) {
   appearance: auto;
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 1.1rem;
+  height: 1.1rem;
   margin-right: 0.5rem;
-  margin-top: 0.15rem;
+  margin-top: 0.2rem;
   cursor: pointer;
-  accent-color: var(--md-sys-color-primary, var(--md-sys-color-on-surface));
+  accent-color: var(--md-sys-color-primary);
   flex-shrink: 0;
 }
 
-/* Markdown Image Lightbox Cursor */
 :deep(.markdown-body img) {
   cursor: zoom-in;
-  border-radius: var(--md-sys-shape-corner-md);
+  border-radius: 10px;
   max-width: 100%;
   transition: transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
@@ -1064,6 +1055,9 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 }
 
 @media (pointer: coarse) {
-  .card-actions { gap: 0; padding: 0 4px; }
+  .card-actions {
+    gap: 0;
+    padding: 0 6px;
+  }
 }
 </style>

@@ -1,6 +1,6 @@
 <template>
-  <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-    <path :d="paths[name]" :stroke-width="name === 'more' ? 3.5 : undefined" />
+  <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path :d="paths[name]" :stroke-width="name === 'more' ? 3.2 : undefined" />
   </svg>
 </template>
 
@@ -31,6 +31,11 @@ const paths = {
   bulb: 'M9 18h6 M10 21h4 M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3',
   label: 'M3 12V4h8l10 10-7 7z M7.5 7.5h.01',
   check: 'M5 12l5 5 9-10',
+  alert: 'M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z M12 9v4 M12 17h.01',
+  chevronLeft: 'M15 18l-6-6 6-6',
+  chevronRight: 'M9 18l6-6-6-6',
+  external: 'M14 4h6v6 M10 14L20 4 M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6',
+  arrowLeft: 'M19 12H5 M12 19l-7-7 7-7',
 };
 defineProps<{ name: keyof typeof paths }>();
 </script>

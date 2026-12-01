@@ -791,16 +791,13 @@ onUnmounted(() => {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background-color: rgba(32, 33, 36, 0.6);
+  background-color: var(--md-sys-color-scrim);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: 20px;
   overflow: hidden;
-}
-
-:root[data-theme="dark"] .note-modal-overlay {
-  background-color: rgba(0, 0, 0, 0.6);
 }
 
 .note-modal-overlay:focus {
@@ -808,13 +805,13 @@ onUnmounted(() => {
 }
 
 .note-modal-card {
-  width: min(600px, 100%);
-  max-height: calc(100vh - 2rem);
+  width: min(660px, 100%);
+  max-height: calc(100vh - 40px);
   display: flex;
   flex-direction: column;
   color: var(--md-sys-color-on-surface);
   border: 1px solid var(--note-border-color);
-  border-radius: var(--keep-card-radius);
+  border-radius: var(--md-sys-shape-corner-lg);
   box-shadow: var(--keep-shadow-dialog);
   position: relative;
   overflow: hidden;
@@ -822,7 +819,7 @@ onUnmounted(() => {
 }
 
 .note-modal-card.is-tinted {
-  border-color: transparent;
+  border-color: var(--note-tinted-border);
 }
 
 .modal-scroll {
@@ -848,21 +845,22 @@ onUnmounted(() => {
 .modal-header {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 12px 8px 0 16px;
+  gap: 10px;
+  padding: 18px 14px 4px 22px;
 }
 
 .modal-title-input {
   flex: 1;
   min-width: 0;
-  min-height: 34px;
-  padding: 6px 0;
+  min-height: 36px;
+  padding: 4px 0;
   border: none;
   background: transparent;
   color: var(--md-sys-color-on-surface);
-  font-size: var(--md-sys-typescale-title-large);
-  font-weight: 400;
-  line-height: 1.3;
+  font-size: var(--text-heading);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }
 
@@ -890,20 +888,21 @@ onUnmounted(() => {
   flex-shrink: 0;
   padding: 0;
   border: none;
-  border-radius: var(--md-sys-shape-corner-full);
+  border-radius: 10px;
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
   cursor: pointer;
-  transition: background-color var(--md-sys-motion-duration-short) ease;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
+              color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .action-btn:hover {
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 9%, transparent);
   color: var(--md-sys-color-on-surface);
 }
 
 .action-btn.active {
-  color: var(--md-sys-color-on-surface);
+  color: var(--md-sys-color-primary);
 }
 
 .action-btn:disabled {
@@ -915,78 +914,71 @@ onUnmounted(() => {
 }
 
 .pin-btn .ui-icon {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
 .modal-error-banner {
-  margin: 8px 16px 0;
-  padding: 0.5rem 0.75rem;
-  border-radius: var(--md-sys-shape-corner-xs);
+  margin: 8px 22px 0;
+  padding: 10px 14px;
+  border-radius: 10px;
   background-color: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
-  font-size: var(--md-sys-typescale-body-medium);
+  font-size: var(--text-sm);
 }
 
 .modal-body {
   display: flex;
   flex-direction: column;
-  padding: 4px 16px 0;
+  padding: 4px 22px 0;
 }
 
 .modal-textarea {
   display: block;
   width: 100%;
-  min-height: 46px;
-  padding: 8px 0 12px;
+  min-height: 60px;
+  padding: 8px 0 14px;
   border: none;
   resize: none;
   overflow: hidden;
   background: transparent;
   color: var(--md-sys-color-on-surface);
-  font-size: var(--md-sys-typescale-body-large);
-  line-height: 1.5;
-  letter-spacing: 0.00625em;
+  font-size: var(--text-input);
+  line-height: 1.65;
 }
 
 .modal-markdown-body {
-  padding: 8px 0 12px;
-  font-size: var(--md-sys-typescale-body-large);
-  line-height: 1.5;
+  padding: 8px 0 14px;
+  font-size: var(--text-body);
+  line-height: 1.65;
   overflow-wrap: anywhere;
 }
 
-/* Hide only the heading already shown as the title above. */
 .modal-markdown-body.has-split-title :deep(h1:first-child) {
   display: none;
 }
 
 .modal-markdown-body :deep(h1) {
-  font-size: var(--md-sys-typescale-headline-small);
-  font-weight: 500;
-  line-height: 1.4;
-  margin: 0.5rem 0;
+  font-size: var(--text-heading);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  margin: 0.75rem 0 0.4rem;
 }
 
-.modal-markdown-body :deep(h2) {
-  font-size: var(--md-sys-typescale-title-large);
-  font-weight: 500;
-  line-height: 1.4;
-  margin: 0.5rem 0;
-}
-
+.modal-markdown-body :deep(h2),
 .modal-markdown-body :deep(h3),
 .modal-markdown-body :deep(h4),
 .modal-markdown-body :deep(h5),
 .modal-markdown-body :deep(h6) {
-  font-size: var(--md-sys-typescale-title-medium);
-  font-weight: 500;
-  line-height: 1.4;
-  margin: 0.5rem 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: 1.45;
+  margin: 0.65rem 0 0.35rem;
 }
 
 .modal-markdown-body :deep(> * + *) {
-  margin-top: 0.5rem;
+  margin-top: 0.55rem;
 }
 
 .modal-markdown-body :deep(ul),
@@ -1011,37 +1003,37 @@ onUnmounted(() => {
 
 .modal-markdown-body :deep(blockquote) {
   padding: 0.25rem 0.75rem;
-  border-left: 3px solid var(--md-sys-color-outline);
+  border-left: 2px solid var(--md-sys-color-outline);
   color: var(--md-sys-color-on-surface-variant);
-  margin: 0.5rem 0;
+  margin: 0.6rem 0;
   font-style: italic;
 }
 
 .modal-markdown-body :deep(hr) {
   border: none;
   border-top: 1px solid var(--md-sys-color-outline-variant);
-  margin: 0.75rem 0;
+  margin: 0.9rem 0;
 }
 
 .modal-markdown-body :deep(:not(pre) > code) {
   font-family: var(--md-sys-typescale-font-mono);
-  font-size: 0.85em;
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-  padding: 0.15em 0.35em;
-  border-radius: var(--md-sys-shape-corner-xs);
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
+  font-size: var(--text-sm);
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 9%, transparent);
 }
 
 .modal-markdown-body :deep(pre) {
   max-width: 100%;
   overflow-x: auto;
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent);
   color: var(--md-sys-color-on-surface);
-  border-radius: var(--md-sys-shape-corner-xs);
-  padding: 0.5rem 0.75rem;
-  font-size: 0.875rem;
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  font-size: var(--text-sm);
   font-family: var(--md-sys-typescale-font-mono);
-  line-height: 1.45;
+  line-height: 1.5;
   border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
 }
 
@@ -1052,75 +1044,79 @@ onUnmounted(() => {
   display: block;
   border-collapse: collapse;
   border-spacing: 0;
-  margin: 0.5rem 0;
-  font-size: var(--md-sys-typescale-body-medium);
+  margin: 0.6rem 0;
+  font-size: var(--text-sm);
 }
 
 .modal-markdown-body :deep(th),
 .modal-markdown-body :deep(td) {
-  padding: 6px 10px;
+  padding: 7px 11px;
   border: 1px solid var(--md-sys-color-outline-variant);
   text-align: left;
 }
 
 .modal-markdown-body :deep(th) {
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent);
   font-weight: 600;
 }
 
 .modal-markdown-body :deep(tr:nth-child(even) td) {
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 3%, transparent);
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 2.5%, transparent);
 }
 
 .modal-markdown-body :deep(.wikilink) {
   display: inline;
   color: var(--md-sys-color-primary);
-  background-color: var(--md-sys-color-primary-container);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--md-sys-shape-corner-xs);
+  background-color: color-mix(in srgb, var(--md-sys-color-primary) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-primary) 22%, transparent);
+  border-radius: 6px;
   padding: 1px 6px;
-  font-size: 0.9em;
+  font-size: var(--text-sm);
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color var(--md-sys-motion-duration-short) ease;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .modal-markdown-body :deep(.wikilink):hover {
   text-decoration: underline;
+  background-color: color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent);
 }
 
 .modal-markdown-body :deep(a[href^="#search?#"]) {
   display: inline-block;
   vertical-align: baseline;
   margin: 1px 2px;
-  padding: 0 6px;
-  border-radius: var(--md-sys-shape-corner-full);
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-  font-size: var(--md-sys-typescale-label-medium);
-  line-height: 1.5;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.45;
   text-decoration: none;
   white-space: nowrap;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .modal-markdown-body :deep(a[href^="#search?#"]):hover {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 14%, transparent);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 13%, transparent);
 }
 
 .modal-attachments {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-bottom: 8px;
+  gap: 8px;
+  padding-bottom: 10px;
 }
 
 .attachment-anchor {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   color: var(--md-sys-color-on-surface);
-  font-size: var(--md-sys-typescale-body-medium);
+  font-size: var(--text-body);
   text-decoration: none;
 }
 
@@ -1137,24 +1133,25 @@ onUnmounted(() => {
 .att-size {
   flex-shrink: 0;
   color: var(--md-sys-color-on-surface-variant);
-  font-size: var(--md-sys-typescale-body-small);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .modal-status {
   display: flex;
-  gap: 6px;
-  padding-bottom: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding-bottom: 10px;
 }
 
 .status-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: var(--md-sys-shape-corner-full);
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-  font-size: var(--md-sys-typescale-label-medium);
+  gap: 5px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .status-chip .ui-icon {
@@ -1163,13 +1160,17 @@ onUnmounted(() => {
 }
 
 .undo-assistant-btn {
-  border: none;
-  color: inherit;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 14%, transparent);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent);
+  color: var(--md-sys-color-on-surface);
   cursor: pointer;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .undo-assistant-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 14%, transparent);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 11%, transparent);
 }
 
 .undo-assistant-btn:disabled {
@@ -1179,8 +1180,9 @@ onUnmounted(() => {
 
 .edited-at {
   align-self: flex-end;
-  padding: 4px 0 8px;
-  font-size: var(--md-sys-typescale-label-medium);
+  padding: 4px 0 10px;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
   color: var(--md-sys-color-on-surface-variant);
 }
 
@@ -1190,14 +1192,15 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 46px;
-  padding: 4px 15px 4px 8px;
+  min-height: 50px;
+  padding: 6px 16px 8px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
 }
 
 .footer-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 .color-picker-wrapper {
@@ -1207,27 +1210,26 @@ onUnmounted(() => {
 .footer-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   margin-left: auto;
 }
 
 .save-status {
-  font-size: var(--md-sys-typescale-label-medium);
+  font-size: var(--text-sm);
   color: var(--md-sys-color-on-surface-variant);
 }
 
 .done-btn {
-  min-height: var(--keep-control-size);
-  padding: 0 24px;
+  min-height: 36px;
+  padding: 0 18px;
   border: none;
-  border-radius: var(--md-sys-shape-corner-xs);
+  border-radius: 10px;
   background: transparent;
   color: var(--md-sys-color-on-surface);
-  font-size: var(--md-sys-typescale-label-large);
+  font-size: var(--text-body);
   font-weight: 500;
-  letter-spacing: 0.0178em;
   cursor: pointer;
-  transition: background-color var(--md-sys-motion-duration-short) ease;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
 .done-btn:hover {
@@ -1239,7 +1241,6 @@ onUnmounted(() => {
   cursor: wait;
 }
 
-/* Transitions */
 .note-modal-fade-enter-active,
 .note-modal-fade-leave-active {
   transition: opacity var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing);
