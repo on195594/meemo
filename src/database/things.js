@@ -116,6 +116,8 @@ async function ensureIndexes() {
         createIndex(collection, { ownerId: 1, modifiedAt: -1 }),
         createIndex(collection, { ownerId: 1, deletedAt: 1, archived: 1, sticky: -1, modifiedAt: -1, _id: -1 }),
         createIndex(collection, { ownerId: 1, deletedAt: 1, tags: 1, archived: 1, sticky: -1, modifiedAt: -1, _id: -1 }),
+        createIndex(collection, { ownerId: 1, deletedAt: 1, sticky: -1, modifiedAt: -1, _id: -1 }, { partialFilterExpression: { public: true } }),
+        createIndex(collection, { ownerId: 1, sticky: -1, modifiedAt: -1, _id: -1 }, { partialFilterExpression: { deletedAt: { $exists: true } } }),
         createIndex(collection, { 'attachments.identifier': 1 }, { sparse: true })
     ]);
     await ensureTextIndex(collection);

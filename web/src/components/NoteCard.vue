@@ -31,7 +31,7 @@
         class="attachment-link card-image-link"
         @click="handleAttachmentClick($event, att)"
       >
-        <img :src="attachmentUrl(att)" :alt="att.fileName || ''" loading="lazy" />
+        <img :src="attachmentUrl(att)" :alt="att.fileName || ''" loading="lazy" decoding="async" />
       </a>
     </div>
 

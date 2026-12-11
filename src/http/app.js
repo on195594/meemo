@@ -51,6 +51,8 @@ function createApp(options) {
                 res.setHeader('Cache-Control', 'no-cache');
             } else if (rel.startsWith('assets' + path.sep) || (res.req && res.req.path && res.req.path.startsWith('/assets/'))) {
                 res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            } else {
+                res.setHeader('Cache-Control', 'public, max-age=86400');
             }
         }
     }));

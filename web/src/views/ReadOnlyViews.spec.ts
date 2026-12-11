@@ -6,7 +6,7 @@ import { router as applicationRouter } from '../router';
 import NoteCard from '../components/NoteCard.vue';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), listThings: vi.fn(), getThing: vi.fn(), userProfile: vi.fn() }));
-vi.mock('../api/client', () => ({ api: { things: { get: mocks.get }, public: mocks } }));
+vi.mock('../api/client', () => ({ api: { things: { get: mocks.get }, public: mocks }, onUnauthorized: () => () => {} }));
 
 const note = { _id: 'synthetic-note', ownerId: 'synthetic-user', content: 'Read-only note', revision: 1,
   tags: [], attachments: [], color: 'default', createdAt: 1, modifiedAt: 1, public: false, shared: false, archived: false, sticky: false };

@@ -184,7 +184,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, provide, watch, defineAsyncComponent } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { useAuth } from './composables/useAuth';
+import { useAuth, hasSessionHint } from './composables/useAuth';
 import { useSettings, type ThemeMode, getStoredTheme, setStoredTheme } from './composables/useSettings';
 import LoginModal from './components/LoginModal.vue';
 import UiIcon from './components/UiIcon.vue';
@@ -312,7 +312,7 @@ const {
   dismissSessionExpired,
 } = useAuth();
 
-const { settings, loadSettings, saveSettings } = useSettings();
+const { settings, hasLoaded: settingsLoaded, loadSettings, saveSettings } = useSettings();
 
 const currentTheme = ref<ThemeMode>(getStoredTheme());
 
@@ -404,8 +404,8 @@ async function handleLogout() {
   await logout();
 }
 
-watch(isAuthenticated, (authed) => {
-  if (authed) {
+watch(() => user.value?.id, (id) => {
+  if (id && !settingsLoaded.value) {
     loadSettings();
   }
 });
@@ -417,7 +417,7 @@ function syncScrollState() {
 
 onMounted(() => {
   init();
-  if (isAuthenticated.value || (typeof localStorage !== 'undefined' && localStorage.getItem('meemo_has_session') === '1')) {
+  if (isAuthenticated.value || hasSessionHint()) {
     loadSettings();
   }
   syncScrollState();

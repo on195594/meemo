@@ -22,6 +22,18 @@
             document.documentElement.setAttribute('data-theme', 'light');
             document.documentElement.style.colorScheme = 'light';
           }
+          if (location.pathname === '/' && localStorage.getItem('meemo_has_session') === '1' && typeof fetch === 'function') {
+            var urls = ['/api/profile', '/api/settings'];
+            // Let the router interpret filtered links; only speculate on the plain home page.
+            if (!location.search) urls.push('/api/things?archived=false&skip=0&limit=15');
+            var prefetch = {};
+            for (var i = 0; i < urls.length; i++) {
+              var p = fetch(urls[i], { credentials: 'same-origin' });
+              p.catch(function() {});
+              prefetch[urls[i].split('?')[0]] = { url: urls[i], response: p };
+            }
+            window.__meemoPrefetch = prefetch;
+          }
         } catch (e) {}
       })();
     </script>

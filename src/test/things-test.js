@@ -240,6 +240,18 @@ describe('Things', function () {
             expect(result).to.equal('[#nad](#search?#nad) [#more](#search?#more)[#often](#search?#often)[#so](#search?#so) [#we](#search?#we)');
         });
 
+        it('deduplicates repeated and adjacent identical tags cleanly', async function () {
+            var content = '#a#a #work #Work';
+            var thing = {
+                tags: logic.extractTags(content),
+                externalContent: [],
+                attachments: [],
+                content: content,
+            };
+            var result = await logic.facelift(USER_ID, thing);
+            expect(result).to.equal('[#a](#search?#a)[#a](#search?#a) [#work](#search?#work) [#work](#search?#work)');
+        });
+
         it('succeeds for attachments with special regex characters in fileName', async function () {
             var fileName = 'file [1] (test) + foo*.png';
             var thing = {

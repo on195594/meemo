@@ -74,9 +74,17 @@ function faceliftSync(userId, thing) {
         });
     }
 
-    for (var i = 0; i < tagObjects.length; i++) {
-        var tag = tagObjects[i];
-        data = data.replace(new RegExp('#' + escapeRegExp(tag) + '(#|\\s|$)', 'gmi'), '[#' + tag + '](#search?#' + tag + ')$1').trim();
+    if (tagObjects.length) {
+        var seenTags = new Set();
+        for (var i = 0; i < tagObjects.length; i++) {
+            var tag = tagObjects[i];
+            if (!tag) continue;
+            var tagKey = String(tag).toLowerCase();
+            if (seenTags.has(tagKey)) continue;
+            seenTags.add(tagKey);
+            data = data.replace(new RegExp('#' + escapeRegExp(tag) + '(?=#|\\s|$)', 'gmi'), '[#' + tag + '](#search?#' + tag + ')');
+        }
+        data = data.trim();
     }
 
     for (var j = 0; j < externalContent.length; j++) {

@@ -59,6 +59,7 @@ const defaultSettings: AppSettings = {
 
 const settings = ref<AppSettings>({ ...defaultSettings, theme: getStoredTheme() });
 const isLoading = ref(false);
+const hasLoaded = ref(false);
 const error = ref<string | null>(null);
 let requestGeneration = 0;
 let activeSettingsPromise: Promise<AppSettings> | null = null;
@@ -90,6 +91,7 @@ export function resetSettingsState(): void {
   activeSettingsPromise = null;
   settings.value = { ...defaultSettings, theme: getStoredTheme() };
   isLoading.value = false;
+  hasLoaded.value = false;
   error.value = null;
   applyToDOM(settings.value);
 }
@@ -113,6 +115,7 @@ export function useSettings() {
           theme: getStoredTheme(),
           ...loaded,
         };
+        hasLoaded.value = true;
         applyToDOM(settings.value);
         return settings.value;
       } catch (err: any) {
@@ -146,6 +149,7 @@ export function useSettings() {
       await api.settings.save(merged as Record<string, unknown>);
       if (generation !== requestGeneration) return { success: false, error: 'Session changed' };
       settings.value = merged;
+      hasLoaded.value = true;
       applyToDOM(settings.value);
       return { success: true };
     } catch (err: any) {
@@ -161,6 +165,7 @@ export function useSettings() {
   return {
     settings,
     isLoading,
+    hasLoaded,
     error,
     loadSettings,
     saveSettings,

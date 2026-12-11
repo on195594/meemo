@@ -33,13 +33,24 @@ function changeAuth<T>(action: () => Promise<T>): Promise<T> {
   return result;
 }
 
+export function hasSessionHint(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(SESSION_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 function resetUserScopedState(): void {
   resetNotesState();
   resetSettingsState();
 }
 
 function setUser(nextUser: UserProfile | null): void {
-  if (user.value?.id !== nextUser?.id) resetUserScopedState();
+  // Reset when clearing auth or switching accounts; keep same-session boot prefetches on null -> user.
+  if (!nextUser || (user.value && user.value.id !== nextUser.id)) {
+    resetUserScopedState();
+  }
   user.value = nextUser;
 }
 
@@ -112,6 +123,7 @@ export function useAuth() {
         const loginRes = await api.auth.login(username.trim().toLowerCase(), password);
         await clearOfflineData();
         const userProfile = loginRes?.user || (await api.auth.profile()).user;
+        if (!user.value) resetUserScopedState();
         setUser(userProfile);
         sessionExpired.value = false;
         isFirstUser.value = false;

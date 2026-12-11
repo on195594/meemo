@@ -1,9 +1,9 @@
-import { ref, computed } from 'vue';
+import { ref, shallowRef, computed } from 'vue';
 import { api, type Thing, type Tag, type AttachmentDescriptor, type NoteColor } from '../api/client';
 
 // Module-level singleton state so App.vue header and NotesView share the same notes & search state
-const things = ref<Thing[]>([]);
-const tags = ref<Tag[]>([]);
+const things = shallowRef<Thing[]>([]);
+const tags = shallowRef<Tag[]>([]);
 const isLoading = ref(false);
 const isLoadingMore = ref(false);
 const hasMore = ref(true);
@@ -29,6 +29,10 @@ type NoteMutationResult = {
   code?: string;
   retryable?: boolean;
 };
+
+export function getNotesGeneration(): number {
+  return userGeneration;
+}
 
 export function resetNotesState(): void {
   userGeneration++;

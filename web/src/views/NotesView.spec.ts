@@ -1,7 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App.vue';
 import type { Thing } from '../api/client';
 import { useAuth } from '../composables/useAuth';
@@ -93,6 +93,10 @@ async function renderApp(fetchMock: ReturnType<typeof backend>['fetchMock']) {
 
 describe('Keep-style notes workspace', () => {
   let wrapper: VueWrapper | undefined;
+
+  beforeAll(async () => {
+    await import('../components/NoteDetailModal.vue');
+  });
 
   beforeEach(() => {
     useAuth()._resetState();

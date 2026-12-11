@@ -60,6 +60,29 @@ export type UnauthorizedHandler = (path: string, error: ApiError) => void;
 const unauthorizedHandlers = new Set<UnauthorizedHandler>();
 let authGeneration = 0;
 
+type PrefetchWindow = Window & {
+  __meemoPrefetch?: Record<string, { url: string; response: Promise<Response> }>;
+};
+
+function clearPrefetch(): void {
+  if (typeof window !== 'undefined') {
+    delete (window as PrefetchWindow).__meemoPrefetch;
+  }
+}
+
+function consumePrefetch(path: string, options: RequestInit, requestGeneration: number): Promise<Response> | null {
+  if (typeof window === 'undefined' || requestGeneration !== 0) return null;
+  if (options.method && options.method !== 'GET') return null;
+  const map = (window as PrefetchWindow).__meemoPrefetch;
+  const endpoint = path.split('?')[0];
+  const entry = map?.[endpoint];
+  if (!map || !entry) return null;
+  // The first GET claims this slot, even if navigation changed the query since boot.
+  delete map[endpoint];
+  if (Object.keys(map).length === 0) clearPrefetch();
+  return entry.url === path && !options.signal ? entry.response : null;
+}
+
 export function onUnauthorized(handler: UnauthorizedHandler): () => void {
   unauthorizedHandlers.add(handler);
   return () => {
@@ -68,6 +91,7 @@ export function onUnauthorized(handler: UnauthorizedHandler): () => void {
 }
 
 function notifyUnauthorized(path: string, error: ApiError): void {
+  clearPrefetch();
   for (const handler of unauthorizedHandlers) {
     try {
       handler(path, error);
@@ -79,16 +103,22 @@ function notifyUnauthorized(path: string, error: ApiError): void {
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const requestGeneration = authGeneration;
-  const headers = new Headers(options.headers || {});
-  if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
-    headers.set('Content-Type', 'application/json');
-  }
+  const prefetched = consumePrefetch(path, options, requestGeneration);
+  let response: Response;
+  if (prefetched) {
+    response = await prefetched;
+  } else {
+    const headers = new Headers(options.headers || {});
+    if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
+      headers.set('Content-Type', 'application/json');
+    }
 
-  const response = await fetch(path, {
-    ...options,
-    headers,
-    credentials: 'same-origin',
-  });
+    response = await fetch(path, {
+      ...options,
+      headers,
+      credentials: 'same-origin',
+    });
+  }
 
   if (!response.ok) {
     let errorCode = 'request_failed';
@@ -118,6 +148,7 @@ export const api = {
   auth: {
     login: async (username: LoginRequest['username'], password: LoginRequest['password']) => {
       authGeneration++;
+      clearPrefetch();
       try {
         return await request<LoginResponse>('/api/login', {
           method: 'POST',
@@ -129,6 +160,7 @@ export const api = {
     },
     logout: async () => {
       authGeneration++;
+      clearPrefetch();
       try {
         return await request<{}>('/api/logout', {
           method: 'POST',

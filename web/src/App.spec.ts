@@ -19,7 +19,7 @@ function note(owner: 'a' | 'b'): Thing {
     ownerId: `user-${owner}`,
     content: `${owner.toUpperCase()} private note`,
     richContent: '',
-    attachments: [],
+    attachments: owner === 'a' ? [{ identifier: 'image-a', type: 'image', fileName: 'private-a.jpg' }] : [],
     tags: [],
     public: false,
     shared: false,
@@ -54,7 +54,7 @@ function backend(settings: Record<string, unknown> = {}) {
     const method = init?.method || 'GET';
 
     if (url === '/api/login' && method === 'POST') {
-      state.current = 'b';
+      state.current = JSON.parse(String(init?.body)).username === 'alice' ? 'a' : 'b';
       return json({ user: accounts[state.current] });
     }
     if (url === '/api/logout' && method === 'POST') {
@@ -141,12 +141,20 @@ describe('App authenticated note flows', () => {
     );
   });
 
-  it('expires the session and clears auth and note state after a component request returns 401', async () => {
+  it('does not reopen the expired account’s note or image after another account logs in', async () => {
     const { state, fetchMock } = backend();
     const rendered = await renderApp(fetchMock);
     wrapper = rendered.wrapper;
     expect(wrapper.text()).toContain('A private note');
     expect(localStorage.getItem('meemo_has_session')).toBe('1');
+
+    await wrapper.get('.note-card').trigger('click');
+    await vi.dynamicImportSettled();
+    const dialog = document.querySelector('[role="dialog"][aria-label="Edit note"]')!;
+    expect(dialog.querySelector('textarea.modal-textarea')).toHaveProperty('value', 'A private note');
+    dialog.querySelector<HTMLAnchorElement>('.modal-image-link')!.click();
+    await vi.dynamicImportSettled();
+    expect(document.querySelector('.lightbox-img')?.getAttribute('src')).toContain('image-a');
 
     state.rejectNextThings = true;
     const archiveBtn = wrapper.findAll('.sidebar-item').find((w) => w.text().includes('Archive'))!;
@@ -159,6 +167,21 @@ describe('App authenticated note flows', () => {
     expect(localStorage.getItem('meemo_has_session')).toBeNull();
     expect(wrapper.get('.session-expired-banner').text()).toContain('Your session has expired');
     expect(wrapper.text()).not.toContain('A private note');
+
+    await useAuth().login('bob', 'password');
+    await settle();
+    expect(wrapper.text()).toContain('B private note');
+    expect(document.querySelector('[role="dialog"][aria-label="Edit note"], .lightbox-overlay')).toBeNull();
+  });
+
+  it('keeps loaded notes when the current account logs in again', async () => {
+    const { fetchMock } = backend();
+    wrapper = (await renderApp(fetchMock)).wrapper;
+    fetchMock.mockClear();
+    expect(await useAuth().login('alice', 'password')).toEqual({ success: true });
+    await settle();
+    expect(wrapper.text()).toContain('A private note');
+    expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith('/api/things?'))).toBe(false);
   });
 
   it('does not retain user A notes after logout and user B login', async () => {
@@ -274,5 +297,71 @@ describe('App authenticated note flows', () => {
     expect(document.body.classList.contains('has-custom-bg')).toBe(false);
     expect(document.body.style.backgroundImage).toBe('');
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+  });
+
+  it('fetches profile, settings, and notes in parallel without duplicates when session hint is present', async () => {
+    localStorage.setItem('meemo_has_session', '1');
+    let resolveProfile!: (res: Response) => void;
+    const { fetchMock } = backend({ theme: 'dark', backgroundImageDataUrl: WALLPAPER });
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) => {
+      if (String(input) === '/api/profile') {
+        return new Promise<Response>((resolve) => { resolveProfile = resolve; });
+      }
+      return base(input, init);
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: NotesView }],
+    });
+    await router.push('/');
+    await router.isReady();
+    wrapper = mount(App, { global: { plugins: [router] } });
+    await settle();
+
+    // Settings and notes must start before /api/profile resolves.
+    const calledUrls = () => fetchMock.mock.calls.map(([input]) => String(input));
+    expect(calledUrls()).toContain('/api/profile');
+    expect(calledUrls()).toContain('/api/settings');
+    expect(calledUrls()).toContain('/api/things?archived=false&skip=0&limit=15');
+
+    // Resolving /api/profile must preserve boot-prefetched settings and notes without refetching.
+    resolveProfile(json({ user: accounts.a }));
+    await settle();
+
+    expect(calledUrls().filter((u) => u === '/api/settings')).toHaveLength(1);
+    expect(calledUrls().filter((u) => u.startsWith('/api/things?'))).toHaveLength(1);
+    expect(wrapper.text()).toContain('A private note');
+    expect(document.body.classList.contains('has-custom-bg')).toBe(true);
+  });
+
+  it('recovers cleanly when parallel boot hits an expired session and user logs in again', async () => {
+    localStorage.setItem('meemo_has_session', '1');
+    const { state, fetchMock } = backend();
+    const base = fetchMock.getMockImplementation()!;
+    state.current = null;
+    fetchMock.mockImplementation((input, init) => {
+      const url = String(input);
+      if (!state.current && (url === '/api/settings' || url.startsWith('/api/things?'))) {
+        return Promise.resolve(json({ code: 'authentication_required', message: 'Expired' }, 401));
+      }
+      return base(input, init);
+    });
+    wrapper = (await renderApp(fetchMock)).wrapper;
+
+    expect(localStorage.getItem('meemo_has_session')).toBeNull();
+    expect(useAuth().sessionExpired.value).toBe(true);
+    expect(useNotes().things.value).toEqual([]);
+
+    await wrapper.get('.login-btn').trigger('click');
+    await wrapper.get('#login-username').setValue('bob');
+    await wrapper.get('#login-password').setValue('password');
+    await wrapper.get('.auth-form').trigger('submit');
+    await settle();
+
+    expect(useAuth().user.value?.id).toBe('user-b');
+    expect(wrapper.text()).toContain('B private note');
   });
 });

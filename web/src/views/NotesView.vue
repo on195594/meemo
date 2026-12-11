@@ -216,6 +216,7 @@
 
       <!-- Google Keep Style Note Detail Modal -->
       <NoteDetailModal
+        v-if="hasOpenedNoteModal"
         :open="isNoteModalOpen"
         :thing="activeModalNote"
         :can-edit="!isDeleted"
@@ -252,8 +253,8 @@
 import { ref, shallowRef, computed, watch, nextTick, onMounted, onUnmounted, inject, defineAsyncComponent, type Ref, type CSSProperties } from 'vue';
 import UiIcon from '../components/UiIcon.vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useAuth } from '../composables/useAuth';
-import { useNotes } from '../composables/useNotes';
+import { useAuth, hasSessionHint } from '../composables/useAuth';
+import { useNotes, getNotesGeneration } from '../composables/useNotes';
 import { useSettings } from '../composables/useSettings';
 import type { Thing, NoteColor } from '../api/client';
 import NotesBatchBar from '../components/NotesBatchBar.vue';
@@ -262,7 +263,8 @@ import NoteCard from '../components/NoteCard.vue';
 import type { LightboxImage } from '../components/ImageLightbox.vue';
 import { layoutMasonry, columnCountFor, estimateItemHeight, type MasonryPlacement } from '../utils/masonry';
 
-const NoteDetailModal = defineAsyncComponent(() => import('../components/NoteDetailModal.vue'));
+const loadNoteDetailModal = () => import('../components/NoteDetailModal.vue');
+const NoteDetailModal = defineAsyncComponent(loadNoteDetailModal);
 const ImageLightbox = defineAsyncComponent(() => import('../components/ImageLightbox.vue'));
 
 const { isAuthenticated, isLoading: authLoading, isFirstUser, user } = useAuth();
@@ -483,6 +485,7 @@ async function handleRestoreNote(thing: Thing) {
 }
 
 const isModalMutating = ref(false);
+const hasOpenedNoteModal = ref(false);
 const isNoteModalOpen = ref(false);
 const activeModalNoteId = ref<string | null>(null);
 const fallbackModalNote = ref<Thing | null>(null);
@@ -503,6 +506,7 @@ function openNoteModal(thing: Thing) {
     handleToggleSelect(thing);
     return;
   }
+  hasOpenedNoteModal.value = true;
   activeModalNoteId.value = thing._id;
   fallbackModalNote.value = thing;
   isNoteModalOpen.value = true;
@@ -530,14 +534,13 @@ function handleWikilinkClick(target: string) {
 
 let lastSyncedFilterKey = '';
 
-function syncRouteFilters(force = false) {
+function syncRouteFilters() {
   const q = typeof route.query.q === 'string' ? route.query.q : '';
   const tag = typeof route.query.tag === 'string' ? route.query.tag : null;
   const archived = route.query.archived === '1' || route.query.archived === 'true';
   const deleted = route.query.deleted === '1' || route.query.deleted === 'true';
-  const userId = user.value?.id || '';
-  const filterKey = `${userId}|${q}|${tag}|${archived}|${deleted}`;
-  if (!force && filterKey === lastSyncedFilterKey) return;
+  const filterKey = JSON.stringify([getNotesGeneration(), q, tag, archived, deleted]);
+  if (filterKey === lastSyncedFilterKey) return;
   lastSyncedFilterKey = filterKey;
   setFilters({ search: q, tag, archived, deleted });
 }
@@ -715,19 +718,29 @@ function handleGlobalKeydown(e: KeyboardEvent) {
   }
 }
 
-watch(isAuthenticated, (authenticated) => {
-  if (!authenticated) {
-    lastSyncedFilterKey = '';
-    return;
-  }
-  syncRouteFilters(true);
+function resetViewUiState() {
+  closeNoteModal();
+  hasOpenedNoteModal.value = false;
+  hasOpenedLightbox.value = false;
+  isLightboxOpen.value = false;
+  lightboxImages.value = [];
+  lightboxIndex.value = 0;
+  selectedIds.value = new Set();
+  batchBarRef.value?.closeColorPicker(false);
+  dismissSnackbar();
+}
+
+watch(() => user.value?.id, (nextUserId, prevUserId) => {
+  if (prevUserId) resetViewUiState();
+  if (nextUserId || hasSessionHint()) syncRouteFilters();
+  else lastSyncedFilterKey = '';
 }, { immediate: true });
 
 watch(
   () => [route.query.q, route.query.tag, route.query.archived, route.query.deleted],
   () => {
     handleClearSelection();
-    if (isAuthenticated.value) syncRouteFilters();
+    if (isAuthenticated.value || hasSessionHint()) syncRouteFilters();
   },
 );
 
@@ -737,9 +750,16 @@ watch([hasMore, loadMoreTrigger], ([more, nextEl], [, prevEl]) => {
 });
 
 let cardObserver: ResizeObserver | null = null;
+const observedCards = new Set<Element>();
+
+function disconnectCardObserver() {
+  cardObserver?.disconnect();
+  observedCards.clear();
+}
+
 function syncCardObserver() {
   if (useListLayout.value || !streamRef.value) {
-    cardObserver?.disconnect();
+    disconnectCardObserver();
     return;
   }
   if (!cardObserver) {
@@ -749,7 +769,8 @@ function syncCardObserver() {
         const el = entry.target as HTMLElement | undefined;
         if (!el) continue;
         const id = el.dataset.noteId;
-        const h = el.offsetHeight;
+        const blockSize = entry.borderBoxSize?.[0]?.blockSize;
+        const h = blockSize && blockSize > 0 ? Math.round(blockSize) : el.offsetHeight;
         if (id && h > 0 && measuredHeights.value[id] !== h) {
           if (!next) next = { ...measuredHeights.value };
           next[id] = h;
@@ -757,11 +778,19 @@ function syncCardObserver() {
       }
       if (next) measuredHeights.value = next;
     });
-  } else {
-    cardObserver.disconnect();
   }
-  for (const el of streamRef.value.querySelectorAll('.note-card')) {
-    cardObserver.observe(el);
+  const currentCards = new Set<Element>(streamRef.value.querySelectorAll('.note-card'));
+  for (const el of observedCards) {
+    if (!currentCards.has(el)) {
+      if (typeof cardObserver.unobserve === 'function') cardObserver.unobserve(el);
+      observedCards.delete(el);
+    }
+  }
+  for (const el of currentCards) {
+    if (!observedCards.has(el)) {
+      cardObserver.observe(el);
+      observedCards.add(el);
+    }
   }
 }
 
@@ -786,11 +815,40 @@ function handleImportEvent() {
 
 watch(streamRef, (el) => {
   resizeObserver?.disconnect();
-  if (!el || typeof ResizeObserver === 'undefined') return;
+  if (!el || typeof ResizeObserver === 'undefined') {
+    disconnectCardObserver();
+    return;
+  }
+  if (el.clientWidth > 0) streamWidth.value = el.clientWidth;
   resizeObserver = new ResizeObserver(([entry]) => {
     streamWidth.value = entry.contentRect.width;
   });
   resizeObserver.observe(el);
+  void nextTick(syncCardObserver);
+});
+
+let cancelIdlePrefetch: (() => void) | null = null;
+
+function scheduleModalPrefetch() {
+  if (hasOpenedNoteModal.value || cancelIdlePrefetch || typeof window === 'undefined') return;
+  const run = () => {
+    cancelIdlePrefetch = null;
+    void loadNoteDetailModal().catch(() => {});
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    const id = window.requestIdleCallback(run, { timeout: 2000 });
+    cancelIdlePrefetch = () => window.cancelIdleCallback(id);
+  } else {
+    const id = window.setTimeout(run, 1500);
+    cancelIdlePrefetch = () => clearTimeout(id);
+  }
+}
+
+const stopModalPrefetchWatch = watch([isAuthenticated, isLoading, () => things.value.length], ([authed, loading, count]) => {
+  if (authed && !loading && count > 0) {
+    scheduleModalPrefetch();
+    stopModalPrefetchWatch();
+  }
 });
 
 onMounted(() => {
@@ -804,8 +862,10 @@ onUnmounted(() => {
     observer.disconnect();
   }
   if (snackbarTimer) clearTimeout(snackbarTimer);
+  cancelIdlePrefetch?.();
+  cancelIdlePrefetch = null;
   resizeObserver?.disconnect();
-  cardObserver?.disconnect();
+  disconnectCardObserver();
   window.removeEventListener('meemo:imported', handleImportEvent);
   window.removeEventListener('keydown', handleGlobalKeydown);
 });

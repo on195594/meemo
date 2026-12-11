@@ -82,15 +82,11 @@ describe('HTTP static serving', function () {
                 });
         });
 
-        it('does not apply immutable cache-control to root static assets like favicon.png', function (done) {
+        it('applies bounded cache-control without immutable to root static assets like favicon.png', function (done) {
             request(app)
                 .get('/favicon.png')
                 .expect(200)
-                .end(function (err, res) {
-                    expect(err).to.be(null);
-                    expect(res.headers['cache-control'] || '').not.to.contain('immutable');
-                    done();
-                });
+                .expect('Cache-Control', 'public, max-age=86400', done);
         });
 
         it('applies no-cache to /sw.js so browser updates are not delayed', function (done) {

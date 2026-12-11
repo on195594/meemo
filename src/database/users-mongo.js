@@ -101,11 +101,15 @@ MongoUserRepository.prototype.get = async function (id) {
     var self = this;
     assert.strictEqual(typeof id, 'string');
 
-    var norm = id.toLowerCase();
-    var conditions = [{ usernameNorm: norm }, { username: id }];
-    if (ObjectId.isValid(id) && String(new ObjectId(id)) === id) conditions.unshift({ _id: new ObjectId(id) });
+    var collection = self.getCollection();
+    if (ObjectId.isValid(id) && String(new ObjectId(id)) === id) {
+        var byId = await collection.findOne({ _id: new ObjectId(id) });
+        if (byId) return mapUser(byId, true);
+    }
 
-    var doc = await self.getCollection().findOne({ $or: conditions });
+    var norm = id.toLowerCase();
+    var doc = await collection.findOne({ usernameNorm: norm }) ||
+        await collection.findOne({ username: id });
     return mapUser(doc, true);
 };
 

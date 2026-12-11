@@ -124,6 +124,20 @@ describe('API unauthorized generation', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
+  it.each(['changed filter', 'abortable request'])('discards the unused boot list on the first %s', async (reason) => {
+    const win = window as Window & { __meemoPrefetch?: unknown };
+    win.__meemoPrefetch = {
+      '/api/things': { url: '/api/things?archived=false', response: Promise.resolve(Response.json({ things: ['stale'] })) },
+    };
+    fetchMock.mockImplementation(async () => Response.json({ things: [] }));
+    const signal = reason === 'abortable request' ? new AbortController().signal : undefined;
+    expect(await api.things.list({ archived: !signal }, signal)).toEqual({ things: [] });
+    expect(win.__meemoPrefetch).toBeUndefined();
+    if (signal) expect(fetchMock.mock.calls[0][1]?.signal).toBe(signal);
+    expect(await api.things.list({ archived: false })).toEqual({ things: [] });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('preserves login/logout request options and successful response shapes', async () => {
     const loginBody = { user: { id: 'alice' } };
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(loginBody)))
@@ -137,6 +151,30 @@ describe('API unauthorized generation', () => {
       { path: '/api/login', method: 'POST', credentials: 'same-origin', contentType: 'application/json', body: JSON.stringify({ username: 'alice', password: 'password' }) },
       { path: '/api/logout', method: 'POST', credentials: 'same-origin', contentType: 'application/json', body: undefined },
     ]);
+  });
+
+  it('consumes boot prefetch once for GET and discards unused prefetches across auth changes', async () => {
+    const win = window as Window & { __meemoPrefetch?: unknown };
+    win.__meemoPrefetch = {
+      '/api/profile': { url: '/api/profile', response: Promise.resolve(Response.json({ user: { id: 'prefetched' } })) },
+      '/api/settings': { url: '/api/settings', response: Promise.resolve(Response.json({ settings: { title: 'Stale' } })) },
+    };
+
+    expect(await api.auth.profile()).toEqual({ user: { id: 'prefetched' } });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Second call must hit fetch, not reuse the consumed response.
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ user: { id: 'fresh' } }), { status: 200 }));
+    expect(await api.auth.profile()).toEqual({ user: { id: 'fresh' } });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Auth transition clears any remaining unused prefetches.
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await api.auth.logout();
+    expect(win.__meemoPrefetch).toBeUndefined();
+
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ settings: { title: 'Fresh' } }), { status: 200 }));
+    expect(await api.settings.get()).toEqual({ settings: { title: 'Fresh' } });
   });
 });
 
