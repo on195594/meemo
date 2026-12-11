@@ -2,7 +2,7 @@
 
 var config = require('../config.js'),
     session = require('express-session'),
-    MongoStore = require('connect-mongo');
+    MongoStore = require('connect-mongo').MongoStore;
 
 function createSession(options) {
     options = options || {};

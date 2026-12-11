@@ -379,7 +379,7 @@ describe('Authentication & Registration Policy (RF-101)', function () {
         var stores;
 
         function createMongoApp(options) {
-            var MongoStore = require('connect-mongo');
+            var MongoStore = require('connect-mongo').MongoStore;
             var originalCreate = MongoStore.create;
             // Capture the real stores created by createSession so each client can be closed.
             MongoStore.create = function (storeOptions) {
