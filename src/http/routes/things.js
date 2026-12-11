@@ -21,20 +21,20 @@ var attachment = z.union([
 ]);
 
 var createBody = z.object({
-    content: z.string({ required_error: 'content must be a string', invalid_type_error: 'content must be a string' })
+    content: z.string({ error: 'content must be a string' })
         .min(1, 'content must be a string')
         .max(500000, 'content exceeds maximum length'),
-    attachments: z.array(attachment, { invalid_type_error: 'attachments must be an array' }).default([]),
+    attachments: z.array(attachment, { error: 'attachments must be an array' }).default([]),
     color: z.enum(noteColors.NOTE_COLORS).optional().default('default')
 });
 
 var revision = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 
 var updateBody = createBody.extend({
-    public: z.boolean({ invalid_type_error: 'public must be a boolean' }).default(false),
-    shared: z.boolean({ invalid_type_error: 'shared must be a boolean' }).default(false),
-    archived: z.boolean({ invalid_type_error: 'archived must be a boolean' }).default(false),
-    sticky: z.boolean({ invalid_type_error: 'sticky must be a boolean' }).default(false),
+    public: z.boolean({ error: 'public must be a boolean' }).default(false),
+    shared: z.boolean({ error: 'shared must be a boolean' }).default(false),
+    archived: z.boolean({ error: 'archived must be a boolean' }).default(false),
+    sticky: z.boolean({ error: 'sticky must be a boolean' }).default(false),
     color: z.enum(noteColors.NOTE_COLORS).optional(),
     expectedRevision: revision.optional()
 });

@@ -9,7 +9,7 @@ var settings = require('../../services/settings-service.js'),
     z = validation.z;
 
 var settingsBody = z.object({
-    settings: z.record(z.unknown(), { required_error: 'settings must be an object', invalid_type_error: 'settings must be an object' })
+    settings: z.record(z.string(), z.unknown(), { error: 'settings must be an object' })
 });
 
 async function save(req, res, next) {

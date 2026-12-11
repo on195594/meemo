@@ -23,22 +23,22 @@ var registerRateLimit = rateLimit({
 
 var missingRegistrationField = 'missing username, password, email or displayName';
 var registerBody = z.object({
-    username: z.string({ required_error: missingRegistrationField, invalid_type_error: missingRegistrationField })
+    username: z.string({ error: missingRegistrationField })
         .trim().toLowerCase().regex(/^[a-z0-9_\-]{3,32}$/, 'username must be 3-32 characters and contain only letters, numbers, underscores, and hyphens'),
-    password: z.string({ required_error: missingRegistrationField, invalid_type_error: missingRegistrationField })
+    password: z.string({ error: missingRegistrationField })
         .min(8, 'password must be between 8 and 128 characters')
         .max(128, 'password must be between 8 and 128 characters'),
-    email: z.string({ required_error: missingRegistrationField, invalid_type_error: missingRegistrationField })
+    email: z.string({ error: missingRegistrationField })
         .trim().max(128, 'invalid email address').email('invalid email address'),
-    displayName: z.string({ required_error: missingRegistrationField, invalid_type_error: missingRegistrationField })
+    displayName: z.string({ error: missingRegistrationField })
         .trim().min(1, 'displayName must be between 1 and 64 characters')
         .max(64, 'displayName must be between 1 and 64 characters')
 });
 
 var loginBody = z.object({
-    username: z.string({ required_error: 'missing username or password', invalid_type_error: 'missing username or password' })
+    username: z.string({ error: 'missing username or password' })
         .trim().min(1, 'missing username or password').toLowerCase(),
-    password: z.string({ required_error: 'missing username or password', invalid_type_error: 'missing username or password' })
+    password: z.string({ error: 'missing username or password' })
 });
 
 async function login(req, res, next) {
