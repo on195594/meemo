@@ -294,7 +294,16 @@ describe('NoteCard behavior', () => {
   it('hides mutating actions when editing is disabled', () => {
     const wrapper = mount(NoteCard, { props: { thing: note(), canEdit: false } });
 
-    expect(wrapper.find('.card-actions').exists()).toBe(false);
+    expect(wrapper.find('.card-pin-btn').exists()).toBe(false);
+    expect(wrapper.find('.card-select-btn').exists()).toBe(false);
+    expect(wrapper.find('.color-btn').exists()).toBe(false);
+    expect(wrapper.find('[aria-label="More note actions"]').exists()).toBe(false);
+    expect(wrapper.find('[aria-label="Copy note"]').exists()).toBe(true);
+    wrapper.unmount();
+
+    const emptyCard = mount(NoteCard, { props: { thing: note({ content: '   \n  ' }), canEdit: false } });
+    expect(emptyCard.find('.card-actions').exists()).toBe(false);
+    emptyCard.unmount();
   });
 
   it('toggles interactive checklist checkbox on click without opening the note', async () => {
@@ -524,6 +533,7 @@ describe('NoteCard behavior', () => {
     ['pin button', '[aria-label="Pin note"]'],
     ['selection button', '[aria-label="Select note"]'],
     ['More menu icon', '[aria-label="More note actions"] svg path'],
+    ['copy button icon', '.copy-btn svg path'],
     ['color picker icon', '.color-btn svg path'],
     ['image attachment', '.card-image-link img'],
     ['file attachment name', '.attachment-name'],
@@ -670,5 +680,122 @@ describe('NoteCard behavior', () => {
 
     outsideNode.remove();
     vi.restoreAllMocks();
+  });
+
+  it('copies the full raw note content to clipboard and shows temporary confirmation', async () => {
+    vi.useFakeTimers();
+    const originalClipboard = navigator.clipboard;
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+
+    const longRawContent = 'Raw markdown **source**\n' + 'x'.repeat(4200) + '\ntail-end';
+    const thing = note({
+      content: longRawContent,
+      richContent: 'Formatted rich preview only',
+    });
+    const onOpenDetail = vi.fn();
+    const wrapper = mount(NoteCard, { props: { thing, onOpenDetail } });
+
+    try {
+      const copyBtn = wrapper.get('.copy-btn');
+      expect(copyBtn.attributes('aria-label')).toBe('Copy note');
+      expect(copyBtn.attributes('title')).toBe('Copy note');
+      expect(wrapper.get('[role="status"]').text()).toBe('');
+
+      await copyBtn.trigger('click');
+      await flushPromises();
+
+      expect(writeText).toHaveBeenCalledOnce();
+      expect(writeText).toHaveBeenCalledWith(longRawContent);
+      expect(onOpenDetail).not.toHaveBeenCalled();
+      expect(wrapper.emitted('copied')).toEqual([[thing]]);
+      expect(wrapper.classes()).toContain('is-copied');
+      expect(copyBtn.classes()).toContain('active');
+      expect(copyBtn.attributes('aria-label')).toBe('Copy note');
+      expect(copyBtn.attributes('title')).toBe('Copied');
+      expect(wrapper.get('[role="status"]').text()).toBe('Copied to clipboard');
+
+      vi.advanceTimersByTime(2000);
+      await flushPromises();
+
+      expect(wrapper.classes()).not.toContain('is-copied');
+      expect(copyBtn.classes()).not.toContain('active');
+      expect(copyBtn.attributes('aria-label')).toBe('Copy note');
+      expect(copyBtn.attributes('title')).toBe('Copy note');
+      expect(wrapper.get('[role="status"]').text()).toBe('');
+    } finally {
+      wrapper.unmount();
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: originalClipboard });
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['missing clipboard API', undefined],
+    ['rejected clipboard writeText', { writeText: () => Promise.reject(new Error('Permission denied')) }],
+  ])('falls back to document.execCommand when %s', async (_label, clipboardMock) => {
+    const originalClipboard = navigator.clipboard;
+    const originalExecCommand = (document as { execCommand?: unknown }).execCommand;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: clipboardMock });
+
+    let copiedText = '';
+    const execCommand = vi.fn((command: string) => {
+      if (command === 'copy') {
+        const textarea = document.body.querySelector('textarea');
+        copiedText = textarea ? textarea.value : '';
+        return true;
+      }
+      return false;
+    });
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: execCommand });
+
+    const thing = note({ content: 'Fallback clipboard text' });
+    const wrapper = mount(NoteCard, { props: { thing }, attachTo: document.body });
+
+    try {
+      await wrapper.get('.copy-btn').trigger('click');
+      await flushPromises();
+
+      expect(execCommand).toHaveBeenCalledWith('copy');
+      expect(copiedText).toBe('Fallback clipboard text');
+      expect(wrapper.emitted('copied')).toEqual([[thing]]);
+      expect(document.body.querySelector('textarea')).toBeNull();
+    } finally {
+      wrapper.unmount();
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: originalClipboard });
+      Object.defineProperty(document, 'execCommand', { configurable: true, value: originalExecCommand });
+    }
+  });
+
+  it('shows an error alert when copying fails', async () => {
+    const originalClipboard = navigator.clipboard;
+    const originalExecCommand = (document as { execCommand?: unknown }).execCommand;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: vi.fn().mockRejectedValue(new Error('Denied')) },
+    });
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: vi.fn().mockReturnValue(false) });
+
+    const wrapper = mount(NoteCard, { props: { thing: note({ content: 'Cannot copy' }) } });
+
+    try {
+      await wrapper.get('.copy-btn').trigger('click');
+      await flushPromises();
+
+      expect(wrapper.get('[role="alert"]').text()).toBe('Could not copy note. Try again.');
+      expect(wrapper.emitted('copied')).toBeUndefined();
+      expect(wrapper.get('.copy-btn').attributes('aria-label')).toBe('Copy note');
+      expect(wrapper.get('[role="status"]').text()).toBe('');
+    } finally {
+      wrapper.unmount();
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: originalClipboard });
+      Object.defineProperty(document, 'execCommand', { configurable: true, value: originalExecCommand });
+    }
+  });
+
+  it.each(['', '   \n\t  '])('hides copy button when note content is empty or whitespace (%j)', (content) => {
+    const wrapper = mount(NoteCard, { props: { thing: note({ content }) } });
+    expect(wrapper.find('.copy-btn').exists()).toBe(false);
+    wrapper.unmount();
   });
 });

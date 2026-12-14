@@ -40,7 +40,11 @@ describe('Read-only note routes', () => {
     expect(wrapper.text()).toContain('Read-only note');
     const card = wrapper.findComponent(NoteCard);
     expect(card.props('canEdit')).toBe(false);
-    expect(wrapper.find('[aria-label="Note actions"]').exists()).toBe(false);
+    expect(wrapper.find('.card-pin-btn').exists()).toBe(false);
+    expect(wrapper.find('.card-select-btn').exists()).toBe(false);
+    expect(wrapper.find('.color-btn').exists()).toBe(false);
+    expect(wrapper.find('[aria-label="More note actions"]').exists()).toBe(false);
+    expect(wrapper.find('[aria-label="Copy note"]').exists()).toBe(true);
     expect(wrapper.find('textarea').exists()).toBe(false);
     if (name === 'public-stream') {
       await card.trigger('click');
@@ -76,5 +80,23 @@ describe('Read-only note routes', () => {
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     expect(wrapper.text()).toContain('Fast shared note');
     wrapper.unmount();
+  });
+
+  it('copies note content and announces status on read-only views', async () => {
+    const originalClipboard = navigator.clipboard;
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+
+    const { wrapper } = await render('/shared/synthetic-note');
+    try {
+      await wrapper.get('[aria-label="Copy note"]').trigger('click');
+      await flushPromises();
+
+      expect(writeText).toHaveBeenCalledWith('Read-only note');
+      expect(wrapper.get('[role="status"]').text()).toBe('Copied to clipboard');
+    } finally {
+      wrapper.unmount();
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: originalClipboard });
+    }
   });
 });

@@ -460,4 +460,49 @@ describe('Keep-style notes workspace', () => {
     expect(wrapper.find('.app-sidebar-slot.mobile-open').exists()).toBe(false);
     expect(document.activeElement).toBe(menu.element);
   });
+
+  it('shows a copy toast when idle without dismissing an active Undo snackbar', async () => {
+    const originalClipboard = navigator.clipboard;
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+
+    const { fetchMock, state } = backend();
+    const respond = fetchMock.getMockImplementation()!;
+    const second = { ...NOTE, _id: 'note-2', content: 'Second note to copy' };
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).startsWith('/api/things?')) {
+        return json({ things: state.deleted ? [second] : [{ ...NOTE, ...state }, second] });
+      }
+      return respond(input, init);
+    });
+
+    try {
+      wrapper = (await renderApp(fetchMock)).wrapper;
+
+      await wrapper.get('[data-note-id="note-2"] [aria-label="Copy note"]').trigger('click');
+      await settle();
+      expect(writeText).toHaveBeenCalledWith('Second note to copy');
+      expect(wrapper.get('.snackbar').text()).toContain('Copied to clipboard');
+
+      await wrapper.get('[data-note-id="note-1"] [aria-label="More note actions"]').trigger('click');
+      await settle();
+      (document.querySelector('[role="menu"] [aria-label="Delete note"]') as HTMLButtonElement).click();
+      await settle();
+      expect(wrapper.get('.snackbar').text()).toContain('Note moved to Trash');
+      expect(wrapper.get('.snackbar-action').text()).toBe('Undo');
+
+      await wrapper.get('[data-note-id="note-2"] [aria-label="Copy note"]').trigger('click');
+      await settle();
+      expect(writeText).toHaveBeenLastCalledWith('Second note to copy');
+      expect(wrapper.get('.snackbar').text()).toContain('Note moved to Trash');
+      expect(wrapper.get('.snackbar-action').text()).toBe('Undo');
+
+      await wrapper.get('.snackbar-action').trigger('click');
+      await settle();
+      expect(state.deleted).toBe(false);
+      expect(wrapper.find('[data-note-id="note-1"]').exists()).toBe(true);
+    } finally {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: originalClipboard });
+    }
+  });
 });

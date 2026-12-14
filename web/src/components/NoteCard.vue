@@ -8,7 +8,8 @@
       'is-selecting': selectable,
       'is-tinted': (thing.color || 'default') !== 'default',
       'is-clickable': hasOpenDetailListener,
-      'has-menu-open': showColorPicker || showMoreMenu
+      'has-menu-open': showColorPicker || showMoreMenu,
+      'is-copied': copied
     }"
     :style="{ backgroundColor: 'var(--note-color-' + (thing.color || 'default') + ')' }"
     :tabindex="hasOpenDetailListener ? 0 : undefined"
@@ -102,7 +103,7 @@
     </footer>
 
     <!-- Hover toolbar -->
-    <div v-if="canEdit || onRestore" class="card-actions" role="group" aria-label="Note actions" @click.stop>
+    <div v-if="canEdit || onRestore || canCopyContent" class="card-actions" role="group" aria-label="Note actions" @click.stop>
       <button
         v-if="onRestore"
         type="button"
@@ -113,6 +114,19 @@
       >
         <UiIcon name="restore" />
       </button>
+
+      <button
+        v-if="canCopyContent"
+        type="button"
+        class="action-btn copy-btn"
+        :class="{ active: copied }"
+        :title="copied ? 'Copied' : 'Copy note'"
+        aria-label="Copy note"
+        @click="copyNoteContent"
+      >
+        <UiIcon :name="copied ? 'check' : 'copy'" />
+      </button>
+      <span v-if="canCopyContent" class="sr-only" role="status" aria-live="polite">{{ copied ? 'Copied to clipboard' : '' }}</span>
 
       <template v-if="canEdit">
         <!-- Color Picker Popover -->
@@ -181,6 +195,67 @@ const showColorPicker = ref(false);
 const showMoreMenu = ref(false);
 const isColorSaving = ref(false);
 const actionError = ref<string | null>(null);
+const copied = ref(false);
+let copiedTimer: ReturnType<typeof setTimeout> | null = null;
+let isUnmounted = false;
+const canCopyContent = computed(() => Boolean(props.thing.content && props.thing.content.trim().length > 0));
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback for non-HTTPS LAN deployments or denied permissions.
+    }
+  }
+
+  if (typeof document === 'undefined' || typeof document.execCommand !== 'function') {
+    return false;
+  }
+
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.readOnly = true;
+  textarea.style.position = 'fixed';
+  textarea.style.top = '-9999px';
+  textarea.style.left = '-9999px';
+  textarea.style.opacity = '0';
+
+  const activeEl = document.activeElement as HTMLElement | null;
+  document.body.appendChild(textarea);
+  try {
+    textarea.select();
+    textarea.setSelectionRange(0, textarea.value.length);
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    textarea.remove();
+    activeEl?.focus?.({ preventScroll: true });
+  }
+}
+
+async function copyNoteContent() {
+  if (!canCopyContent.value) return;
+  closeColorPicker();
+  actionError.value = null;
+
+  const ok = await copyTextToClipboard(props.thing.content);
+  if (isUnmounted) return;
+  if (!ok) {
+    actionError.value = 'Could not copy note. Try again.';
+    return;
+  }
+
+  copied.value = true;
+  if (copiedTimer) clearTimeout(copiedTimer);
+  copiedTimer = setTimeout(() => {
+    copied.value = false;
+    copiedTimer = null;
+  }, 2000);
+  emit('copied', props.thing);
+}
 async function makeCopy() {
   if (!props.canEdit || !props.onDuplicate || props.duplicating) return;
   actionError.value = null;
@@ -249,8 +324,10 @@ async function selectColor(color: NoteColor) {
 }
 
 onUnmounted(() => {
+  isUnmounted = true;
   clearTouchTimer();
   if (touchResetTimer) clearTimeout(touchResetTimer);
+  if (copiedTimer) clearTimeout(copiedTimer);
 });
 
 const props = withDefaults(
@@ -283,6 +360,7 @@ const emit = defineEmits<{
   (e: 'imageClick', images: LightboxImage[], initialIndex: number): void;
   (e: 'delete', thing: Thing): void;
   (e: 'openDetail', thing: Thing): void;
+  (e: 'copied', thing: Thing): void;
 }>();
 
 const dateValue = computed(() => {
@@ -664,6 +742,7 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 .note-card:hover :is(.card-pin-btn, .card-select-btn, .card-actions),
 .note-card:focus-within :is(.card-pin-btn, .card-select-btn, .card-actions),
 .note-card.has-menu-open :is(.card-pin-btn, .card-select-btn, .card-actions),
+.note-card.is-copied .card-actions,
 .card-select-btn.is-visible,
 .note-card.is-selecting .card-select-btn {
   opacity: 1;
@@ -730,6 +809,18 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   min-height: var(--keep-control-size);
   margin: 6px 0 4px;
   padding: 0 10px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .action-btn .ui-icon {

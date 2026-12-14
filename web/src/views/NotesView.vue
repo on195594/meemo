@@ -129,6 +129,7 @@
                 @image-click="handleImageClick"
                 @tag-click="handleTagClick"
                 @wikilink-click="handleWikilinkClick"
+                @copied="handleNoteCopied"
               />
             </div>
           </section>
@@ -368,6 +369,11 @@ function showToast(message: string, undo?: () => Promise<unknown>) {
   snackbar.value = { message, undo };
   if (snackbarTimer) clearTimeout(snackbarTimer);
   snackbarTimer = window.setTimeout(dismissSnackbar, undo ? 6000 : 3000);
+}
+
+function handleNoteCopied() {
+  if (snackbar.value?.undo) return;
+  showToast('Copied to clipboard');
 }
 
 function dismissSnackbar() {
