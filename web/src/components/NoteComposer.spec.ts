@@ -48,7 +48,7 @@ describe('NoteComposer behavior', () => {
     second.unmount();
   });
 
-  it('saves trimmed content on Close, clears the composer, and emits created', async () => {
+  it('saves trimmed content on Close and clears the composer', async () => {
     const onSave = vi.fn().mockResolvedValue({ success: true });
     const wrapper = mount(NoteComposer, { props: { onSave } });
 
@@ -57,7 +57,6 @@ describe('NoteComposer behavior', () => {
     await flushPromises();
 
     expect(onSave).toHaveBeenCalledWith('New note', []);
-    expect(wrapper.emitted('created')).toHaveLength(1);
     expect((wrapper.get('.composer-textarea').element as HTMLTextAreaElement).value).toBe('');
   });
 
@@ -130,7 +129,6 @@ describe('NoteComposer behavior', () => {
     await textarea.trigger('keydown', { key: 'Escape' });
     await flushPromises();
     expect(onSave).toHaveBeenLastCalledWith('Escape note', []);
-    expect(wrapper.emitted('created')).toHaveLength(2);
   });
 
   it('consumes palette Escape first, then saves from its toolbar trigger on the next Escape', async () => {

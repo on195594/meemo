@@ -140,6 +140,14 @@ const markdownCache = new Map<string, string>();
 const MAX_MARKDOWN_CACHE_SIZE = 500;
 const MAX_CACHEABLE_CHARS = 16384; // 16K chars (~16-48 KB max across UTF-8/CJK), prevents caching huge notes
 
+function lruSet(cache: Map<string, string>, maxSize: number, key: string, value: string): void {
+  if (cache.size >= maxSize) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) cache.delete(oldestKey);
+  }
+  cache.set(key, value);
+}
+
 export function renderMarkdown(content: string): string {
   if (!content) return '';
   const shouldCache = content.length <= MAX_CACHEABLE_CHARS;
@@ -170,11 +178,7 @@ export function renderMarkdown(content: string): string {
   });
 
   if (shouldCache) {
-    if (markdownCache.size >= MAX_MARKDOWN_CACHE_SIZE) {
-      const oldestKey = markdownCache.keys().next().value;
-      if (oldestKey !== undefined) markdownCache.delete(oldestKey);
-    }
-    markdownCache.set(content, sanitized);
+    lruSet(markdownCache, MAX_MARKDOWN_CACHE_SIZE, content, sanitized);
   }
   return sanitized;
 }
@@ -273,25 +277,18 @@ export function highlightKeyword(html: string, keyword: string): string {
   terms.sort((a, b) => b.length - a.length);
   // ponytail: simple tag-boundary split, not a full HTML parser — sufficient
   //   for our DOMPurify-sanitized markdown output; swap to TreeWalker if needed.
-  const re = new RegExp(
-    terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'),
-    'gi'
-  );
+  const re = new RegExp(terms.map(escapeRegExp).join('|'), 'gi');
   const result = html.split(/(<[^>]*>)/).map((chunk) =>
     chunk.startsWith('<') ? chunk : chunk.replace(re, '<mark>$&</mark>')
   ).join('');
 
   if (cacheable) {
-    if (highlightCache.size >= MAX_HIGHLIGHT_CACHE_SIZE) {
-      const oldestKey = highlightCache.keys().next().value;
-      if (oldestKey !== undefined) highlightCache.delete(oldestKey);
-    }
-    highlightCache.set(cacheKey, result);
+    lruSet(highlightCache, MAX_HIGHLIGHT_CACHE_SIZE, cacheKey, result);
   }
   return result;
 }
 
-export function isImageAttachment(att?: AttachmentDescriptor | null): boolean {
+export function isImageAttachment(att?: Partial<AttachmentDescriptor> | null): boolean {
   if (!att) return false;
   if (att.type === 'image') return true;
   if (att.mime?.startsWith('image/')) return true;

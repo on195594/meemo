@@ -391,4 +391,15 @@ describe('Things', function () {
             expect(await logic.getTags('tag-owner-a')).to.eql([]);
         });
     });
+
+    describe('facelift', function () {
+        it('ignores null or URL-less externalContent entries', function () {
+            var rendered = logic.facelift('user-1', {
+                _id: 'note-1',
+                content: 'hello https://example.com/',
+                externalContent: [null, {}, { type: 'link' }, { type: 'link', url: '' }]
+            });
+            expect(rendered).to.equal('hello https://example.com/');
+        });
+    });
 });

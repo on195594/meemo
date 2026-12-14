@@ -15,9 +15,9 @@ Meemo is a lightweight Node.js/Express notes app with a Vue 3 frontend, MongoDB 
 - `src/storage/`: Filesystem attachments and short-lived MCP bootstrap callback storage.
 - `src/users.js`: User accounts and bcrypt password handling.
 - `web/`: Vue 3 + TypeScript frontend (`public/` and `web/dist/` are generated build output; do not hand-edit).
-- `types/generated/`: Generated OpenAPI TypeScript definitions (`npm run api:generate`).
+- `web/src/api/types.ts`: Frontend HTTP DTO definitions paired with `web/src/api/client.ts`.
 - `src/test/` & `web/src/`: Backend and frontend test suites.
-- `docs/`: Reference specs (`openapi.yaml`), architecture, and runbooks (see [docs/README.md](docs/README.md)).
+- `docs/`: Architecture, assistant, and operational runbooks (see [docs/README.md](docs/README.md)).
 
 ## Core Rules
 
@@ -35,11 +35,10 @@ Run only the narrowest check relevant to your change:
 - **Frontend single test**: `npm --prefix web test -- src/path/to/file.spec.ts` (fast)
 - **Frontend types**: `npm --prefix web run typecheck`
 - **Frontend bundle** (only when bundling or preparing release): `npm run build`
-- **Backend / Database / API**: `npm test` (starts temporary MongoDB container)
-- **API Spec Sync**: `npm run api:generate` (when changing `docs/openapi.yaml`)
+- **Backend / Database / API**: `npm test` (full suite) or `npm test -- src/test/<file>-test.js` (targeted; starts temporary MongoDB container unless `MEEMO_TEST_MONGODB_URL` with `test` in the URI is set)
 - **Deploy Script Check**: `bash -n deploy.sh && npx --no-install mocha src/test/deploy-test.js`
 
-**Do not run heavy CI suites (`npm run verify` / Compose integration) unless explicitly requested** — they rebuild containers and are too heavy for a 2-vCPU host.
+**Do not run heavy Compose integration (`npm run verify:integration`) unless explicitly requested** — it rebuilds containers and is too heavy for a 2-vCPU host.
 
 ## Deployment
 

@@ -73,7 +73,6 @@ function backend(settings: Record<string, unknown> = {}) {
       }
       return json({ things: state.current && !state.emptyThings ? [note(state.current)] : [] });
     }
-    if (url === '/api/tags') return json({ tags: [] });
     if (url === '/api/settings') return json({ settings });
     if (url === '/api/users') {
       return json({ users: Object.values(accounts).map(({ username, displayName }) => ({ username, displayName })) });

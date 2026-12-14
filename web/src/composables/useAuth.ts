@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue';
 import {
   api,
+  type RegisterRequest,
   type UserProfile,
   onUnauthorized,
   ApiError,
@@ -9,13 +10,6 @@ import { resetNotesState } from './useNotes';
 import { resetSettingsState } from './useSettings';
 import { clearDrafts } from '../utils/drafts';
 import { clearOfflineData } from '../utils/pwa';
-
-interface RegisterPayload {
-  username: string;
-  email: string;
-  displayName: string;
-  password: string;
-}
 
 // Module-level singleton state so all components and views share the same auth context
 const user = ref<UserProfile | null>(null);
@@ -139,7 +133,7 @@ export function useAuth() {
     });
   }
 
-  async function register(payload: RegisterPayload): Promise<{ success: boolean; error?: string }> {
+  async function register(payload: RegisterRequest): Promise<{ success: boolean; error?: string }> {
     isLoading.value = true;
     authError.value = null;
     try {

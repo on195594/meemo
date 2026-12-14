@@ -40,16 +40,16 @@ describe('MongoDB $text Full-Text Index and Search (Task 3)', function () {
 
     describe('search-service query building and detection', function () {
         it('detects $text queries correctly across top-level, $and, and $or', function () {
-            expect(search.queryHasText({ $text: { $search: 'hello' } })).to.be(true);
-            expect(search.queryHasText({
+            expect(databaseThings.queryHasText({ $text: { $search: 'hello' } })).to.be(true);
+            expect(databaseThings.queryHasText({
                 $and: [{ archived: false }, { $text: { $search: 'hello' } }]
             })).to.be(true);
-            expect(search.queryHasText({
+            expect(databaseThings.queryHasText({
                 $or: [{ tags: 'work' }, { $text: { $search: 'hello' } }]
             })).to.be(true);
-            expect(search.queryHasText({ content: { $regex: 'hello', $options: 'i' } })).to.be(false);
-            expect(search.queryHasText(null)).to.be(false);
-            expect(search.queryHasText({})).to.be(false);
+            expect(databaseThings.queryHasText({ content: { $regex: 'hello', $options: 'i' } })).to.be(false);
+            expect(databaseThings.queryHasText(null)).to.be(false);
+            expect(databaseThings.queryHasText({})).to.be(false);
         });
 
         it('builds text search filter for plain terms, tags, and mixed queries', function () {
@@ -88,10 +88,10 @@ describe('MongoDB $text Full-Text Index and Search (Task 3)', function () {
             expect(filterExplicitRegex).to.have.property('$or');
 
             var queryDefault = search.buildQuery({ filter: 'benchmark' });
-            expect(search.queryHasText(queryDefault)).to.be(false);
+            expect(databaseThings.queryHasText(queryDefault)).to.be(false);
 
             var queryText = search.buildQuery({ filter: 'benchmark', mode: 'text' });
-            expect(search.queryHasText(queryText)).to.be(true);
+            expect(databaseThings.queryHasText(queryText)).to.be(true);
         });
 
         it('handles punctuation-only and invalid negation tokens gracefully', function () {
@@ -104,6 +104,39 @@ describe('MongoDB $text Full-Text Index and Search (Task 3)', function () {
             expect(search.buildSearchFilter('-negation hello', 'text')).to.eql({ $text: { $search: '-negation hello' } });
             expect(search.buildSearchFilter('#', 'regex')).to.be(null);
             expect(search.buildSearchFilter('!!!', 'regex')).to.be(null);
+        });
+
+        it('splits regex search by multi-delimiters, wikilinks, and escapes metacharacters', function () {
+            expect(search.buildQuery({ filter: 'Roadmap #Work', archived: false, sticky: true })).to.eql({
+                $and: [
+                    { archived: false },
+                    { $and: [
+                        { $or: [{ content: { $regex: 'Roadmap', $options: 'i' } }, { tags: 'roadmap' }] },
+                        { tags: 'work' }
+                    ] },
+                    { sticky: true }
+                ]
+            });
+            expect(search.buildQuery({ filter: '  ', archived: true, sticky: false })).to.eql({ archived: true });
+            expect(search.buildSearchFilter('文档，架构；#Dev、计划')).to.eql({
+                $and: [
+                    { $or: [{ content: { $regex: '文档', $options: 'i' } }, { tags: '文档' }] },
+                    { $or: [{ content: { $regex: '架构', $options: 'i' } }, { tags: '架构' }] },
+                    { tags: 'dev' },
+                    { $or: [{ content: { $regex: '计划', $options: 'i' } }, { tags: '计划' }] }
+                ]
+            });
+            expect(search.buildSearchFilter('[[Hello World]] #dev, [[Target Note|Custom Label]]')).to.eql({
+                $and: [
+                    { $or: [{ content: { $regex: 'Hello World', $options: 'i' } }, { tags: 'hello world' }] },
+                    { tags: 'dev' },
+                    { $or: [{ content: { $regex: 'Target Note', $options: 'i' } }, { tags: 'target note' }] }
+                ]
+            });
+            var escaped = search.buildSearchFilter('c++ (v2.0) [test]?').$and;
+            expect(escaped.map(function (clause) { return clause.$or[0].content.$regex; })).to.eql([
+                'c\\+\\+', '\\(v2\\.0\\)', '\\[test\\]\\?'
+            ]);
         });
     });
 

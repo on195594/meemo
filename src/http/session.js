@@ -4,7 +4,7 @@ var config = require('../config.js'),
     session = require('express-session'),
     MongoStore = require('connect-mongo').MongoStore;
 
-function createSession(options) {
+function resolveSessionSecret(options) {
     options = options || {};
     var isProduction = options.isProduction !== undefined ? options.isProduction : (process.env.NODE_ENV === 'production');
     var sessionSecret = options.sessionSecret || process.env.SESSION_SECRET;
@@ -17,6 +17,13 @@ function createSession(options) {
         console.warn('SESSION_SECRET is not set. A random secret was generated for this process; existing sessions will be invalidated after restart.');
     }
 
+    return { sessionSecret: sessionSecret, isProduction: isProduction };
+}
+
+function createSession(options) {
+    options = options || {};
+    var resolved = resolveSessionSecret(options);
+
     var sessionStore;
     if (options.sessionStore) {
         sessionStore = options.sessionStore;
@@ -28,9 +35,9 @@ function createSession(options) {
         sessionStore = MongoStore.create({ mongoUrl: options.databaseUrl || config.databaseUrl, touchAfter: 24 * 3600 });
     }
 
-    var secureCookie = isProduction && Boolean(process.env.APP_ORIGIN && process.env.APP_ORIGIN.indexOf('https://') === 0);
+    var secureCookie = resolved.isProduction && Boolean(process.env.APP_ORIGIN && process.env.APP_ORIGIN.indexOf('https://') === 0);
     return session({
-        secret: sessionSecret,
+        secret: resolved.sessionSecret,
         saveUninitialized: false,
         resave: false,
         cookie: {
@@ -41,5 +48,7 @@ function createSession(options) {
         store: sessionStore
     });
 }
+
+createSession.resolveSessionSecret = resolveSessionSecret;
 
 module.exports = createSession;

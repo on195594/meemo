@@ -3,9 +3,7 @@
 var rateLimit = require('express-rate-limit').rateLimit,
     transfer = require('../../services/import-export-service.js'),
     asyncHandler = require('../middleware/async-handler.js'),
-    responses = require('../responses.js'),
-    HttpError = responses.HttpError,
-    HttpSuccess = responses.HttpSuccess;
+    HttpError = require('../responses.js').HttpError;
 
 var transferRateLimit = rateLimit({
     windowMs: 60000,
@@ -23,12 +21,12 @@ async function exportThings(req, res) {
     stream.pipe(res);
 }
 
-async function importThings(req, res, next) {
-    var file = req.file || (req.files && req.files[0]);
+async function importThings(req, res) {
+    var file = req.files && req.files[0];
     if (!file || !file.path) throw new HttpError(400, 'missing file');
 
     try {
-        next(new HttpSuccess(200, await transfer.importUploadedArchive(req.user.id, file.path)));
+        res.status(200).json(await transfer.importUploadedArchive(req.user.id, file.path));
     } catch (error) {
         var message = typeof error === 'string' ? error : (error.message || 'Import failed');
         if (isArchiveValidationError(message)) throw new HttpError(400, message);

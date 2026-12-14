@@ -1,16 +1,11 @@
 'use strict';
 
-var assert = require('assert'),
-    path = require('path'),
-    rss = require('rss'),
+var rss = require('rss'),
     sharing = require('../../services/sharing-service.js'),
     rssRenderer = require('../../services/rss-renderer.js'),
     things = require('../../services/thing-service.js'),
-    UserError = sharing.UserError,
     asyncHandler = require('../middleware/async-handler.js'),
-    responses = require('../responses.js'),
-    HttpError = responses.HttpError,
-    HttpSuccess = responses.HttpSuccess,
+    HttpError = require('../responses.js').HttpError,
     validation = require('../middleware/validate.js'),
     validate = validation.validate,
     z = validation.z;
@@ -24,35 +19,30 @@ var listQuery = z.object({
     limit: validation.pagination.limit
 });
 
-async function getThing(req, res, next) {
+async function getThing(req, res) {
     try {
         var result = await sharing.getThing(req.params.userId, req.params.thingId);
-        next(new HttpSuccess(200, { thing: result }));
+        res.status(200).json({ thing: result });
     } catch (error) {
-        if (error === 'not allowed') throw new HttpError(403, 'not allowed');
+        if (error && error.code === 'forbidden') throw new HttpError(403, 'not allowed');
         if (error && error.message === 'not found') throw new HttpError(404, 'not found');
         throw error;
     }
 }
 
-async function getAll(req, res, next) {
+async function getAll(req, res) {
     var query = things.buildSearchFilter(req.query.filter, req.query.mode) || {};
     var result = await sharing.getAll(req.params.userId, query, req.query.skip, req.query.limit);
-    next(new HttpSuccess(200, { things: result }));
+    res.status(200).json({ things: result });
 }
 
-async function listUsers(req, res, next) {
-    try {
-        next(new HttpSuccess(200, { users: await sharing.listUsers() }));
-    } catch (error) {
-        if (error.code === UserError.NOT_FOUND) throw new HttpError(404, error.message);
-        throw error;
-    }
+async function listUsers(req, res) {
+    res.status(200).json({ users: await sharing.listUsers() });
 }
 
-async function profile(req, res, next) {
+async function profile(req, res) {
     try {
-        next(new HttpSuccess(200, { user: await sharing.profile(req.params.userId) }));
+        res.status(200).json({ user: await sharing.profile(req.params.userId) });
     } catch (error) {
         if (error.message === 'not found') throw new HttpError(404, 'not found');
         throw error;
@@ -60,8 +50,6 @@ async function profile(req, res, next) {
 }
 
 async function getRSS(req, res) {
-    assert.strictEqual(typeof req.params.userId, 'string');
-
     var data;
     try {
         data = await sharing.feed(req.params.userId);
@@ -96,32 +84,14 @@ async function getRSS(req, res) {
     res.type('application/rss+xml').status(200).send(feed.xml());
 }
 
-function streamPage(req, res, next) {
-    var indexPath = path.resolve(__dirname, '../../../public/index.html');
-    res.sendFile(indexPath, function (err) {
-        if (err) {
-            if (err.code === 'ENOENT') {
-                return res.status(200).send('<!DOCTYPE html><html><body><div id="app"></div></body></html>');
-            }
-            if (next) return next(err);
-            res.status(500).end();
-        }
-    });
-}
-
 function registerRoutes(router) {
     router.get('/api/public/:userId/things', validate({ params: userParams, query: listQuery }), asyncHandler(getAll));
     router.get('/api/public/:userId/things/:thingId', validate({ params: thingParams }), asyncHandler(getThing));
     router.get('/api/rss/:userId', validate({ params: userParams }), asyncHandler(getRSS));
     router.get('/api/users', asyncHandler(listUsers));
     router.get('/api/users/:userId', validate({ params: userParams }), asyncHandler(profile));
-    router.get('/public/:userId', validate({ params: userParams }), streamPage);
 }
 
 module.exports = {
-    registerRoutes: registerRoutes,
-    users: listUsers,
-    profile: profile,
-    getAll: getAll,
-    getThing: getThing
+    registerRoutes: registerRoutes
 };

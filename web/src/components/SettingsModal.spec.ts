@@ -1,10 +1,10 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useSettings, setStoredTheme } from '../composables/useSettings';
+import { useSettings } from '../composables/useSettings';
 import SettingsModal from './SettingsModal.vue';
 
-vi.mock('../composables/useSettings', () => ({ useSettings: vi.fn(), getStoredTheme: vi.fn(() => 'auto'), setStoredTheme: vi.fn() }));
+vi.mock('../composables/useSettings', () => ({ useSettings: vi.fn(), getStoredTheme: vi.fn(() => 'auto') }));
 enableAutoUnmount(afterEach);
 const wallpaper = 'data:image/png;base64,aGVsbG8=';
 const initial = { title: 'My Notes', theme: 'dark' as const, wide: true, wideNavbar: false, publicBackground: true, keepPositionAfterEdit: true, backgroundImageDataUrl: wallpaper };
@@ -49,7 +49,6 @@ describe('SettingsModal', () => {
     await wrapper.get('form').trigger('submit');
     await flushPromises();
     expect(saveSettings).toHaveBeenCalledExactlyOnceWith({ ...initial, title: 'Updated', theme: 'light', wideNavbar: true, backgroundImageDataUrl: '' });
-    expect(setStoredTheme).toHaveBeenCalledWith('light');
     expect(wrapper.emitted('update:modelValue')).toEqual([[false]]);
   });
 

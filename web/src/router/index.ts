@@ -15,12 +15,14 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/shared/:thingId',
     name: 'shared-note',
-    component: () => import('../views/SharedNoteView.vue'),
+    props: { mode: 'shared' },
+    component: () => import('../views/SingleNoteView.vue'),
   },
   {
     path: '/note/:thingId',
     name: 'private-note',
-    component: () => import('../views/PrivateNoteView.vue'),
+    props: { mode: 'private' },
+    component: () => import('../views/SingleNoteView.vue'),
   },
   {
     path: '/assistant/authorize',

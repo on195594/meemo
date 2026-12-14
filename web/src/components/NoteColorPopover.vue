@@ -34,14 +34,14 @@ import { usePopoverPosition } from '../composables/usePopoverPosition';
 const props = withDefaults(defineProps<{
   open: boolean;
   id: string;
-  color: NoteColor;
+  color?: NoteColor;
   label: string;
   anchor: HTMLElement | null;
   wrapper: HTMLElement | null;
   disabled?: boolean;
   modal?: boolean;
   waitCursor?: boolean;
-}>(), { disabled: undefined });
+}>(), { color: undefined, disabled: undefined });
 const emit = defineEmits<{
   (e: 'select', color: NoteColor): void;
   (e: 'navigate', color: NoteColor): void;

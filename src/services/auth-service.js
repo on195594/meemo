@@ -4,12 +4,6 @@ var users = require('../users.js');
 
 var loginAttempts = new Map();
 var MAX_TRACKED_LOGIN_IPS = 2000;
-var fallbackRegistrationRepo = new users.MongoUserRepository();
-
-function getRegistrationRepository() {
-    var repo = users.getRepository();
-    return repo && typeof repo.claimFirstUserRegistration === 'function' ? repo : fallbackRegistrationRepo;
-}
 
 function serviceError(code, message) {
     var error = new Error(message);
@@ -51,8 +45,10 @@ async function authenticate(username, password, ip) {
     var user = await users.verify(username, password);
     loginAttempts.delete(ip);
     return {
-        id: (user && (user.id || user._id)) ? String(user.id || user._id) : username,
-        username: (user && user.username) ? user.username : username
+        id: user.id,
+        username: user.username,
+        displayName: user.displayName,
+        email: user.email
     };
 }
 
@@ -61,8 +57,8 @@ async function register(data) {
     if (mode === 'disabled') throw serviceError('registration_disabled', 'Registration is disabled');
 
     if (mode === 'first-user') {
-        var registrationRepository = getRegistrationRepository();
-        if (!await registrationRepository.claimFirstUserRegistration()) {
+        var repo = users.getRepository();
+        if (!await repo.claimFirstUserRegistration()) {
             throw serviceError('registration_closed', 'Registration is closed (first-user only)');
         }
 
@@ -70,7 +66,7 @@ async function register(data) {
         try {
             count = await users.count();
         } catch (error) {
-            await registrationRepository.releaseFirstUserRegistration();
+            await repo.releaseFirstUserRegistration();
             throw error;
         }
         if (count > 0) {
@@ -80,7 +76,7 @@ async function register(data) {
         try {
             await users.create(data.username, data.email, data.displayName, data.password);
         } catch (error) {
-            await registrationRepository.releaseFirstUserRegistration();
+            await repo.releaseFirstUserRegistration();
             throw error;
         }
         return;

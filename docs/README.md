@@ -4,7 +4,6 @@
 
 - [Project README](../README.md): quick start, environment configuration, development commands, and repository layout.
 - [Architecture](ARCHITECTURE.md): module boundaries, persistence, offline SW, performance, and change guardrails.
-- [OpenAPI specification](openapi.yaml): authoritative HTTP contract; regenerate `types/generated/api-types.ts` via `npm run api:generate` after edits.
 - [Design system](../DESIGN.md): Atelier Index tokens, 12-color palette, typography, layout, and component specifications.
 - [Contribution guide](../CONTRIBUTING.md): coding style, testing boundaries, and [validation matrix](../CONTRIBUTING.md#validation).
 - [Agent instructions](../AGENTS.md): repository working rules and targeted verification commands.
@@ -16,7 +15,7 @@
 
 ## Repository maintenance
 
-- Keep server source in `src/`, frontend source/tests in `web/src/`, server/contract tests in `src/test/`, operational scripts (`build-frontend.js`, `gc-attachments.js`, `verify.js`, `verify-integration.sh`) in `scripts/`, and generated OpenAPI types in `types/generated/api-types.ts`.
+- Keep server source in `src/`, frontend source/tests in `web/src/` (HTTP DTOs in `web/src/api/types.ts`), server tests in `src/test/`, and operational scripts (`build-frontend.js`, `gc-attachments.js`, `verify-integration.sh`) in `scripts/`.
 - Root scripts (`app.js`, `start.sh`, `deploy.sh`, `runTests`, `localdevelopment`) are intentional runtime/ops entry points.
-- Never hand-edit generated `public/`, `web/dist/`, or `types/generated/api-types.ts`, and never commit local state (`.users.json`, `storage/`, `.env`, `node_modules/`).
+- Never hand-edit generated `public/` or `web/dist/`, and never commit local state (`.users.json`, `storage/`, `.env`, `node_modules/`).
 - Remove unused code only after verifying runtime, test, script, and build callers. Keep documentation and links synchronized when behavior changes.

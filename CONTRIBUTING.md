@@ -28,10 +28,9 @@ Run only the checks relevant to what changed:
 | Change | Checks |
 | --- | --- |
 | Documentation or metadata | `git diff --check` and relative Markdown links |
-| Server or scripts | `npm test` |
+| Server or scripts | `npm test` or `npm test -- src/test/<file>-test.js` |
 | Frontend | `npm --prefix web run typecheck`, `npm --prefix web test`, `npm run build` |
-| API contract (`docs/openapi.yaml`) | `npm run api:generate`, verify `types/generated/api-types.ts`, run affected server/frontend checks |
 | Dockerfile / container | `docker build .`; Compose smoke check when runtime spans services |
 | `deploy.sh` only | `bash -n deploy.sh` and `npx --no-install mocha src/test/deploy-test.js` |
 
-`npm run verify` runs the complete quality + Compose integration gate in CI. Routine host deployment uses [Deployment and releases](docs/RELEASE_CHECKLIST.md#routine-host-deployment) and updates only the Meemo container.
+Routine host deployment uses [Deployment and releases](docs/RELEASE_CHECKLIST.md#routine-host-deployment) and updates only the Meemo container.

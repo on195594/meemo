@@ -1,4 +1,27 @@
-import type { components, paths } from '../../../types/generated/api-types';
+import type {
+  AttachmentDescriptor,
+  CreateThingRequest,
+  GetPublicUserResponse,
+  GetSettingsResponse,
+  ImportResult,
+  ListPublicThingsQuery,
+  ListPublicUsersResponse,
+  ListThingsQuery,
+  ListThingsResponse,
+  LoginRequest,
+  LoginResponse,
+  McpConnectionsResponse,
+  McpConsentResponse,
+  NoteColor,
+  ProfileResponse,
+  PublicUserProfile,
+  RegisterRequest,
+  SaveSettingsRequest,
+  Thing,
+  ThingResponse,
+  UpdateThingRequest,
+  UserProfile,
+} from './types';
 
 interface ApiErrorDetails {
   status: string;
@@ -18,43 +41,16 @@ export class ApiError extends Error {
   }
 }
 
-export type UserProfile = components['schemas']['UserProfile'];
-export type PublicUserProfile = components['schemas']['PublicUserProfile'];
-export type AttachmentDescriptor = components['schemas']['AttachmentDescriptor'];
-export type Thing = components['schemas']['Thing'];
-export type NoteColor = components['schemas']['NoteColor'];
-export type Tag = components['schemas']['Tag'];
-export type McpConnectionsResponse = components['schemas']['McpConnectionsResponse'];
-export type McpConsentResponse = components['schemas']['McpConsentResponse'];
-
-type JsonResponse<
-  Operation extends { responses: object },
-  Status extends keyof Operation['responses'],
-> = Operation['responses'][Status] extends {
-  content: { 'application/json': infer Body };
-} ? Body : never;
-
-type RegisterRequest = components['schemas']['RegisterRequest'];
-type LoginRequest = components['schemas']['LoginRequest'];
-type CreateThingRequest = components['schemas']['CreateThingRequest'];
-type UpdateThingRequest = components['schemas']['UpdateThingRequest'];
-type SaveSettingsRequest = components['schemas']['SaveSettingsRequest'];
-type LoginResponse = JsonResponse<paths['/api/login']['post'], 200>;
-type UploadFileResponse = JsonResponse<paths['/api/files']['post'], 201>;
-type ImportResponse = JsonResponse<paths['/api/import']['post'], 200>;
-type ListThingsQuery = paths['/api/things']['get']['parameters']['query'];
-type ListPublicThingsQuery = paths['/api/public/{userId}/things']['get']['parameters']['query'];
-type ProfileResponse = JsonResponse<paths['/api/profile']['get'], 200>;
-type ListThingsResponse = JsonResponse<paths['/api/things']['get'], 200>;
-type GetThingResponse = JsonResponse<paths['/api/things/{id}']['get'], 200>;
-type CreateThingResponse = JsonResponse<paths['/api/things']['post'], 201>;
-type UpdateThingResponse = JsonResponse<paths['/api/things/{id}']['put'], 201>;
-type ListTagsResponse = JsonResponse<paths['/api/tags']['get'], 200>;
-type GetSettingsResponse = JsonResponse<paths['/api/settings']['get'], 200>;
-type ListPublicThingsResponse = JsonResponse<paths['/api/public/{userId}/things']['get'], 200>;
-type GetPublicThingResponse = JsonResponse<paths['/api/public/{userId}/things/{thingId}']['get'], 200>;
-type ListPublicUsersResponse = JsonResponse<paths['/api/users']['get'], 200>;
-type GetPublicUserResponse = JsonResponse<paths['/api/users/{userId}']['get'], 200>;
+export type {
+  AttachmentDescriptor,
+  McpConnectionsResponse,
+  McpConsentResponse,
+  NoteColor,
+  PublicUserProfile,
+  RegisterRequest,
+  Thing,
+  UserProfile,
+};
 
 export type UnauthorizedHandler = (path: string, error: ApiError) => void;
 const unauthorizedHandlers = new Set<UnauthorizedHandler>();
@@ -201,14 +197,14 @@ export const api = {
       const qs = query.toString();
       return request<ListThingsResponse>(`/api/things${qs ? '?' + qs : ''}`, { signal });
     },
-    get: (id: string) => request<GetThingResponse>(`/api/things/${id}`),
+    get: (id: string) => request<ThingResponse>(`/api/things/${id}`),
     create: (data: CreateThingRequest) =>
-      request<CreateThingResponse>('/api/things', {
+      request<ThingResponse>('/api/things', {
         method: 'POST',
         body: JSON.stringify(data),
       }),
     update: (id: string, data: UpdateThingRequest) =>
-      request<UpdateThingResponse>(`/api/things/${id}`, {
+      request<ThingResponse>(`/api/things/${id}`, {
         method: 'PUT',
         body: JSON.stringify(data),
       }),
@@ -218,111 +214,20 @@ export const api = {
         body: JSON.stringify({ expectedRevision }),
       }),
     restore: (id: string, expectedRevision: number) =>
-      request<UpdateThingResponse>(`/api/things/${id}/restore`, {
+      request<ThingResponse>(`/api/things/${id}/restore`, {
         method: 'POST',
         body: JSON.stringify({ expectedRevision }),
       }),
-    tags: () => request<ListTagsResponse>('/api/tags'),
   },
 
   files: {
-    upload: (file: File, onProgress?: (percent: number) => void): Promise<UploadFileResponse> => {
-      const requestGeneration = authGeneration;
-      return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('POST', '/api/files');
-        xhr.withCredentials = true;
-
-        if (onProgress && xhr.upload) {
-          xhr.upload.onprogress = (event) => {
-            if (event.lengthComputable) {
-              onProgress(Math.round((event.loaded / event.total) * 100));
-            }
-          };
-        }
-
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            try {
-              resolve(JSON.parse(xhr.responseText));
-            } catch {
-              reject(new ApiError(xhr.status, 'parse_error', 'Failed to parse response'));
-            }
-          } else {
-            let code = 'upload_failed';
-            let message = xhr.statusText;
-            try {
-              const err = JSON.parse(xhr.responseText);
-              if (err.code) code = err.code;
-              if (err.message) message = err.message;
-            } catch {}
-            const apiError = new ApiError(xhr.status, code, message);
-            if (xhr.status === 401 && requestGeneration === authGeneration) {
-              notifyUnauthorized('/api/files', apiError);
-            }
-            reject(apiError);
-          }
-        };
-
-        xhr.onerror = () => {
-          reject(new ApiError(0, 'network_error', 'Upload network failed'));
-        };
-
-        const formData = new FormData();
-        formData.append('file', file);
-        xhr.send(formData);
-      });
-    },
+    upload: (file: File, onProgress?: (percent: number) => void): Promise<AttachmentDescriptor> =>
+      uploadMultipart<AttachmentDescriptor>('/api/files', file, 'upload_failed', 'Upload network failed', onProgress),
   },
 
   transfer: {
-    importArchive: (file: File, onProgress?: (percent: number) => void): Promise<ImportResponse> => {
-      const requestGeneration = authGeneration;
-      return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('POST', '/api/import');
-        xhr.withCredentials = true;
-
-        if (onProgress && xhr.upload) {
-          xhr.upload.onprogress = (event) => {
-            if (event.lengthComputable) {
-              onProgress(Math.round((event.loaded / event.total) * 100));
-            }
-          };
-        }
-
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            try {
-              resolve(JSON.parse(xhr.responseText));
-            } catch {
-              reject(new ApiError(xhr.status, 'parse_error', 'Failed to parse import response'));
-            }
-          } else {
-            let code = 'import_failed';
-            let message = xhr.statusText;
-            try {
-              const err = JSON.parse(xhr.responseText);
-              if (err.code) code = err.code;
-              if (err.message) message = err.message;
-            } catch {}
-            const apiError = new ApiError(xhr.status, code, message);
-            if (xhr.status === 401 && requestGeneration === authGeneration) {
-              notifyUnauthorized('/api/import', apiError);
-            }
-            reject(apiError);
-          }
-        };
-
-        xhr.onerror = () => {
-          reject(new ApiError(0, 'network_error', 'Import network failed'));
-        };
-
-        const formData = new FormData();
-        formData.append('file', file);
-        xhr.send(formData);
-      });
-    },
+    importArchive: (file: File, onProgress?: (percent: number) => void): Promise<ImportResult> =>
+      uploadMultipart<ImportResult>('/api/import', file, 'import_failed', 'Import network failed', onProgress),
   },
 
   settings: {
@@ -342,12 +247,66 @@ export const api = {
       if (params?.skip !== undefined) query.set('skip', String(params.skip));
       if (params?.limit !== undefined) query.set('limit', String(params.limit));
       const qs = query.toString();
-      return request<ListPublicThingsResponse>(`/api/public/${userId}/things${qs ? '?' + qs : ''}`);
+      return request<ListThingsResponse>(`/api/public/${userId}/things${qs ? '?' + qs : ''}`);
     },
     getThing: (userId: string, thingId: string) =>
-      request<GetPublicThingResponse>(`/api/public/${userId}/things/${thingId}`),
+      request<ThingResponse>(`/api/public/${userId}/things/${thingId}`),
     users: () => request<ListPublicUsersResponse>('/api/users'),
     userProfile: (userId: string) =>
       request<GetPublicUserResponse>(`/api/users/${userId}`),
   },
 };
+
+function uploadMultipart<T>(
+  path: string,
+  file: File,
+  defaultCode: string,
+  defaultNetworkMessage: string,
+  onProgress?: (percent: number) => void,
+): Promise<T> {
+  const requestGeneration = authGeneration;
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', path);
+    xhr.withCredentials = true;
+
+    if (onProgress && xhr.upload) {
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) {
+          onProgress(Math.round((event.loaded / event.total) * 100));
+        }
+      };
+    }
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText) as T);
+        } catch {
+          reject(new ApiError(xhr.status, 'parse_error', 'Failed to parse response'));
+        }
+      } else {
+        let code = defaultCode;
+        let message = xhr.statusText;
+        try {
+          const err = JSON.parse(xhr.responseText);
+          if (err.code) code = err.code;
+          if (err.message) message = err.message;
+        } catch {}
+        const apiError = new ApiError(xhr.status, code, message);
+        if (xhr.status === 401 && requestGeneration === authGeneration) {
+          notifyUnauthorized(path, apiError);
+        }
+        reject(apiError);
+      }
+    };
+
+    xhr.onerror = () => {
+      reject(new ApiError(0, 'network_error', defaultNetworkMessage));
+    };
+
+    const formData = new FormData();
+    formData.append('file', file);
+    xhr.send(formData);
+  });
+}

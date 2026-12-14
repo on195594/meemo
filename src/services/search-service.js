@@ -4,14 +4,6 @@ function escapeRegExp(value) {
     return value.replace(/[\-\[\]\/\{\}\(\)\*\+\?\.\\\^\$\|]/g, '\\$&');
 }
 
-function queryHasText(query) {
-    if (!query || typeof query !== 'object') return false;
-    if (query.$text) return true;
-    if (Array.isArray(query.$and)) return query.$and.some(queryHasText);
-    if (Array.isArray(query.$or)) return query.$or.some(queryHasText);
-    return false;
-}
-
 function parseTokens(filterStr) {
     if (!filterStr || typeof filterStr !== 'string') return [];
     var trimmed = filterStr.trim();
@@ -139,6 +131,5 @@ function buildQuery(options) {
 module.exports = {
     buildQuery: buildQuery,
     buildSearchFilter: buildSearchFilter,
-    escapeRegExp: escapeRegExp,
-    queryHasText: queryHasText
+    escapeRegExp: escapeRegExp
 };

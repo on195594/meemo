@@ -36,7 +36,6 @@ describe('Stable User ID and Decoupling (RF-203)', function () {
 
         dbClient = await MongoClient.connect(config.databaseUrl);
         config.db = dbClient.db();
-        settings.resetCache();
 
         // Clean users collection
         await config.db.collection('users').deleteMany({});

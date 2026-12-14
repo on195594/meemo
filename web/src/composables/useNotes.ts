@@ -1,9 +1,8 @@
 import { ref, shallowRef, computed } from 'vue';
-import { api, type Thing, type Tag, type AttachmentDescriptor, type NoteColor } from '../api/client';
+import { api, type Thing, type AttachmentDescriptor, type NoteColor } from '../api/client';
 
 // Module-level singleton state so App.vue header and NotesView share the same notes & search state
 const things = shallowRef<Thing[]>([]);
-const tags = shallowRef<Tag[]>([]);
 const isLoading = ref(false);
 const isLoadingMore = ref(false);
 const hasMore = ref(true);
@@ -19,7 +18,6 @@ const limit = ref(15);
 let paginationInvalidated = false;
 let userGeneration = 0;
 let notesRequestGeneration = 0;
-let tagsRequestGeneration = 0;
 const noteMutationQueues = new Map<string, Promise<unknown>>();
 
 type NoteMutationResult = {
@@ -37,10 +35,8 @@ export function getNotesGeneration(): number {
 export function resetNotesState(): void {
   userGeneration++;
   notesRequestGeneration++;
-  tagsRequestGeneration++;
   noteMutationQueues.clear();
   things.value = [];
-  tags.value = [];
   isLoading.value = false;
   isLoadingMore.value = false;
   hasMore.value = true;
@@ -58,10 +54,6 @@ const activeFilter = computed(() => {
     return '#' + selectedTag.value;
   }
   return searchQuery.value.trim() || null;
-});
-
-const hasActiveFilter = computed(() => {
-  return !!activeFilter.value || isArchived.value || isDeleted.value;
 });
 
 const MERGE_FIELDS = ['content', 'attachments', 'public', 'shared', 'archived', 'sticky', 'color'] as const;
@@ -91,22 +83,6 @@ function mergeUpdate(base: Thing, mine: Record<string, any>, theirs: Thing): Rec
 }
 
 export function useNotes() {
-
-  async function fetchTags(): Promise<void> {
-    const generation = userGeneration;
-    const requestGeneration = ++tagsRequestGeneration;
-    try {
-      const res = await api.things.tags();
-      if (generation !== userGeneration || requestGeneration !== tagsRequestGeneration) return;
-      tags.value = (res.tags || []).sort((a, b) => {
-        if (b.usage !== a.usage) return b.usage - a.usage;
-        return a.name.localeCompare(b.name);
-      });
-    } catch (err: any) {
-      if (generation !== userGeneration || requestGeneration !== tagsRequestGeneration) return;
-      console.warn('Failed to fetch tags:', err);
-    }
-  }
 
   function invalidatePagination(): void {
     const restartReset = isLoading.value;
@@ -248,12 +224,21 @@ export function useNotes() {
     }
   }
 
-  function enqueueNoteMutation<T>(id: string, generation: number, mutation: () => Promise<T>): Promise<T> {
+  function enqueueNoteMutation(
+    id: string,
+    generation: number,
+    fallbackError: string,
+    mutation: () => Promise<NoteMutationResult>
+  ): Promise<NoteMutationResult> {
     const previous = noteMutationQueues.get(id) || Promise.resolve();
     const next = previous.catch(() => undefined).then(() => {
       if (generation !== userGeneration) return Promise.reject(new Error('Session changed'));
       return mutation();
-    });
+    }).catch((err: any): NoteMutationResult => ({
+      success: false,
+      error: err?.message || fallbackError,
+      code: err?.code,
+    }));
     const tracked = next.finally(() => {
       if (noteMutationQueues.get(id) === tracked) noteMutationQueues.delete(id);
     });
@@ -267,7 +252,7 @@ export function useNotes() {
     snapshot?: Thing
   ): Promise<NoteMutationResult> {
     const generation = userGeneration;
-    return enqueueNoteMutation(id, generation, async () => {
+    return enqueueNoteMutation(id, generation, 'Failed to update note', async () => {
       const current = things.value.find((t) => t._id === id);
       const editSnapshot = snapshot?._id === id ? snapshot : undefined;
       const existing = updates.content !== undefined && editSnapshot ? editSnapshot : (current || editSnapshot);
@@ -326,16 +311,12 @@ export function useNotes() {
             (err instanceof TypeError || (err.status >= 500 && err.status <= 599)),
         };
       }
-    }).catch((err: any) => ({
-      success: false,
-      error: err.message || 'Failed to update note',
-      code: err.code,
-    }));
+    });
   }
 
   async function restoreNote(id: string): Promise<NoteMutationResult> {
     const generation = userGeneration;
-    return enqueueNoteMutation(id, generation, async () => {
+    return enqueueNoteMutation(id, generation, 'Failed to restore note', async () => {
       const existing = things.value.find((t) => t._id === id);
       if (!existing) return { success: false, error: 'Note is no longer available', code: 'not_found' };
       try {
@@ -351,16 +332,12 @@ export function useNotes() {
           : (err.message || 'Failed to restore note');
         return { success: false, error, code: err.code };
       }
-    }).catch((err: any) => ({
-      success: false,
-      error: err.message || 'Failed to restore note',
-      code: err.code,
-    }));
+    });
   }
 
   async function deleteNote(id: string, snapshot?: Thing): Promise<{ success: boolean; thing?: Thing; error?: string; code?: string }> {
     const generation = userGeneration;
-    return enqueueNoteMutation(id, generation, async () => {
+    return enqueueNoteMutation(id, generation, 'Failed to delete note', async () => {
       const existing = things.value.find((t) => t._id === id) || (snapshot?._id === id ? snapshot : undefined);
       if (!existing) return { success: false, error: 'Note is no longer available', code: 'not_found' };
       try {
@@ -377,11 +354,7 @@ export function useNotes() {
           : (err.message || 'Failed to delete note');
         return { success: false, error, code: err.code };
       }
-    }).catch((err: any) => ({
-      success: false,
-      error: err.message || 'Failed to delete note',
-      code: err.code,
-    }));
+    });
   }
 
   // Full PUT body rebuilt from a server snapshot, so Undo does not depend on list membership.
@@ -448,7 +421,7 @@ export function useNotes() {
   // `deleted` must be the snapshot deleteNote actually deleted (see its result.thing).
   async function undoDelete(deleted: Thing): Promise<NoteMutationResult> {
     const generation = userGeneration;
-    return enqueueNoteMutation(deleted._id, generation, async () => {
+    return enqueueNoteMutation(deleted._id, generation, 'Failed to undo', async () => {
       // Soft delete bumps the revision by exactly one (database/things.js del).
       const res = await api.things.restore(deleted._id, deleted.revision + 1);
       if (generation !== userGeneration) return { success: false, error: 'Session changed' };
@@ -460,18 +433,18 @@ export function useNotes() {
       }
       placeNoteInCurrentView(restored);
       return { success: true, thing: restored };
-    }).catch((err: any) => ({ success: false, error: err.message || 'Failed to undo', code: err.code }));
+    });
   }
 
   // `changed` is the server copy returned by the archive toggle being undone.
   async function undoArchive(changed: Thing): Promise<NoteMutationResult> {
     const generation = userGeneration;
-    return enqueueNoteMutation(changed._id, generation, async () => {
+    return enqueueNoteMutation(changed._id, generation, 'Failed to undo', async () => {
       const res = await api.things.update(changed._id, snapshotPayload(changed, { archived: !changed.archived }));
       if (generation !== userGeneration) return { success: false, error: 'Session changed' };
       placeNoteInCurrentView(res.thing);
       return { success: true, thing: res.thing };
-    }).catch((err: any) => ({ success: false, error: err.message || 'Failed to undo', code: err.code }));
+    });
   }
 
   async function toggleSticky(thing: Thing) {
@@ -486,27 +459,20 @@ export function useNotes() {
     return updateNote(thing._id, { archived: !thing.archived }, thing);
   }
 
-  async function batchUpdateNotes(
+  async function runBatch(
     ids: string[],
-    updates: Partial<Thing>
-  ): Promise<{
-    success: boolean;
-    updatedCount: number;
-    successfulIds: string[];
-    updatedThings: Thing[];
-    failedIds: string[];
-    errors?: Record<string, string>;
-  }> {
+    op: (id: string) => Promise<NoteMutationResult>
+  ) {
     const errors: Record<string, string> = {};
     const successfulIds: string[] = [];
-    const updatedThings: Thing[] = [];
+    const items: Thing[] = [];
     const failedIds: string[] = [];
     await Promise.all(
       ids.map(async (id) => {
-        const res = await updateNote(id, updates);
+        const res = await op(id);
         if (res.success) {
           successfulIds.push(id);
-          if (res.thing) updatedThings.push(res.thing);
+          if (res.thing) items.push(res.thing);
         } else {
           failedIds.push(id);
           if (res.error) errors[id] = res.error;
@@ -515,54 +481,40 @@ export function useNotes() {
     );
     return {
       success: failedIds.length === 0,
-      updatedCount: successfulIds.length,
       successfulIds,
-      updatedThings,
+      items,
       failedIds,
       errors: Object.keys(errors).length > 0 ? errors : undefined,
     };
   }
 
-  async function batchDeleteNotes(
-    ids: string[]
-  ): Promise<{
-    success: boolean;
-    deletedCount: number;
-    successfulIds: string[];
-    deletedThings: Thing[];
-    failedIds: string[];
-    errors?: Record<string, string>;
-  }> {
-    const errors: Record<string, string> = {};
-    const successfulIds: string[] = [];
-    const deletedThings: Thing[] = [];
-    const failedIds: string[] = [];
-    await Promise.all(
-      ids.map(async (id) => {
-        const res = await deleteNote(id);
-        if (res.success) {
-          successfulIds.push(id);
-          if (res.thing) deletedThings.push(res.thing);
-        } else {
-          failedIds.push(id);
-          if (res.error) errors[id] = res.error;
-        }
-      })
-    );
+  async function batchUpdateNotes(ids: string[], updates: Partial<Thing>) {
+    const res = await runBatch(ids, (id) => updateNote(id, updates));
     return {
-      success: failedIds.length === 0,
-      deletedCount: successfulIds.length,
-      successfulIds,
-      deletedThings,
-      failedIds,
-      errors: Object.keys(errors).length > 0 ? errors : undefined,
+      success: res.success,
+      updatedCount: res.successfulIds.length,
+      successfulIds: res.successfulIds,
+      updatedThings: res.items,
+      failedIds: res.failedIds,
+      errors: res.errors,
+    };
+  }
+
+  async function batchDeleteNotes(ids: string[]) {
+    const res = await runBatch(ids, (id) => deleteNote(id));
+    return {
+      success: res.success,
+      deletedCount: res.successfulIds.length,
+      successfulIds: res.successfulIds,
+      deletedThings: res.items,
+      failedIds: res.failedIds,
+      errors: res.errors,
     };
   }
 
   return {
     // State
     things,
-    tags,
     isLoading,
     isLoadingMore,
     hasMore,
@@ -572,12 +524,10 @@ export function useNotes() {
     isArchived,
     isDeleted,
     activeFilter,
-    hasActiveFilter,
 
     // Read Actions
     fetchNotes,
     fetchMore,
-    fetchTags,
     setFilters,
     reset: resetNotesState,
 

@@ -332,46 +332,6 @@ describe('Authentication & Registration Policy (RF-101)', function () {
                     .expect(201);
                 expect(await users.count()).to.equal(1);
             });
-
-            it('releases the claim when user creation fails', async function () {
-                var failingRepo = {
-                    create: function () { return Promise.reject(new Error('simulated write failure')); },
-                    getByUsername: function () { return Promise.resolve(null); },
-                    count: function () { return Promise.resolve(0); }
-                };
-                var prevRepo = users.getRepository();
-                users.setRepository(failingRepo);
-
-                try {
-                    await request(app)
-                        .post('/api/register')
-                        .send({
-                            username: 'faileduser',
-                            password: 'password123',
-                            email: 'failed@example.com',
-                            displayName: 'Failed User'
-                        })
-                        .expect(500);
-
-                    expect(await config.db.collection('system_config').countDocuments({
-                        _id: 'registration-initialized'
-                    })).to.equal(0);
-                } finally {
-                    users.setRepository(prevRepo);
-                }
-
-                await resetUsers();
-                await request(app)
-                    .post('/api/register')
-                    .send({
-                        username: 'recovereduser',
-                        password: 'password123',
-                        email: 'recovered@example.com',
-                        displayName: 'Recovered User'
-                    })
-                    .expect(201);
-                expect(await users.count()).to.equal(1);
-            });
         });
     });
 

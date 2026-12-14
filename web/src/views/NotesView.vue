@@ -94,51 +94,20 @@
 
         <!-- Notes Card List -->
         <div v-else-if="things.length > 0" class="notes-card-list" :class="{ 'is-refreshing': isLoading }" :style="{ '--grid-width': gridWidth }">
-          <!-- Pinned Section -->
-          <section v-if="pinnedThings.length > 0" class="notes-section" aria-labelledby="pinned-heading">
-            <h2 id="pinned-heading" class="section-label">Pinned</h2>
+          <section
+            v-for="section in noteSections"
+            :key="section.key"
+            class="notes-section"
+            :aria-labelledby="section.headingId"
+          >
+            <h2 v-if="section.title" :id="section.headingId" class="section-label">{{ section.title }}</h2>
             <div
               class="m3-notes-masonry"
               :class="{ 'is-list': useListLayout, 'is-compact': isCompact }"
-              :style="!useListLayout ? { height: `${pinnedLayout.height}px` } : undefined"
+              :style="!useListLayout ? { height: `${section.layout.height}px` } : undefined"
             >
               <NoteCard
-                v-for="entry in pinnedLayout.placements"
-                :key="entry.item._id"
-                :thing="entry.item"
-                :data-column="entry.column"
-                :style="cardPlacementStyle(entry)"
-                :can-edit="!isDeleted"
-                :selectable="isSelectionMode"
-                :selected="selectedIds.has(entry.item._id)"
-                :highlight-query="activeFilter || ''"
-                :on-save-edit="updateNote"
-                :on-duplicate="handleDuplicateNote"
-                :duplicating="copyingIds.has(entry.item._id)"
-                :on-restore="isDeleted ? handleRestoreNote : undefined"
-                @open-detail="openNoteModal"
-                @delete="handleDeleteNote"
-                @toggle-sticky="handleToggleSticky"
-                @toggle-public="handleTogglePublic"
-                @toggle-archive="handleToggleArchive"
-                @toggle-select="handleToggleSelect"
-                @image-click="handleImageClick"
-                @tag-click="handleTagClick"
-                @wikilink-click="handleWikilinkClick"
-              />
-            </div>
-          </section>
-
-          <!-- Others Section -->
-          <section v-if="otherThings.length > 0" class="notes-section" :aria-labelledby="pinnedThings.length > 0 ? 'others-heading' : undefined">
-            <h2 v-if="pinnedThings.length > 0" id="others-heading" class="section-label">Others</h2>
-            <div
-              class="m3-notes-masonry"
-              :class="{ 'is-list': useListLayout, 'is-compact': isCompact }"
-              :style="!useListLayout ? { height: `${otherLayout.height}px` } : undefined"
-            >
-              <NoteCard
-                v-for="entry in otherLayout.placements"
+                v-for="entry in section.layout.placements"
                 :key="entry.item._id"
                 :thing="entry.item"
                 :data-column="entry.column"
@@ -263,8 +232,7 @@ import NoteCard from '../components/NoteCard.vue';
 import type { LightboxImage } from '../components/ImageLightbox.vue';
 import { layoutMasonry, columnCountFor, estimateItemHeight, type MasonryPlacement } from '../utils/masonry';
 
-const loadNoteDetailModal = () => import('../components/NoteDetailModal.vue');
-const NoteDetailModal = defineAsyncComponent(loadNoteDetailModal);
+const NoteDetailModal = defineAsyncComponent(() => import('../components/NoteDetailModal.vue'));
 const ImageLightbox = defineAsyncComponent(() => import('../components/ImageLightbox.vue'));
 
 const { isAuthenticated, isLoading: authLoading, isFirstUser, user } = useAuth();
@@ -347,6 +315,27 @@ function cardHeight(item: Thing): number {
 }
 const pinnedLayout = computed(() => layoutMasonry(pinnedThings.value, columnCount.value, masonryGap.value, cardHeight));
 const otherLayout = computed(() => layoutMasonry(otherThings.value, columnCount.value, masonryGap.value, cardHeight));
+const noteSections = computed(() => {
+  const sections: Array<{
+    key: string;
+    title?: string;
+    headingId?: string;
+    layout: { placements: MasonryPlacement<Thing>[]; height: number };
+  }> = [];
+  if (pinnedThings.value.length > 0) {
+    sections.push({ key: 'pinned', title: 'Pinned', headingId: 'pinned-heading', layout: pinnedLayout.value });
+  }
+  if (otherThings.value.length > 0) {
+    const hasPinned = pinnedThings.value.length > 0;
+    sections.push({
+      key: 'others',
+      title: hasPinned ? 'Others' : undefined,
+      headingId: hasPinned ? 'others-heading' : undefined,
+      layout: otherLayout.value,
+    });
+  }
+  return sections;
+});
 
 function cardPlacementStyle(entry: MasonryPlacement<Thing>): CSSProperties | undefined {
   if (useListLayout.value) return undefined;
@@ -582,13 +571,7 @@ function handleImageClick(images: LightboxImage[], index: number) {
 // Batch Selection & Operations
 const selectedIds = ref<Set<string>>(new Set());
 const isSelectionMode = computed(() => selectedIds.value.size > 0);
-const isBatchDeleting = ref(false);
-
-const isBatchColorSaving = ref(false);
-const isBatchUpdating = ref(false);
-const isBatchMutating = computed(
-  () => isBatchDeleting.value || isBatchColorSaving.value || isBatchUpdating.value
-);
+const isBatchMutating = ref(false);
 const batchBarRef = ref<InstanceType<typeof NotesBatchBar> | null>(null);
 
 function handleToggleSelect(thing: Thing) {
@@ -613,90 +596,80 @@ function handleClearSelection() {
   batchBarRef.value?.closeColorPicker(false);
 }
 
-async function handleBatchColor(color: NoteColor) {
+async function runBatchAction(
+  execute: (ids: string[]) => Promise<{
+    success: boolean;
+    successfulIds: string[];
+    toast: string;
+    undo?: () => Promise<unknown>;
+  }>
+) {
   if (isBatchMutating.value || selectedIds.value.size === 0) return;
-  isBatchColorSaving.value = true;
+  isBatchMutating.value = true;
   try {
-    const ids = Array.from(selectedIds.value);
+    const res = await execute(Array.from(selectedIds.value));
+    for (const id of res.successfulIds) selectedIds.value.delete(id);
+    selectedIds.value = new Set(selectedIds.value);
+    showToast(res.toast, res.success ? res.undo : undefined);
+  } finally {
+    isBatchMutating.value = false;
+  }
+}
+
+async function handleBatchColor(color: NoteColor) {
+  await runBatchAction(async (ids) => {
     const res = await batchUpdateNotes(ids, { color });
     batchBarRef.value?.closeColorPicker(true);
-    for (const id of res.successfulIds) {
-      selectedIds.value.delete(id);
-    }
-    selectedIds.value = new Set(selectedIds.value);
-    if (res.success) {
-      showToast(`Updated color for ${res.updatedCount} note${res.updatedCount > 1 ? 's' : ''}`);
-    } else {
-      showToast(`Updated ${res.updatedCount} notes. ${res.failedIds.length} failed.`);
-    }
-  } finally {
-    isBatchColorSaving.value = false;
-  }
+    return {
+      ...res,
+      toast: res.success
+        ? `Updated color for ${res.updatedCount} note${res.updatedCount > 1 ? 's' : ''}`
+        : `Updated ${res.updatedCount} notes. ${res.failedIds.length} failed.`,
+    };
+  });
 }
 
 async function handleBatchPin() {
-  if (isBatchMutating.value || selectedIds.value.size === 0) return;
-  isBatchUpdating.value = true;
-  try {
-    const ids = Array.from(selectedIds.value);
-    const selectedNotes = things.value.filter((t) => selectedIds.value.has(t._id));
-    const shouldPin = selectedNotes.some((t) => !t.sticky);
+  await runBatchAction(async (ids) => {
+    const shouldPin = things.value.some((t) => selectedIds.value.has(t._id) && !t.sticky);
     const res = await batchUpdateNotes(ids, { sticky: shouldPin });
-    for (const id of res.successfulIds) {
-      selectedIds.value.delete(id);
-    }
-    selectedIds.value = new Set(selectedIds.value);
-    if (res.success) {
-      showToast(`${shouldPin ? 'Pinned' : 'Unpinned'} ${res.updatedCount} note${res.updatedCount > 1 ? 's' : ''}`);
-    } else {
-      showToast(`${shouldPin ? 'Pinned' : 'Unpinned'} ${res.updatedCount} notes. ${res.failedIds.length} failed.`);
-    }
-  } finally {
-    isBatchUpdating.value = false;
-  }
+    const verb = shouldPin ? 'Pinned' : 'Unpinned';
+    return {
+      ...res,
+      toast: res.success
+        ? `${verb} ${res.updatedCount} note${res.updatedCount > 1 ? 's' : ''}`
+        : `${verb} ${res.updatedCount} notes. ${res.failedIds.length} failed.`,
+    };
+  });
 }
 
 async function handleBatchArchive() {
-  if (isBatchMutating.value || selectedIds.value.size === 0) return;
-  isBatchUpdating.value = true;
-  try {
-    const ids = Array.from(selectedIds.value);
+  await runBatchAction(async (ids) => {
     const shouldArchive = !isArchived.value;
     const res = await batchUpdateNotes(ids, { archived: shouldArchive });
-    for (const id of res.successfulIds) {
-      selectedIds.value.delete(id);
-    }
-    selectedIds.value = new Set(selectedIds.value);
     const changed = res.updatedThings;
-    if (res.success) {
-      showToast(`${shouldArchive ? 'Archived' : 'Unarchived'} ${res.updatedCount} note${res.updatedCount > 1 ? 's' : ''}`, () => undoMany(changed, undoArchive));
-    } else {
-      showToast(`${shouldArchive ? 'Archived' : 'Restored'} ${res.updatedCount} notes. ${res.failedIds.length} failed.`);
-    }
-  } finally {
-    isBatchUpdating.value = false;
-  }
+    return {
+      ...res,
+      toast: res.success
+        ? `${shouldArchive ? 'Archived' : 'Unarchived'} ${res.updatedCount} note${res.updatedCount > 1 ? 's' : ''}`
+        : `${shouldArchive ? 'Archived' : 'Restored'} ${res.updatedCount} notes. ${res.failedIds.length} failed.`,
+      undo: () => undoMany(changed, undoArchive),
+    };
+  });
 }
 
 async function handleBatchDelete() {
-  if (isBatchMutating.value || selectedIds.value.size === 0) return;
-  isBatchDeleting.value = true;
-  try {
-    const ids = Array.from(selectedIds.value);
+  await runBatchAction(async (ids) => {
     const res = await batchDeleteNotes(ids);
-    for (const id of res.successfulIds) {
-      selectedIds.value.delete(id);
-    }
-    selectedIds.value = new Set(selectedIds.value);
     const deleted = res.deletedThings;
-    if (res.success) {
-      showToast(`Moved ${res.deletedCount} note${res.deletedCount > 1 ? 's' : ''} to Trash`, () => undoMany(deleted, undoDelete));
-    } else {
-      showToast(`Moved ${res.deletedCount} notes to Trash. ${res.failedIds.length} failed.`);
-    }
-  } finally {
-    isBatchDeleting.value = false;
-  }
+    return {
+      ...res,
+      toast: res.success
+        ? `Moved ${res.deletedCount} note${res.deletedCount > 1 ? 's' : ''} to Trash`
+        : `Moved ${res.deletedCount} notes to Trash. ${res.failedIds.length} failed.`,
+      undo: () => undoMany(deleted, undoDelete),
+    };
+  });
 }
 
 watch(things, (current) => {
@@ -782,7 +755,7 @@ function syncCardObserver() {
   const currentCards = new Set<Element>(streamRef.value.querySelectorAll('.note-card'));
   for (const el of observedCards) {
     if (!currentCards.has(el)) {
-      if (typeof cardObserver.unobserve === 'function') cardObserver.unobserve(el);
+      cardObserver.unobserve(el);
       observedCards.delete(el);
     }
   }
@@ -827,30 +800,6 @@ watch(streamRef, (el) => {
   void nextTick(syncCardObserver);
 });
 
-let cancelIdlePrefetch: (() => void) | null = null;
-
-function scheduleModalPrefetch() {
-  if (hasOpenedNoteModal.value || cancelIdlePrefetch || typeof window === 'undefined') return;
-  const run = () => {
-    cancelIdlePrefetch = null;
-    void loadNoteDetailModal().catch(() => {});
-  };
-  if (typeof window.requestIdleCallback === 'function') {
-    const id = window.requestIdleCallback(run, { timeout: 2000 });
-    cancelIdlePrefetch = () => window.cancelIdleCallback(id);
-  } else {
-    const id = window.setTimeout(run, 1500);
-    cancelIdlePrefetch = () => clearTimeout(id);
-  }
-}
-
-const stopModalPrefetchWatch = watch([isAuthenticated, isLoading, () => things.value.length], ([authed, loading, count]) => {
-  if (authed && !loading && count > 0) {
-    scheduleModalPrefetch();
-    stopModalPrefetchWatch();
-  }
-});
-
 onMounted(() => {
   setupIntersectionObserver();
   window.addEventListener('meemo:imported', handleImportEvent);
@@ -862,8 +811,6 @@ onUnmounted(() => {
     observer.disconnect();
   }
   if (snackbarTimer) clearTimeout(snackbarTimer);
-  cancelIdlePrefetch?.();
-  cancelIdlePrefetch = null;
   resizeObserver?.disconnect();
   disconnectCardObserver();
   window.removeEventListener('meemo:imported', handleImportEvent);

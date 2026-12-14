@@ -64,18 +64,17 @@ function createServer(logger, requestId) {
             var started = Date.now();
             var auth;
             var code = 'ok';
-            var count, parsed;
+            var count;
             try {
                 // requireBearerAuth verified this token (grant, client, user) earlier in the same request.
-                auth = (ctx && ctx.http && ctx.http.authInfo) || (ctx && ctx.authInfo);
+                auth = ctx && ctx.http && ctx.http.authInfo;
                 if (!auth || !auth.extra || !auth.extra.userId) throw new Error('missing verified auth');
                 var requiredScope = definition[5];
                 if (requiredScope && (!auth.scopes || (!auth.scopes.includes(requiredScope) && !auth.scopes.includes('notes.write')))) {
                     code = 'insufficient_scope';
                     return { isError: true, content: [{ type: 'text', text: JSON.stringify({ code: code, message: 'Token lacks required scope: ' + requiredScope }) }] };
                 }
-                parsed = definition[2].parse(params);
-                var result = await definition[3](auth.extra.userId, parsed, auth.extra.clientName || 'Assistant');
+                var result = await definition[3](auth.extra.userId, params, auth.extra.clientName || 'Assistant');
                 var rows = Array.isArray(result) ? result : (result.notes || result.tags);
                 if (rows) count = rows.length;
                 var text = JSON.stringify(result);
@@ -87,21 +86,18 @@ function createServer(logger, requestId) {
                 return { content: [{ type: 'text', text: text }] };
             } catch (error) {
                 code = error.message === 'not found' ? 'not_found' :
-                    (error.code === 'revision_conflict' || error.errorCode === 'revision_conflict' ? 'revision_conflict' :
-                    (error.code === 'not_allowed' ? 'not_allowed' :
-                    (error.code || error.errorCode || (error instanceof z.ZodError ? 'invalid_arguments' : 'tool_failed'))));
+                    (error.code || 'tool_failed');
                 var message = code === 'not_found' ? 'Note not found or unavailable' :
                     (code === 'revision_conflict' ? 'Note revision conflict: expected revision did not match. Read the latest note and retry.' :
                     (code === 'not_allowed' ? error.message :
-                    (code === 'invalid_arguments' ? 'Invalid arguments provided to tool' :
-                    'Request failed; check arguments and connection, then retry.')));
+                    'Request failed; check arguments and connection, then retry.'));
                 return { isError: true, content: [{ type: 'text', text: JSON.stringify({ code: code, message: message }) }] };
             } finally {
                 logger.write({ event: 'mcp_tool', tool: definition[0], requestId: requestId,
                     userId: auth && auth.extra.userId, clientId: auth && auth.clientId,
                     noteId: params && params.id ? params.id : undefined, result: code, durationMs: Date.now() - started,
                     // Result sizes and search mode measure round trips and empty searches; terms are never logged.
-                    count: count, mode: parsed && parsed.mode });
+                    count: count, mode: params && params.mode });
             }
         });
     });

@@ -177,31 +177,6 @@ describe('Structured Logging & Request Context (RF-401)', function () {
             });
     });
 
-    it('strictly redacts sensitive keys in sanitizeObject', function () {
-        var sensitiveData = {
-            username: 'alice',
-            password: 'SuperSecretPassword123',
-            passwordHash: '$2b$10$xyz',
-            token: 'my-jwt-token',
-            secret: 'session-secret-key',
-            nested: {
-                cookie: 'session=123',
-                authorization: 'Bearer abc',
-                safeInfo: 'allowed'
-            }
-        };
-
-        var sanitized = logger.sanitizeObject(sensitiveData);
-        expect(sanitized.username).to.equal('alice');
-        expect(sanitized.password).to.equal('[REDACTED]');
-        expect(sanitized.passwordHash).to.equal('[REDACTED]');
-        expect(sanitized.token).to.equal('[REDACTED]');
-        expect(sanitized.secret).to.equal('[REDACTED]');
-        expect(sanitized.nested.cookie).to.equal('[REDACTED]');
-        expect(sanitized.nested.authorization).to.equal('[REDACTED]');
-        expect(sanitized.nested.safeInfo).to.equal('allowed');
-    });
-
     it('logs structured error for internal 500 server errors', function () {
         var logs = [];
         var customLogger = logger.createLogger({

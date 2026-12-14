@@ -609,7 +609,8 @@ describe('NoteCard behavior', () => {
     vi.useFakeTimers();
     const thing = note({ content: '- [ ] Todo' });
     const onOpenDetail = vi.fn();
-    const wrapper = mount(NoteCard, { props: { thing, onOpenDetail }, attachTo: document.body });
+    const onSaveEdit = vi.fn().mockResolvedValue({ success: true });
+    const wrapper = mount(NoteCard, { props: { thing, onOpenDetail, onSaveEdit }, attachTo: document.body });
     const holdAndClick = async (element: Element) => {
       const start = new Event('touchstart', { bubbles: true });
       Object.defineProperty(start, 'touches', { value: [{ clientX: 100, clientY: 100 }] });
@@ -628,7 +629,7 @@ describe('NoteCard behavior', () => {
 
       await holdAndClick(wrapper.get('.color-btn').element);
       await holdAndClick(wrapper.get('[aria-label="Coral"]').element);
-      expect(wrapper.emitted('update')).toEqual([['note-1', { color: 'coral' }]]);
+      expect(onSaveEdit).toHaveBeenNthCalledWith(1, 'note-1', { color: 'coral' });
       expect(wrapper.find('.color-palette-popover').exists()).toBe(false);
 
       await holdAndClick(wrapper.get('[aria-label="More note actions"]').element);
@@ -639,7 +640,7 @@ describe('NoteCard behavior', () => {
       expect(document.querySelector('[role="menu"]')).toBeNull();
 
       await holdAndClick(wrapper.get('.task-list-item-checkbox').element);
-      expect(wrapper.emitted('update')?.[1]).toEqual(['note-1', { content: '- [x] Todo' }]);
+      expect(onSaveEdit).toHaveBeenNthCalledWith(2, 'note-1', { content: '- [x] Todo' });
       expect(wrapper.emitted('toggleSelect')).toHaveLength(1);
       expect(onOpenDetail).not.toHaveBeenCalled();
       await wrapper.get('.card-body').trigger('click');

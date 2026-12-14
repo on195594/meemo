@@ -3,7 +3,7 @@ import { columnCountFor, estimateItemHeight, layoutMasonry } from './masonry';
 
 describe('masonry', () => {
   it('places uniform-height items in left-to-right row order across columns', () => {
-    const layout = layoutMasonry([1, 2, 3, 4, 5], 3, 16);
+    const layout = layoutMasonry([1, 2, 3, 4, 5], 3, 16, () => 100);
     expect(layout.placements.map((p) => [p.item, p.column])).toEqual([
       [1, 0],
       [2, 1],
@@ -31,7 +31,7 @@ describe('masonry', () => {
   it('estimates card heights accurately and bounded by CSS rules', () => {
     const shortNote = { content: 'hello' };
     const longNote = { content: 'a'.repeat(2000) };
-    const imageNote = { content: 'pic', attachments: [{ type: 'image', fileName: 'test.png' }] };
+    const imageNote = { content: 'pic', attachments: [{ type: 'image' as const, fileName: 'test.png' }] };
 
     const shortH = estimateItemHeight(shortNote);
     const longH = estimateItemHeight(longNote);
@@ -49,7 +49,6 @@ describe('masonry', () => {
     ['long plain / short rich', '长'.repeat(1000), '短', 100],
     ['empty rich', 'plain', '', 100],
     ['missing rich', 'plain', undefined, 100],
-    ['invalid rich', 'plain', 42, 100],
     ['rich only', undefined, '长'.repeat(1000), 480],
     ['whitespace rich is not empty', '长'.repeat(1000), ' ', 100],
   ])('estimates the body selected by NoteCard: %s', (_name, content, richContent, expected) => {
@@ -79,7 +78,7 @@ describe('masonry', () => {
   it('retains image and file attachment estimates with a rich body', () => {
     const body = { content: 'short', richContent: '长'.repeat(1000) };
     const attachments = [
-      { identifier: 'image', fileName: 'photo.png', type: 'image' },
+      { identifier: 'image', fileName: 'photo.png', type: 'image' as const },
       { identifier: 'file', fileName: 'report.pdf' },
     ];
     expect(estimateItemHeight({ ...body, attachments })).toBe(480 + 220 + 36);

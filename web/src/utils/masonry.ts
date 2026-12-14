@@ -1,4 +1,11 @@
+import type { AttachmentDescriptor } from '../api/client';
 import { isImageAttachment } from './markdown';
+
+export interface MasonryNote {
+  content?: string;
+  richContent?: string;
+  attachments?: Partial<AttachmentDescriptor>[];
+}
 
 const itemHeightCache = new WeakMap<object, number>();
 
@@ -6,26 +13,14 @@ const itemHeightCache = new WeakMap<object, number>();
  * Estimates card height in pixels based on content and attachments, bounded by CSS rules.
  * Bounds text sampling independently of note length; never measures DOM or triggers reflow.
  */
-export function estimateItemHeight(item: unknown): number {
-  if (typeof item !== 'object' || item === null) {
-    return 100;
-  }
+export function estimateItemHeight(item: MasonryNote): number {
   const cached = itemHeightCache.get(item);
   if (cached !== undefined) {
     return cached;
   }
-  const candidate = item as {
-    content?: unknown;
-    richContent?: unknown;
-    attachments?: unknown;
-  };
   // Match NoteCard.bodyPreview: a nonempty rich body wins, including whitespace.
-  const text = typeof candidate.richContent === 'string' && candidate.richContent
-    ? candidate.richContent
-    : typeof candidate.content === 'string'
-      ? candidate.content
-      : '';
-  const attachments = Array.isArray(candidate.attachments) ? candidate.attachments : [];
+  const text = item.richContent || item.content || '';
+  const attachments = item.attachments || [];
 
   // Base card chrome: padding + header/actions reserve
   const BASE_HEIGHT = 80;
@@ -51,7 +46,7 @@ export function estimateItemHeight(item: unknown): number {
   let fileCount = 0;
 
   for (const att of attachments) {
-    if (isImageAttachment(att as Parameters<typeof isImageAttachment>[0])) {
+    if (isImageAttachment(att)) {
       imageCount++;
     } else if (att) {
       fileCount++;
@@ -80,6 +75,18 @@ export interface MasonryPlacement<T> {
   top: number;
 }
 
+export function layoutMasonry<T extends MasonryNote>(
+  items: readonly T[],
+  columnCount: number,
+  gap: number,
+  getHeight?: (item: T) => number
+): { placements: MasonryPlacement<T>[]; height: number };
+export function layoutMasonry<T>(
+  items: readonly T[],
+  columnCount: number,
+  gap: number,
+  getHeight: (item: T) => number
+): { placements: MasonryPlacement<T>[]; height: number };
 export function layoutMasonry<T>(
   items: readonly T[],
   columnCount: number,
@@ -94,7 +101,7 @@ export function layoutMasonry<T>(
 
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
-    const rawH = getHeight ? getHeight(item) : estimateItemHeight(item);
+    const rawH = getHeight ? getHeight(item) : estimateItemHeight(item as MasonryNote);
     const height = Number.isFinite(rawH) && rawH > 0 ? rawH : 100;
 
     let shortest = 0;

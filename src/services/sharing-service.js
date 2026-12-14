@@ -69,6 +69,5 @@ module.exports = {
     getAll: getAll,
     listUsers: listUsers,
     profile: profile,
-    feed: feed,
-    UserError: UserError
+    feed: feed
 };

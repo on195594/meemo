@@ -31,7 +31,7 @@ Interactive login uses username/password authentication (bcrypt hashes) and crea
 
 ## Optional MCP assistant
 
-`src/http/app.js` mounts `src/http/mcp.js` protocol routes before static/SPA/session handling and cookie-authenticated connection APIs after session middleware. Enabled mode uses the official MCP v2 SDK (`@modelcontextprotocol/server`, `@modelcontextprotocol/node`, `@modelcontextprotocol/express`) for stateless Streamable HTTP and Bearer resource verification paired with Express OAuth 2.1 authorization-code/PKCE handlers in `src/http/mcp-oauth.js` (shared OAuth errors in `src/mcp-errors.js`). Configuration is fixed at startup and defaults off; reserved protocol/API paths return 404 when disabled.
+`src/http/app.js` mounts `src/http/mcp.js` protocol routes before static/SPA/session handling and cookie-authenticated connection APIs after session middleware. Enabled mode uses the official MCP v2 SDK (`@modelcontextprotocol/server`, `@modelcontextprotocol/node`, `@modelcontextprotocol/express`) for stateless Streamable HTTP and Bearer resource verification paired with Express OAuth 2.1 authorization-code/PKCE handlers in `src/http/mcp-oauth.js`. Configuration is fixed at startup and defaults off; reserved protocol/API paths return 404 when disabled.
 
 A mutually exclusive setup window (`MCP_BOOTSTRAP_UNTIL`, max 30 minutes) publishes discovery and a rejection-only registration receiver via `src/storage/mcp-bootstrap.js`, capturing bounded Google callback URLs in private temporary storage for manual review before whitelist configuration.
 
@@ -66,7 +66,7 @@ Ordinary routes are registered by `src/http/router.js` from `src/http/app.js`; o
 - `/api/public/*`, `/api/rss/*`, `/public/*`, `/shared/*`, `/note/:thingId`: public feeds, RSS, shared views, and private note links.
 - `/api/health/live`, `/api/health/ready`: liveness and readiness probes.
 
-The OpenAPI 3.0 contract is maintained in [`docs/openapi.yaml`](openapi.yaml), with generated TypeScript types in `types/generated/api-types.ts` (`npm run api:generate`). When changing an endpoint, update its route handler, `docs/openapi.yaml`, generated types, `web/src/api/client.ts`, and backend tests.
+HTTP DTO types for the Vue client live in `web/src/api/types.ts`. When changing an endpoint, update its route handler, `web/src/api/types.ts`, `web/src/api/client.ts`, and backend/frontend tests.
 
 ## Performance and caching
 
@@ -79,7 +79,7 @@ The OpenAPI 3.0 contract is maintained in [`docs/openapi.yaml`](openapi.yaml), w
 
 - **Complexity budget**: Keep Meemo a clean modular monolith. Do not introduce microservices, Redis, Kafka, Elasticsearch, vector databases, Pinia, or extra test runners without measured necessity.
 - **Single source of truth**: Avoid dual-write projections or permanent internal compatibility shims. Persisted data/disk fallbacks (`ATTACHMENT_DIR/<username>/`, string attachment descriptors) remain only where existing user archives/files require them.
-- **Thing-field change checklist**: When adding or altering a persisted Thing field, inspect `src/database/things.js`, `src/http/routes/things.js`, `docs/openapi.yaml` (`npm run api:generate`), `src/services/import-export-service.js`, `src/services/mcp-note-service.js` / `src/http/mcp-tools.js`, and `web/src/`.
+- **Thing-field change checklist**: When adding or altering a persisted Thing field, inspect `src/database/things.js`, `src/http/routes/things.js`, `src/services/import-export-service.js`, `src/services/mcp-note-service.js` / `src/http/mcp-tools.js`, and `web/src/`.
 
 ## Build and deployment
 

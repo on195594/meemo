@@ -41,7 +41,6 @@ function backend(settings: Record<string, unknown> = {}) {
     const method = init?.method || 'GET';
     if (url === '/api/profile') return json({ user: { id: 'user-a', username: 'alice', displayName: 'Alice' } });
     if (url === '/api/settings') return json({ settings });
-    if (url === '/api/tags') return json({ tags: [{ name: 'zeta', usage: 9 }, { name: 'work', usage: 1 }] });
     if (url.startsWith('/api/things?')) {
       const wantsArchived = url.includes('archived=true');
       return json({ things: state.deleted || state.archived !== wantsArchived ? [] : [{ ...NOTE, ...state }] });
@@ -137,7 +136,7 @@ describe('Keep-style notes workspace', () => {
     expect(wrapper.get('.batch-count').text()).toBe('2 selected');
     fetchMock.mockClear();
     await wrapper.get(`.batch-action-bar [aria-label="${label}"]`).trigger('click');
-    if (action === 'color') await wrapper.get('.batch-color-palette [aria-label="Coral"]').trigger('click');
+    if (action === 'color') await wrapper.get('.color-palette-popover [aria-label="Coral"]').trigger('click');
     await settle();
     const mutations = fetchMock.mock.calls.filter(([, init]) => init?.method === (action === 'delete' ? 'DELETE' : 'PUT'));
     expect(mutations.map(([path]) => path).sort()).toEqual(['/api/things/note-1', '/api/things/note-2']);
@@ -170,10 +169,10 @@ describe('Keep-style notes workspace', () => {
     await selectors[1].trigger('click');
     await wrapper.get('.batch-action-bar [aria-label="Change color for selected notes"]').trigger('click');
     await flushPromises();
-    expect(wrapper.find('.batch-color-palette').exists()).toBe(true);
-    await wrapper.get('.batch-swatch').trigger('keydown', { key: 'Escape' });
+    expect(wrapper.find('.color-palette-popover').exists()).toBe(true);
+    await wrapper.get('.color-swatch-btn').trigger('keydown', { key: 'Escape' });
     await flushPromises();
-    expect(wrapper.find('.batch-color-palette').exists()).toBe(false);
+    expect(wrapper.find('.color-palette-popover').exists()).toBe(false);
     expect(wrapper.get('.batch-count').text()).toBe('2 selected');
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await flushPromises();

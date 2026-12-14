@@ -33,7 +33,6 @@ For public hosting or reverse proxy setup, set `APP_ORIGIN="https://meemo.exampl
 | `MONGODB_URL` | `mongodb://127.0.0.1:27017/meemo` | `mongodb://mongodb:27017/meemo` | MongoDB connection URL |
 | `APP_ORIGIN` | `http://localhost` (RSS); unset otherwise | `http://localhost:3000` | Public origin for RSS/wikilinks and HTTPS production `Secure` cookies |
 | `ATTACHMENT_DIR` | `./storage` | `/app/data/storage` | Filesystem attachment directory |
-| `AUTH_USER_SOURCE` | `mongo` | `mongo` | Exclusive account store (`mongo`) |
 | `SESSION_SECRET` | Random in dev; required in prod | Host `SESSION_SECRET` | Session signing secret |
 | `REGISTRATION_MODE` | `open` in dev; `first-user` in prod | `first-user` | Account registration: `open`, `first-user`, or `disabled` |
 | `TRUST_PROXY` | `loopback, uniquelocal` | App default | Express `trust proxy` setting |
@@ -42,9 +41,6 @@ For public hosting or reverse proxy setup, set `APP_ORIGIN="https://meemo.exampl
 | `MAX_ATTACHMENT_SIZE` | `10485760` (10MB) | App default | Max attachment upload bytes |
 | `MAX_IMPORT_SIZE` | `52428800` (50MB) | App default | Max import `.tar` archive bytes |
 | `SHUTDOWN_TIMEOUT_MS` | `15000` | App default | Graceful HTTP shutdown timeout (ms) |
-| `MONGO_MAX_POOL_SIZE` | `50` | App default | MongoDB max connection pool size |
-| `MONGO_MIN_POOL_SIZE` | `1` | App default | MongoDB min connection pool size |
-| `MONGO_TIMEOUT_MS` | `3000` | App default | MongoDB server selection timeout (ms) |
 | `LOGIN_RATE_LIMIT_WINDOW_MS` | `60000` | App default | Login rate-limit window (ms) |
 | `LOGIN_RATE_LIMIT_MAX` | `10` | App default | Max failed logins per IP per window |
 | `REGISTER_RATE_LIMIT_MAX` | `60` | App default | Max registrations per IP per minute |
@@ -75,7 +71,7 @@ npm run build
 ```
 
 - `npm run build` compiles `web/` into `web/dist/` and copies into `public/` (`npm run build:web` updates only `web/dist/`).
-- Run `npm test` for Mocha backend/Mongo tests (starts a temporary `mongo:8` container), `npm --prefix web test` for Vitest frontend tests, or targeted checks in [Contribution guide](CONTRIBUTING.md#validation). Run `npm run verify` only when the full CI quality + Compose integration gate is needed.
+- Run `npm test` for all Mocha backend/Mongo tests (or `npm test -- src/test/<file>-test.js` for a single file; starts a temporary `mongo:8` container unless `MONGODB_URL` is set), `npm --prefix web test` for Vitest frontend tests, or targeted checks in [Contribution guide](CONTRIBUTING.md#validation).
 - To run Node against an external MongoDB instance, use `npm start`.
 
 ## Production deployment
@@ -92,11 +88,10 @@ Production MongoDB is independently deployed on the host (`/home/lin/meemo` Comp
 | `src/database/` | MongoDB persistence (`things`, `settings`, `users`, `mcp_*`) |
 | `src/storage/` | Filesystem attachments and temporary MCP setup callback storage |
 | `src/users.js` | User account operations and bcrypt hashing |
-| `types/generated/` | Generated OpenAPI TypeScript types (`npm run api:generate`) |
-| `scripts/` | Frontend build, orphan attachment GC, quality/Compose verification |
-| `src/test/` | Mocha backend & contract tests |
-| `web/` | Vue 3 + Vite + TypeScript frontend and Vitest tests |
-| `docs/` | [Documentation index](docs/README.md), OpenAPI spec, architecture, and runbooks |
+| `scripts/` | Frontend build, orphan attachment GC, Compose integration verification |
+| `src/test/` | Mocha backend tests |
+| `web/` | Vue 3 + Vite + TypeScript frontend (`web/src/api/types.ts` for HTTP DTOs) and Vitest tests |
+| `docs/` | [Documentation index](docs/README.md), architecture, and runbooks |
 | `public/`, `web/dist/` | Generated build artifacts (do not hand-edit or commit) |
 
 ## Docs & license

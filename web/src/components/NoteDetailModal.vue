@@ -203,7 +203,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch, nextTick, onUnmounted, getCurrentInstance } from 'vue';
 import type { Thing, AttachmentDescriptor, NoteColor } from '../api/client';
-import { renderMarkdown, highlightKeyword, stripImageAttachmentReferences } from '../utils/markdown';
+import { renderMarkdown, stripImageAttachmentReferences } from '../utils/markdown';
 import type { LightboxImage } from './ImageLightbox.vue';
 import { attachmentUrl as getAttachmentUrl, imageAttachments as getImageAttachments, fileAttachments as getFileAttachments, collectImages as collectNoteImages, formatFileSize } from '../utils/attachments';
 import { useNoteBodyInteraction } from '../composables/useNoteBodyInteraction';
@@ -220,7 +220,6 @@ const props = withDefaults(
     thing: Thing | null;
     canEdit?: boolean;
     busy?: boolean;
-    highlightQuery?: string;
     duplicating?: boolean;
     onDuplicate?: (thing: Thing) => Promise<{ success: boolean; error?: string }>;
     onSaveEdit?: (id: string, updates: Partial<Thing>, snapshot?: Thing) => Promise<{ success: boolean; thing?: Thing; error?: string; retryable?: boolean }>;
@@ -229,13 +228,11 @@ const props = withDefaults(
   }>(),
   {
     canEdit: true,
-    highlightQuery: '',
   }
 );
 
 const emit = defineEmits<{
   (e: 'close'): void;
-  (e: 'update', id: string, updates: Partial<Thing>): void;
   (e: 'toggleSticky', thing: Thing): void;
   (e: 'togglePublic', thing: Thing): void;
   (e: 'toggleArchive', thing: Thing): void;
@@ -354,8 +351,7 @@ const fileAttachments = computed(() => getFileAttachments(currentNote.value));
 const renderedHtml = computed(() => {
   const raw = currentNote.value.richContent || currentNote.value.content || '';
   const stripped = stripImageAttachmentReferences(raw, imageAttachments.value);
-  const html = renderMarkdown(stripped);
-  return props.highlightQuery ? highlightKeyword(html, props.highlightQuery) : html;
+  return renderMarkdown(stripped);
 });
 
 const collectImages = () => collectNoteImages(currentNote.value, renderedBodyRef.value);
@@ -363,9 +359,6 @@ const collectImages = () => collectNoteImages(currentNote.value, renderedBodyRef
 const instance = getCurrentInstance();
 const colorPaletteId = `note-colors-${instance!.uid}`;
 const hasImageClickListener = computed(() => Boolean(instance?.vnode.props?.onImageClick));
-const hasStickyListener = computed(() => Boolean(instance?.vnode.props?.onToggleSticky));
-const hasPublicListener = computed(() => Boolean(instance?.vnode.props?.onTogglePublic));
-const hasArchiveListener = computed(() => Boolean(instance?.vnode.props?.onToggleArchive));
 
 function openLightbox(src: string) {
   const images = collectImages();
@@ -459,33 +452,23 @@ async function saveContent(manual = true): Promise<boolean> {
     let retryDelay = 1000;
 
     try {
-      if (props.onSaveEdit) {
-        const result = await props.onSaveEdit(currentNote.value._id, { content: trimmed }, draftSnapshot.value || undefined);
-        if (result.success) {
-          autoSaveRetryCount = 0;
-          if (result.thing) currentNote.value = { ...result.thing };
-          else currentNote.value.content = trimmed;
-          draftSnapshot.value = { ...currentNote.value };
-          if (saveGeneration === draftGeneration) {
-            baseline.title = titleDraft.value;
-            baseline.body = bodyDraft.value;
-          }
-          return true;
-        } else {
-          actionError.value = result.error || 'Failed to save note';
-          autoSavePaused = !result.retryable || autoSaveRetryCount >= 3;
-          if (!autoSavePaused) retryDelay *= 2 ** autoSaveRetryCount++;
-          return false;
-        }
-      } else {
-        emit('update', currentNote.value._id, { content: trimmed });
-        currentNote.value.content = trimmed;
+      if (!props.onSaveEdit) return true;
+      const result = await props.onSaveEdit(currentNote.value._id, { content: trimmed }, draftSnapshot.value || undefined);
+      if (result.success) {
+        autoSaveRetryCount = 0;
+        if (result.thing) currentNote.value = { ...result.thing };
+        else currentNote.value.content = trimmed;
         draftSnapshot.value = { ...currentNote.value };
         if (saveGeneration === draftGeneration) {
           baseline.title = titleDraft.value;
           baseline.body = bodyDraft.value;
         }
         return true;
+      } else {
+        actionError.value = result.error || 'Failed to save note';
+        autoSavePaused = !result.retryable || autoSaveRetryCount >= 3;
+        if (!autoSavePaused) retryDelay *= 2 ** autoSaveRetryCount++;
+        return false;
       }
     } catch (err: any) {
       actionError.value = err.message || 'Failed to save note';
@@ -602,19 +585,17 @@ async function selectColor(color: NoteColor) {
   isColorSaving.value = true;
 
   try {
-    if (props.onSaveEdit) {
-      const result = await props.onSaveEdit(currentNote.value._id, { color });
-      if (result.success) {
-        if (result.thing) currentNote.value = { ...result.thing };
-        else currentNote.value.color = color;
-        closeColorPicker(true);
-      } else {
-        actionError.value = result.error || 'Failed to update note color';
-      }
-    } else {
-      emit('update', currentNote.value._id, { color });
-      currentNote.value.color = color;
+    if (!props.onSaveEdit) {
       closeColorPicker(true);
+      return;
+    }
+    const result = await props.onSaveEdit(currentNote.value._id, { color });
+    if (result.success) {
+      if (result.thing) currentNote.value = { ...result.thing };
+      else currentNote.value.color = color;
+      closeColorPicker(true);
+    } else {
+      actionError.value = result.error || 'Failed to update note color';
     }
   } catch (err: any) {
     actionError.value = err.message || 'Failed to update color';
@@ -624,46 +605,14 @@ async function selectColor(color: NoteColor) {
 }
 
 // Action Toggles
-async function togglePin() {
+function togglePin() {
   if (props.busy || !currentNote.value || !props.canEdit) return;
-  if (hasStickyListener.value) {
-    emit('toggleSticky', props.thing || currentNote.value);
-    return;
-  }
-  const nextSticky = !currentNote.value.sticky;
-  actionError.value = null;
-  if (props.onSaveEdit) {
-    const res = await props.onSaveEdit(currentNote.value._id, { sticky: nextSticky });
-    if (res.success) {
-      if (res.thing) currentNote.value = { ...res.thing };
-      else currentNote.value.sticky = nextSticky;
-    } else {
-      actionError.value = res.error || 'Failed to update pin';
-    }
-  } else {
-    emit('toggleSticky', props.thing || currentNote.value);
-  }
+  emit('toggleSticky', props.thing || currentNote.value);
 }
 
-async function togglePublic() {
+function togglePublic() {
   if (props.busy || !currentNote.value || !props.canEdit) return;
-  if (hasPublicListener.value) {
-    emit('togglePublic', props.thing || currentNote.value);
-    return;
-  }
-  const nextPublic = !currentNote.value.public;
-  actionError.value = null;
-  if (props.onSaveEdit) {
-    const res = await props.onSaveEdit(currentNote.value._id, { public: nextPublic });
-    if (res.success) {
-      if (res.thing) currentNote.value = { ...res.thing };
-      else currentNote.value.public = nextPublic;
-    } else {
-      actionError.value = res.error || 'Failed to update public status';
-    }
-  } else {
-    emit('togglePublic', props.thing || currentNote.value);
-  }
+  emit('togglePublic', props.thing || currentNote.value);
 }
 
 async function makeCopy() {
@@ -686,23 +635,7 @@ async function makeCopy() {
 async function toggleArchive() {
   if (!currentNote.value || !props.canEdit || isSaving.value || isClosing.value) return;
   if (!await savePendingDraft()) return;
-  if (hasArchiveListener.value) {
-    emit('toggleArchive', currentNote.value);
-    return;
-  }
-  const nextArchived = !currentNote.value.archived;
-  actionError.value = null;
-  if (props.onSaveEdit) {
-    const res = await props.onSaveEdit(currentNote.value._id, { archived: nextArchived });
-    if (res.success) {
-      if (res.thing) currentNote.value = { ...res.thing };
-      else currentNote.value.archived = nextArchived;
-    } else {
-      actionError.value = res.error || 'Failed to update archive status';
-    }
-  } else {
-    emit('toggleArchive', props.thing || currentNote.value);
-  }
+  emit('toggleArchive', currentNote.value);
 }
 
 async function requestDelete() {
@@ -959,21 +892,10 @@ onUnmounted(() => {
 }
 
 .modal-markdown-body :deep(h1) {
-  font-size: var(--text-heading);
-  font-weight: 600;
-  line-height: 1.35;
-  letter-spacing: -0.015em;
   margin: 0.75rem 0 0.4rem;
 }
 
-.modal-markdown-body :deep(h2),
-.modal-markdown-body :deep(h3),
-.modal-markdown-body :deep(h4),
-.modal-markdown-body :deep(h5),
-.modal-markdown-body :deep(h6) {
-  font-size: var(--text-body);
-  font-weight: 600;
-  line-height: 1.45;
+.modal-markdown-body :deep(:is(h2, h3, h4, h5, h6)) {
   margin: 0.65rem 0 0.35rem;
 }
 
@@ -984,123 +906,6 @@ onUnmounted(() => {
 .modal-markdown-body :deep(ul),
 .modal-markdown-body :deep(ol) {
   padding-left: 1.5rem;
-}
-
-.modal-markdown-body :deep(.task-list) {
-  list-style: none;
-  padding-left: 0;
-}
-
-.modal-markdown-body :deep(.task-list-item) {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.modal-markdown-body :deep(.task-list-item.is-completed) {
-  text-decoration: line-through;
-  opacity: 0.65;
-}
-
-.modal-markdown-body :deep(blockquote) {
-  padding: 0.25rem 0.75rem;
-  border-left: 2px solid var(--md-sys-color-outline);
-  color: var(--md-sys-color-on-surface-variant);
-  margin: 0.6rem 0;
-  font-style: italic;
-}
-
-.modal-markdown-body :deep(hr) {
-  border: none;
-  border-top: 1px solid var(--md-sys-color-outline-variant);
-  margin: 0.9rem 0;
-}
-
-.modal-markdown-body :deep(:not(pre) > code) {
-  font-family: var(--md-sys-typescale-font-mono);
-  font-size: var(--text-sm);
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
-  padding: 0.1em 0.35em;
-  border-radius: 5px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 9%, transparent);
-}
-
-.modal-markdown-body :deep(pre) {
-  max-width: 100%;
-  overflow-x: auto;
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent);
-  color: var(--md-sys-color-on-surface);
-  border-radius: 10px;
-  padding: 0.75rem 0.9rem;
-  font-size: var(--text-sm);
-  font-family: var(--md-sys-typescale-font-mono);
-  line-height: 1.5;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-}
-
-.modal-markdown-body :deep(table) {
-  width: 100%;
-  max-width: 100%;
-  overflow-x: auto;
-  display: block;
-  border-collapse: collapse;
-  border-spacing: 0;
-  margin: 0.6rem 0;
-  font-size: var(--text-sm);
-}
-
-.modal-markdown-body :deep(th),
-.modal-markdown-body :deep(td) {
-  padding: 7px 11px;
-  border: 1px solid var(--md-sys-color-outline-variant);
-  text-align: left;
-}
-
-.modal-markdown-body :deep(th) {
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent);
-  font-weight: 600;
-}
-
-.modal-markdown-body :deep(tr:nth-child(even) td) {
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 2.5%, transparent);
-}
-
-.modal-markdown-body :deep(.wikilink) {
-  display: inline;
-  color: var(--md-sys-color-primary);
-  background-color: color-mix(in srgb, var(--md-sys-color-primary) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-primary) 22%, transparent);
-  border-radius: 6px;
-  padding: 1px 6px;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
-}
-
-.modal-markdown-body :deep(.wikilink):hover {
-  text-decoration: underline;
-  background-color: color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent);
-}
-
-.modal-markdown-body :deep(a[href^="#search?#"]) {
-  display: inline-block;
-  vertical-align: baseline;
-  margin: 1px 2px;
-  padding: 1px 7px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
-  color: var(--md-sys-color-on-surface);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  line-height: 1.45;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
-}
-
-.modal-markdown-body :deep(a[href^="#search?#"]):hover {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 13%, transparent);
 }
 
 .modal-attachments {

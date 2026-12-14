@@ -13,6 +13,7 @@ function fakeCaches() {
         match: async (request: string | { url: string }) => store.get(key(request))?.clone(),
         put: async (request: string | { url: string }, response: Response) => { store.set(key(request), response); },
         delete: async (request: string | { url: string }) => store.delete(key(request)),
+        keys: async () => [...store.keys()],
       };
     },
     match: async (request: { url: string }, options: { cacheName: string }) => stores.get(options.cacheName)?.get(key(request))?.clone(),
@@ -390,7 +391,7 @@ describe('service worker', () => {
     const { sw, caches } = load(vi.fn().mockResolvedValueOnce(new Response('old')).mockResolvedValueOnce(new Response('fresh')));
     await sw.request(get('/api/things'));
     if (failure === 'open') vi.spyOn(caches, 'open').mockRejectedValueOnce(new Error('quota'));
-    else vi.spyOn(caches, 'open').mockResolvedValueOnce({ match: vi.fn(), put: vi.fn().mockRejectedValue(new Error('quota')), delete: vi.fn() });
+    else vi.spyOn(caches, 'open').mockResolvedValueOnce({ match: vi.fn(), put: vi.fn().mockRejectedValue(new Error('quota')), delete: vi.fn(), keys: vi.fn() });
     expect(await (await sw.request(get('/api/things'))).text()).toBe('fresh');
   });
 

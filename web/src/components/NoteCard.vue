@@ -208,9 +208,10 @@ function closeColorPicker(returnFocus = false) {
   showColorPicker.value = false;
   if (shouldRestoreFocus) nextTick(() => {
     // Saving can move the note between masonry columns and replace its card.
-    const card = Array.from(document.querySelectorAll<HTMLElement>('.note-card')).find(el => el.dataset.noteId === props.thing._id);
-    const liveTrigger = colorTriggerRef.value?.isConnected ? colorTriggerRef.value : null;
-    (liveTrigger || card?.querySelector<HTMLButtonElement>('.color-btn'))?.focus();
+    const trigger = colorTriggerRef.value?.isConnected
+      ? colorTriggerRef.value
+      : document.querySelector<HTMLButtonElement>(`[data-note-id="${props.thing._id}"] .color-btn`);
+    trigger?.focus();
   });
 }
 
@@ -231,7 +232,6 @@ async function selectColor(color: NoteColor) {
   }
   actionError.value = null;
   if (!props.onSaveEdit) {
-    emit('update', props.thing._id, { color });
     closeColorPicker(true);
     return;
   }
@@ -281,7 +281,6 @@ const emit = defineEmits<{
   (e: 'toggleArchive', thing: Thing): void;
   (e: 'toggleSelect', thing: Thing): void;
   (e: 'imageClick', images: LightboxImage[], initialIndex: number): void;
-  (e: 'update', id: string, updates: Partial<Thing>): void;
   (e: 'delete', thing: Thing): void;
   (e: 'openDetail', thing: Thing): void;
 }>();
@@ -458,7 +457,6 @@ function openLightbox(src: string) {
 }
 
 const hasImageClickListener = computed(() => Boolean(instance?.vnode.props?.onImageClick));
-const isTaskSaving = ref(false);
 const taskOverrides = new Map<number, boolean>();
 let activeTaskSaves = 0;
 
@@ -476,7 +474,6 @@ async function toggleBodyTask(checkbox: HTMLInputElement, taskIndex: number) {
 
   const updatedContent = applyTaskOverrides(props.thing.content || '');
   const wasChecked = !targetChecked;
-  isTaskSaving.value = true;
   activeTaskSaves++;
   actionError.value = null;
 
@@ -492,7 +489,6 @@ async function toggleBodyTask(checkbox: HTMLInputElement, taskIndex: number) {
       }
     } else {
       taskOverrides.delete(taskIndex);
-      emit('update', props.thing._id, { content: updatedContent });
     }
   } catch (err: any) {
     taskOverrides.delete(taskIndex);
@@ -502,7 +498,6 @@ async function toggleBodyTask(checkbox: HTMLInputElement, taskIndex: number) {
     activeTaskSaves--;
     if (activeTaskSaves <= 0) {
       activeTaskSaves = 0;
-      isTaskSaving.value = false;
       taskOverrides.clear();
     }
   }
@@ -771,22 +766,7 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   font-weight: 500;
 }
 
-.card-body :deep(h1) {
-  font-size: var(--text-heading);
-  font-weight: 600;
-  line-height: 1.35;
-  letter-spacing: -0.015em;
-  margin: 0;
-}
-
-.card-body :deep(h2),
-.card-body :deep(h3),
-.card-body :deep(h4),
-.card-body :deep(h5),
-.card-body :deep(h6) {
-  font-size: var(--text-body);
-  font-weight: 600;
-  line-height: 1.45;
+.card-body :deep(:is(h1, h2, h3, h4, h5, h6)) {
   margin: 0;
 }
 
@@ -799,53 +779,11 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   padding-left: 1.25rem;
 }
 
-.card-body :deep(blockquote) {
-  padding: 0.25rem 0.75rem;
-  border-left: 2px solid var(--md-sys-color-outline);
-  color: var(--md-sys-color-on-surface-variant);
-  margin: 0.5rem 0;
-  font-style: italic;
-}
-
-.card-body :deep(hr) {
-  border: none;
-  border-top: 1px solid var(--md-sys-color-outline-variant);
-  margin: 0.75rem 0;
-}
-
-.card-body :deep(:not(pre) > code) {
-  font-family: var(--md-sys-typescale-font-mono);
-  font-size: var(--text-sm);
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
-  padding: 0.1em 0.35em;
-  border-radius: 5px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 9%, transparent);
-}
-
 .card-body :deep(mark) {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
   border-radius: 4px;
   padding: 0 3px;
-}
-
-.card-body :deep(.wikilink) {
-  display: inline;
-  color: var(--md-sys-color-primary);
-  background-color: color-mix(in srgb, var(--md-sys-color-primary) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-primary) 22%, transparent);
-  border-radius: 6px;
-  padding: 1px 6px;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
-}
-
-.card-body :deep(.wikilink):hover {
-  text-decoration: underline;
-  background-color: color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent);
 }
 
 .card-body :deep(img),
@@ -856,46 +794,6 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   border-radius: 10px;
   display: block;
   margin: 0.75rem 0;
-}
-
-.card-body :deep(pre) {
-  max-width: 100%;
-  overflow-x: auto;
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent);
-  color: var(--md-sys-color-on-surface);
-  border-radius: 8px;
-  padding: 0.65rem 0.85rem;
-  font-size: var(--text-sm);
-  font-family: var(--md-sys-typescale-font-mono);
-  line-height: 1.5;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-}
-
-.card-body :deep(table) {
-  width: 100%;
-  max-width: 100%;
-  overflow-x: auto;
-  display: block;
-  border-collapse: collapse;
-  border-spacing: 0;
-  margin: 0.5rem 0;
-  font-size: var(--text-sm);
-}
-
-.card-body :deep(th),
-.card-body :deep(td) {
-  padding: 6px 10px;
-  border: 1px solid var(--md-sys-color-outline-variant);
-  text-align: left;
-}
-
-.card-body :deep(th) {
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent);
-  font-weight: 600;
-}
-
-.card-body :deep(tr:nth-child(even) td) {
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 2.5%, transparent);
 }
 
 .card-attachments {
@@ -984,45 +882,6 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 .card-body :deep(a) {
   color: inherit;
   text-underline-offset: 2px;
-}
-
-.card-body :deep(a[href^="#search?#"]) {
-  display: inline-block;
-  vertical-align: baseline;
-  margin: 1px 2px;
-  padding: 1px 7px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
-  color: var(--md-sys-color-on-surface);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  line-height: 1.45;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
-}
-
-.card-body :deep(a[href^="#search?#"]):hover {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 13%, transparent);
-}
-
-.card-body :deep(ul.task-list),
-:deep(.task-list) {
-  list-style: none;
-  padding-left: 0;
-  margin: 0.25rem 0;
-}
-
-:deep(.task-list-item) {
-  display: flex;
-  align-items: flex-start;
-  margin-bottom: 0.35rem;
-  line-height: 1.5;
-}
-
-:deep(.task-list-item.is-completed) {
-  text-decoration: line-through;
-  opacity: 0.65;
 }
 
 :deep(.task-list-item-checkbox) {

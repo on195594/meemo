@@ -17,7 +17,6 @@ function isDuplicateKey(error) {
 }
 
 async function hasUniqueUsernameIndex(collection) {
-    if (typeof collection.indexes !== 'function') return false;
     var indexes = await collection.indexes().catch(function () { return []; });
     return indexes.some(function (idx) {
         return idx && idx.unique === true && idx.key &&

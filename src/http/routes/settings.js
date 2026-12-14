@@ -2,8 +2,6 @@
 
 var settings = require('../../services/settings-service.js'),
     asyncHandler = require('../middleware/async-handler.js'),
-    responses = require('../responses.js'),
-    HttpSuccess = responses.HttpSuccess,
     validation = require('../middleware/validate.js'),
     validate = validation.validate,
     z = validation.z;
@@ -12,13 +10,13 @@ var settingsBody = z.object({
     settings: z.record(z.string(), z.unknown(), { error: 'settings must be an object' })
 });
 
-async function save(req, res, next) {
+async function save(req, res) {
     await settings.save(req.user.id, req.body.settings);
-    next(new HttpSuccess(202, {}));
+    res.status(202).json({});
 }
 
-async function get(req, res, next) {
-    next(new HttpSuccess(200, { settings: await settings.get(req.user.id) }));
+async function get(req, res) {
+    res.status(200).json({ settings: await settings.get(req.user.id) });
 }
 
 function registerRoutes(router, auth) {
@@ -27,8 +25,5 @@ function registerRoutes(router, auth) {
 }
 
 module.exports = {
-    registerRoutes: registerRoutes,
-    save: save,
-    get: get,
-    schema: settingsBody
+    registerRoutes: registerRoutes
 };

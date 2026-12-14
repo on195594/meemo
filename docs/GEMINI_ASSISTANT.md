@@ -61,7 +61,7 @@ MCP_ALLOWED_ORIGINS=https://gemini.google.com
 | Guard | Limit / Behavior |
 | --- | --- |
 | Streamable HTTP `/mcp` | Stateless JSON POST + OPTIONS only (no SSE/GET, DELETE, or JSON-RPC batch); 256-byte max JSON-RPC `id`; closed connections do not enter transport |
-| Request / response budgets | 16 KiB OAuth URL/body/encoded callback (2 KiB header reserve → 400 JSON on oversized redirect); 64 KiB `/mcp` body; 2 KiB `/api/mcp` body; 128 KiB tool response cap |
+| Request / response budgets | 16 KiB OAuth URL/body/callback (12 KiB max encoded `state` at `/oauth/authorize`); 64 KiB `/mcp` body; 2 KiB `/api/mcp` body; 128 KiB tool response cap |
 | Timeouts | `MCP_PROTOCOL_DEADLINE_MS` (default `15000` ms) on `/mcp`; 3,000 ms Mongo `maxTimeMS` on MCP reads/lookups |
 | Rate & capacity (per process) | 120 req/min/IP on protocol; 60 req/min per client/user; 16 concurrent MCP calls; soft caps of 500 clients, 20 pending/client, 50 grants/user |
 
@@ -78,7 +78,7 @@ journalctl CONTAINER_NAME=meemo -o cat --since -7d | grep '"event":"mcp_tool"' \
 
 ## Reverse proxy and credential hygiene
 
-Route `/mcp`, `/oauth/*`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource/mcp`, `/api/mcp/*`, and `/assistant/*` directly to Express without SPA interception or caching, preserving `Host` and `Authorization` headers. Ensure proxy logs use `$request_method $uri` without query strings or `Referer` headers. Application audit logs (`mcp_oauth_callback`, `mcp_oauth_redirect_rejected`, `mcp_registration_rejected`, `mcp_tool`) record only structural metrics/outcomes and IDs—never raw secrets, codes, state payloads, note bodies, or search strings.
+Route `/mcp`, `/oauth/*`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource/mcp`, `/api/mcp/*`, and `/assistant/*` directly to Express without SPA interception or caching, preserving `Host` and `Authorization` headers. Ensure proxy logs use `$request_method $uri` without query strings or `Referer` headers. Application audit logs (`mcp_registration_rejected`, `mcp_tool`) record only structural metrics/outcomes and IDs—never raw secrets, codes, state payloads, note bodies, or search strings.
 
 ## Persistence, recovery and rollback
 

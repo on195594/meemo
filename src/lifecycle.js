@@ -27,9 +27,9 @@ DatabaseManager.prototype.connect = async function (options) {
         self.isManaged = false;
     } else {
         self.client = await MongoClient.connect(options.databaseUrl || config.databaseUrl || 'mongodb://127.0.0.1:27017/meemo', {
-            maxPoolSize: options.maxPoolSize || parseInt(process.env.MONGO_MAX_POOL_SIZE, 10) || 50,
-            minPoolSize: options.minPoolSize || parseInt(process.env.MONGO_MIN_POOL_SIZE, 10) || 1,
-            serverSelectionTimeoutMS: options.serverSelectionTimeoutMS || parseInt(process.env.MONGO_TIMEOUT_MS, 10) || 3000
+            maxPoolSize: options.maxPoolSize || 50,
+            minPoolSize: options.minPoolSize || 1,
+            serverSelectionTimeoutMS: options.serverSelectionTimeoutMS || 3000
         });
         self.db = self.client.db();
         self.isManaged = true;
@@ -53,18 +53,11 @@ function ShutdownManager(options) {
     this.timeoutMs = options.timeoutMs !== undefined ? options.timeoutMs : (parseInt(process.env.SHUTDOWN_TIMEOUT_MS, 10) || 15000);
     this.isShuttingDown = false;
     this.shutdownPromise = null;
-    this.trackedSockets = new Set();
     this._signalHandlers = {};
-    if (this.server) this.trackServer(this.server);
 }
 
 ShutdownManager.prototype.trackServer = function (server) {
     this.server = server;
-    var self = this;
-    server.on('connection', function (socket) {
-        self.trackedSockets.add(socket);
-        socket.on('close', function () { self.trackedSockets.delete(socket); });
-    });
 };
 
 ShutdownManager.prototype.attachSignals = function (onShutdownComplete) {
@@ -112,9 +105,9 @@ ShutdownManager.prototype.shutdown = function (signal) {
 
                     timeoutTimer = setTimeout(function () {
                         console.warn('Graceful shutdown timed out after ' + self.timeoutMs + 'ms, forcing socket termination');
-                        self.trackedSockets.forEach(function (socket) {
-                            try { socket.destroy(); } catch (error) {}
-                        });
+                        if (typeof self.server.closeAllConnections === 'function') {
+                            self.server.closeAllConnections();
+                        }
                         finish();
                     }, self.timeoutMs);
                     if (timeoutTimer.unref) timeoutTimer.unref();

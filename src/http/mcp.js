@@ -6,14 +6,13 @@ var express = require('express'),
     z = require('zod/v4'),
     rateLimit = require('express-rate-limit').rateLimit,
     NodeStreamableHTTPServerTransport = require('@modelcontextprotocol/node').NodeStreamableHTTPServerTransport,
+    OAuthError = require('@modelcontextprotocol/server').OAuthError,
     requireBearerAuth = require('@modelcontextprotocol/express').requireBearerAuth,
     mcpOAuth = require('./mcp-oauth.js'),
     auth = require('./middleware/auth.js'),
     authService = require('../services/mcp-auth-service.js'),
     createCaptureStore = require('../storage/mcp-bootstrap.js'),
     createServer = require('./mcp-tools.js');
-
-var OAUTH_REDIRECT_HEADER_BYTES = 2 * 1024;
 
 function settingsFromOptions(options) {
     var supplied = options.mcp || {};
@@ -88,16 +87,6 @@ function createMcp(options, logger) {
         next();
     });
     protocol.use('/oauth', function (req, res, next) {
-        var redirect = res.redirect;
-        res.redirect = function (status, target) {
-            var location = typeof status === 'string' ? status : (typeof target === 'string' ? target : '');
-            var bytes = Buffer.byteLength(location, 'utf8');
-            if (bytes + OAUTH_REDIRECT_HEADER_BYTES > authService.OAUTH_REQUEST_BYTES) {
-                logger.write({ level: 'warn', event: 'mcp_oauth_redirect_rejected', requestId: req.id, redirectUrlBytes: bytes });
-                return res.status(400).json({ error: 'invalid_request', error_description: 'OAuth redirect exceeds the transport budget' });
-            }
-            return redirect.apply(this, arguments);
-        };
         if (Buffer.byteLength(req.originalUrl, 'utf8') > authService.OAUTH_REQUEST_BYTES) {
             return res.status(414).json({ error: 'invalid_request', error_description: 'OAuth request URL exceeds the transport budget' });
         }
@@ -138,7 +127,7 @@ function createMcp(options, logger) {
         protocol.use(protocolError);
         return { protocol: protocol, browser: browser };
     }
-    var provider = authService.createProvider(settings, logger);
+    var provider = authService.createProvider(settings);
     protocol.use('/oauth/register', mcpOAuth.createRegistrationHandler({
         clientsStore: provider.clientsStore, settings: settings, logger: logger
     }));
@@ -211,12 +200,13 @@ function createMcp(options, logger) {
     }));
     browser.post('/api/mcp/consent', wrap(async function (req, res) {
         var body = z.object({ request: z.string().regex(/^[A-Za-z0-9_-]{43}$/), allow: z.boolean() }).strict().parse(req.body);
-        res.json({ redirectUrl: await provider.decide(body.request, req.user.id, body.allow, req.id) });
+        res.json({ redirectUrl: await provider.decide(body.request, req.user.id, body.allow) });
     }));
     browser.use('/api/mcp', function (error, req, res, next) {
-        if (res.headersSent || (error.status && !error.errorCode)) return next(error);
-        res.status(error.errorCode === 'too_many_requests' ? 429 : error instanceof z.ZodError || error.errorCode ? 400 : 500)
-            .json({ error: error.errorCode || 'request_failed', message: 'Request unavailable; reconnect or retry.' });
+        if (res.headersSent || (error.status && !(error instanceof OAuthError))) return next(error);
+        var errorCode = error instanceof OAuthError ? error.code : undefined;
+        res.status(errorCode === 'too_many_requests' ? 429 : error instanceof z.ZodError || errorCode ? 400 : 500)
+            .json({ error: errorCode || 'request_failed', message: 'Request unavailable; reconnect or retry.' });
     });
     return { protocol: protocol, browser: browser };
 }

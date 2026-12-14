@@ -3,7 +3,6 @@ import { flushPromises } from '@vue/test-utils';
 
 const apiMock = vi.hoisted(() => ({
   list: vi.fn(),
-  tags: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
   get: vi.fn(),
@@ -47,7 +46,6 @@ describe('useNotes behavior', () => {
   beforeEach(() => {
     resetNotesState();
     vi.resetAllMocks();
-    apiMock.tags.mockResolvedValue({ tags: [] });
   });
 
   it.each([
@@ -235,15 +233,12 @@ describe('useNotes behavior', () => {
 
   it('resets all user-scoped note state', async () => {
     apiMock.list.mockResolvedValue({ things: [note('user-a')] });
-    apiMock.tags.mockResolvedValue({ tags: [{ name: 'private', usage: 1 }] });
     const store = useNotes();
     await store.setFilters({ search: 'secret', tag: null, archived: true });
-    await store.fetchTags();
 
     store.reset();
 
     expect(store.things.value).toEqual([]);
-    expect(store.tags.value).toEqual([]);
     expect(store.searchQuery.value).toBe('');
     expect(store.selectedTag.value).toBeNull();
     expect(store.isArchived.value).toBe(false);

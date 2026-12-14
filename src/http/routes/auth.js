@@ -4,9 +4,7 @@ var rateLimit = require('express-rate-limit').rateLimit,
     authService = require('../../services/auth-service.js'),
     UserError = authService.UserError,
     asyncHandler = require('../middleware/async-handler.js'),
-    responses = require('../responses.js'),
-    HttpError = responses.HttpError,
-    HttpSuccess = responses.HttpSuccess,
+    HttpError = require('../responses.js').HttpError,
     validation = require('../middleware/validate.js'),
     validate = validation.validate,
     z = validation.z;
@@ -41,8 +39,8 @@ var loginBody = z.object({
     password: z.string({ error: 'missing username or password' })
 });
 
-async function login(req, res, next) {
-    var clientIp = req.ip || (req.connection && req.connection.remoteAddress) || 'unknown';
+async function login(req, res) {
+    var clientIp = req.ip || 'unknown';
     var user;
     try {
         user = await authService.authenticate(req.body.username, req.body.password, clientIp);
@@ -51,7 +49,7 @@ async function login(req, res, next) {
         if (error.code === UserError.NOT_FOUND || error.code === UserError.NOT_AUTHORIZED) {
             throw new HttpError(401, 'Invalid username or password', 'invalid_credentials');
         }
-        throw new HttpError(500, error);
+        throw error;
     }
 
     await new Promise(function (resolve, reject) {
@@ -59,36 +57,35 @@ async function login(req, res, next) {
     });
     req.session.userId = user.id;
     req.session.username = user.username;
-    var userProfile = await authService.profile(user.id);
-    next(new HttpSuccess(200, { user: userProfile }));
+    res.status(200).json({ user: user });
 }
 
-async function logout(req, res, next) {
-    if (!req.session) return next(new HttpSuccess(200, {}));
+async function logout(req, res) {
+    if (!req.session) return res.status(200).json({});
     await new Promise(function (resolve, reject) {
         req.session.destroy(function (error) { if (error) reject(error); else resolve(); });
     });
     res.clearCookie('connect.sid');
-    next(new HttpSuccess(200, {}));
+    res.status(200).json({});
 }
 
-async function register(req, res, next) {
+async function register(req, res) {
     try {
         await authService.register(req.body);
     } catch (error) {
         if (error.code === 'registration_disabled' || error.code === 'registration_closed') throw new HttpError(403, error.message);
         if (error.code === 'user exists') throw new HttpError(409, error.message);
-        throw new HttpError(500, error);
+        throw error;
     }
-    next(new HttpSuccess(201, {}));
+    res.status(201).json({});
 }
 
-async function profile(req, res, next) {
+async function profile(req, res) {
     try {
-        next(new HttpSuccess(200, { user: await authService.profile(req.user.id) }));
+        res.status(200).json({ user: await authService.profile(req.user.id) });
     } catch (error) {
         if (error.code === UserError.NOT_FOUND) throw new HttpError(404, error.message);
-        throw new HttpError(500, error);
+        throw error;
     }
 }
 
@@ -100,10 +97,5 @@ function registerRoutes(router, auth) {
 }
 
 module.exports = {
-    registerRoutes: registerRoutes,
-    login: login,
-    logout: logout,
-    register: register,
-    profile: profile,
-    schemas: { login: loginBody, register: registerBody }
+    registerRoutes: registerRoutes
 };

@@ -15,16 +15,6 @@ async function ensureUserDirectory(userId) {
     return directory;
 }
 
-async function saveAttachment(userId, storageKey, buffer) {
-    var target = path.join(await ensureUserDirectory(userId), storageKey);
-    try {
-        await fs.writeFile(target, buffer);
-    } catch (error) {
-        try { await fs.rm(target, { force: true }); } catch (cleanupError) {}
-        throw error;
-    }
-}
-
 async function saveAttachmentFromPath(userId, storageKey, sourcePath) {
     var target = path.join(await ensureUserDirectory(userId), storageKey);
     try {
@@ -79,7 +69,7 @@ async function exportDirectory(userId, username) {
 async function copyAttachment(userId, sourcePath, storageKey) {
     var target = path.join(await ensureUserDirectory(userId), storageKey);
     await fs.copyFile(sourcePath, target, require('fs').constants.COPYFILE_EXCL);
-    return { path: target, created: true };
+    return { path: target };
 }
 
 async function removeFiles(files) {
@@ -138,7 +128,6 @@ async function listAttachments() {
 }
 
 module.exports = {
-    saveAttachment: saveAttachment,
     saveAttachmentFromPath: saveAttachmentFromPath,
     resolveAttachmentRoot: resolveAttachmentRoot,
     exportDirectory: exportDirectory,

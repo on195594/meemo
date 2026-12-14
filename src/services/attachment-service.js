@@ -50,31 +50,19 @@ async function readFileHeader(filePath) {
 }
 
 async function save(userId, file) {
-    var detectedType;
-    if (file.path) {
-        try {
-            detectedType = detectImageType(await readFileHeader(file.path));
-            var isImageFromPath = Boolean(detectedType && file.mimetype && file.mimetype.indexOf('image/') === 0);
-            var keyFromPath = crypto.randomUUID() + safeExtension(detectedType);
-            await storage.saveAttachmentFromPath(userId, keyFromPath, file.path);
-            return {
-                identifier: keyFromPath,
-                fileName: path.basename(file.originalname || 'attachment'),
-                type: isImageFromPath ? things.TYPE_IMAGE : things.TYPE_UNKNOWN
-            };
-        } finally {
-            await fs.rm(file.path, { force: true }).catch(function () {});
-        }
+    try {
+        var detectedType = detectImageType(await readFileHeader(file.path));
+        var isImage = Boolean(detectedType && file.mimetype && file.mimetype.indexOf('image/') === 0);
+        var key = crypto.randomUUID() + safeExtension(detectedType);
+        await storage.saveAttachmentFromPath(userId, key, file.path);
+        return {
+            identifier: key,
+            fileName: path.basename(file.originalname || 'attachment'),
+            type: isImage ? things.TYPE_IMAGE : things.TYPE_UNKNOWN
+        };
+    } finally {
+        await fs.rm(file.path, { force: true }).catch(function () {});
     }
-    detectedType = detectImageType(file.buffer);
-    var isImage = Boolean(detectedType && file.mimetype && file.mimetype.indexOf('image/') === 0);
-    var storageKey = crypto.randomUUID() + safeExtension(detectedType);
-    await storage.saveAttachment(userId, storageKey, file.buffer);
-    return {
-        identifier: storageKey,
-        fileName: path.basename(file.originalname || 'attachment'),
-        type: isImage ? things.TYPE_IMAGE : things.TYPE_UNKNOWN
-    };
 }
 
 async function authorize(rawUserId, thingId, identifier, session) {

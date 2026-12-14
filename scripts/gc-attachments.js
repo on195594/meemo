@@ -6,24 +6,6 @@ var lifecycle = require('../src/lifecycle.js'),
     attachments = require('../src/services/attachment-service.js'),
     logger = require('../src/http/middleware/logger.js').defaultLogger;
 
-function completionRecord(result) {
-    return Object.assign({}, result, {
-        level: 'info',
-        event: 'attachment_gc_completed',
-        storageBackend: 'local'
-    });
-}
-
-function failureRecord(error, mode) {
-    return {
-        level: 'error',
-        event: 'attachment_gc_failed',
-        storageBackend: 'local',
-        mode: mode,
-        error: { code: (error && error.code) || 'attachment_gc_error' }
-    };
-}
-
 function parseArgs(argv) {
     var modes = argv.filter(function (argument) { return argument === '--dry-run' || argument === '--apply'; });
     var unknown = argv.filter(function (argument) { return argument !== '--dry-run' && argument !== '--apply'; });
@@ -45,16 +27,24 @@ async function run(argv) {
 
 if (require.main === module) {
     run(process.argv.slice(2)).then(function (result) {
-        logger.write(completionRecord(result));
+        logger.write(Object.assign({}, result, {
+            level: 'info',
+            event: 'attachment_gc_completed',
+            storageBackend: 'local'
+        }));
     }).catch(function (error) {
-        logger.write(failureRecord(error, process.argv.indexOf('--apply') === -1 ? 'dry-run' : 'apply'));
+        logger.write({
+            level: 'error',
+            event: 'attachment_gc_failed',
+            storageBackend: 'local',
+            mode: process.argv.indexOf('--apply') === -1 ? 'dry-run' : 'apply',
+            error: { code: (error && error.code) || 'attachment_gc_error' }
+        });
         process.exitCode = 1;
     });
 }
 
 module.exports = {
     parseArgs: parseArgs,
-    run: run,
-    completionRecord: completionRecord,
-    failureRecord: failureRecord
+    run: run
 };

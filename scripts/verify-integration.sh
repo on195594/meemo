@@ -23,11 +23,9 @@ trap cleanup EXIT
 
 export SESSION_SECRET='ci-only-session-secret-at-least-32-characters'
 export REGISTRATION_MODE=open
-export AUTH_USER_SOURCE=mongo
 export MEEMO_PORT="$port"
 
 "${compose[@]}" up --build --detach
-"${compose[@]}" exec -T meemo sh -c 'test "$AUTH_USER_SOURCE" = mongo'
 
 base="http://127.0.0.1:${MEEMO_PORT}"
 for i in {1..60}; do

@@ -2,9 +2,7 @@
 
 var attachments = require('../../services/attachment-service.js'),
     asyncHandler = require('../middleware/async-handler.js'),
-    responses = require('../responses.js'),
-    HttpError = responses.HttpError,
-    HttpSuccess = responses.HttpSuccess,
+    HttpError = require('../responses.js').HttpError,
     validation = require('../middleware/validate.js'),
     validate = validation.validate,
     z = validation.z;
@@ -15,10 +13,10 @@ var fileParams = z.object({
     identifier: validation.safePathSegment
 });
 
-async function add(req, res, next) {
-    var file = req.file || (req.files && req.files[0]);
-    if (!file || (!file.buffer && !file.path)) throw new HttpError(400, 'missing file');
-    next(new HttpSuccess(201, await attachments.save(req.user.id, file)));
+async function add(req, res) {
+    var file = req.files && req.files[0];
+    if (!file || !file.path) throw new HttpError(400, 'missing file');
+    res.status(201).json(await attachments.save(req.user.id, file));
 }
 
 async function get(req, res, next) {
@@ -49,9 +47,5 @@ function registerRoutes(router, auth, upload) {
 }
 
 module.exports = {
-    registerRoutes: registerRoutes,
-    add: add,
-    get: get,
-    detectImageType: attachments.detectImageType,
-    schema: fileParams
+    registerRoutes: registerRoutes
 };

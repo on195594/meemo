@@ -25,42 +25,33 @@
 
       <div class="batch-bar-actions">
         <!-- Color Picker Popover -->
-        <div ref="batchColorWrapperRef" class="batch-color-wrapper">
+        <div ref="colorWrapperRef" class="batch-color-wrapper">
           <button
-            ref="batchColorTriggerRef"
+            ref="colorTriggerRef"
             type="button"
             class="batch-btn"
-            :class="{ active: showBatchColorPicker }"
+            :class="{ active: showColorPicker }"
             title="Change color for selected notes"
             aria-label="Change color for selected notes"
             aria-haspopup="true"
-            :aria-expanded="showBatchColorPicker"
+            :aria-controls="showColorPicker ? colorPaletteId : undefined"
+            :aria-expanded="showColorPicker"
             :disabled="isBatchMutating"
-            @click="toggleBatchColorPicker"
+            @click="toggleColorPicker"
           >
             <UiIcon name="palette" />
           </button>
-          <div
-            v-if="showBatchColorPicker"
-            ref="batchColorPaletteRef"
-            class="batch-color-palette"
-            role="group"
-            aria-label="Select color for all"
-          >
-            <button
-              v-for="(c, index) in NOTE_COLORS"
-              :key="c.key"
-              type="button"
-              class="batch-swatch"
-              :style="{ backgroundColor: 'var(--note-color-' + c.key + ')' }"
-              :title="c.name"
-              :aria-label="c.name"
-              :tabindex="focusedBatchColorIndex === index ? 0 : -1"
-              :disabled="isBatchMutating"
-              @click="emit('color', c.key)"
-              @keydown="handleBatchColorKeydown($event, index)"
-            ></button>
-          </div>
+          <NoteColorPopover
+            :id="colorPaletteId"
+            :open="showColorPicker"
+            label="Select color for all"
+            :anchor="colorTriggerRef"
+            :wrapper="colorWrapperRef"
+            :disabled="isBatchMutating"
+            modal
+            @select="emit('color', $event)"
+            @close="closeColorPicker"
+          />
         </div>
 
         <!-- Pin / Unpin Toggle -->
@@ -104,9 +95,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick, onUnmounted, watch } from 'vue';
+import { ref, nextTick, watch } from 'vue';
 import UiIcon from './UiIcon.vue';
-import { NOTE_COLORS } from '../constants/noteColors';
+import NoteColorPopover from './NoteColorPopover.vue';
 import type { NoteColor } from '../api/client';
 
 const props = defineProps<{ count: number; total: number; isBatchMutating: boolean; isArchived: boolean }>();
@@ -115,85 +106,44 @@ const emit = defineEmits<{
   (e: 'color', color: NoteColor): void;
 }>();
 
-const showBatchColorPicker = ref(false);
-const batchColorWrapperRef = ref<HTMLDivElement | null>(null);
-const batchColorTriggerRef = ref<HTMLButtonElement | null>(null);
-const batchColorPaletteRef = ref<HTMLDivElement | null>(null);
-const focusedBatchColorIndex = ref(0);
+const showColorPicker = ref(false);
+const colorPaletteId = 'batch-color-palette';
+const colorWrapperRef = ref<HTMLDivElement | null>(null);
+const colorTriggerRef = ref<HTMLButtonElement | null>(null);
 
-function focusBatchColor(index: number) {
-  focusedBatchColorIndex.value = index;
-  nextTick(() => {
-    batchColorPaletteRef.value?.querySelectorAll<HTMLButtonElement>('.batch-swatch')[index]?.focus();
-  });
-}
-
-function closeBatchColorPicker(returnFocus = false) {
-  showBatchColorPicker.value = false;
-  document.removeEventListener('pointerdown', handleOutsideBatchColorPicker);
-  if (returnFocus) {
+function closeColorPicker(returnFocus = false) {
+  const shouldRestoreFocus = returnFocus && showColorPicker.value;
+  showColorPicker.value = false;
+  if (shouldRestoreFocus) {
     nextTick(() => {
-      batchColorTriggerRef.value?.focus();
+      colorTriggerRef.value?.focus();
     });
   }
 }
 
-function toggleBatchColorPicker() {
-  if (showBatchColorPicker.value) {
-    closeBatchColorPicker();
+function toggleColorPicker() {
+  if (showColorPicker.value) {
+    closeColorPicker();
     return;
   }
-  showBatchColorPicker.value = true;
-  document.addEventListener('pointerdown', handleOutsideBatchColorPicker);
-  focusBatchColor(0);
-}
-
-function handleOutsideBatchColorPicker(event: PointerEvent) {
-  if (showBatchColorPicker.value && !batchColorWrapperRef.value?.contains(event.target as Node)) {
-    closeBatchColorPicker();
-  }
-}
-
-function handleBatchColorKeydown(event: KeyboardEvent, index: number) {
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    event.stopPropagation();
-    closeBatchColorPicker(true);
-    return;
-  }
-
-  const columnCount = 4;
-  const offsets: Record<string, number> = {
-    ArrowLeft: -1,
-    ArrowRight: 1,
-    ArrowUp: -columnCount,
-    ArrowDown: columnCount,
-  };
-  if (offsets[event.key] === undefined && event.key !== 'Home' && event.key !== 'End') return;
-
-  event.preventDefault();
-  let nextIndex;
-  if (event.key === 'Home') nextIndex = 0;
-  else if (event.key === 'End') nextIndex = NOTE_COLORS.length - 1;
-  else nextIndex = (index + offsets[event.key] + NOTE_COLORS.length) % NOTE_COLORS.length;
-  focusBatchColor(nextIndex);
+  showColorPicker.value = true;
 }
 
 watch(() => props.count, (count) => {
-  if (count <= 0) closeBatchColorPicker(false);
+  if (count <= 0) closeColorPicker(false);
 });
 
-onUnmounted(() => document.removeEventListener('pointerdown', handleOutsideBatchColorPicker));
-
-defineExpose({ closeColorPicker: closeBatchColorPicker, showColorPicker: showBatchColorPicker });
+defineExpose({ closeColorPicker, showColorPicker });
 </script>
 
 <style scoped>
 .batch-action-bar {
   position: fixed;
   bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: fit-content;
   z-index: 500;
   display: flex;
   align-items: center;
@@ -281,34 +231,6 @@ defineExpose({ closeColorPicker: closeBatchColorPicker, showColorPicker: showBat
   position: relative;
 }
 
-.batch-color-palette {
-  position: absolute;
-  bottom: 52px;
-  left: 0;
-  background-color: var(--md-sys-color-surface-container);
-  padding: 10px;
-  border-radius: var(--keep-card-radius);
-  display: grid;
-  grid-template-columns: repeat(4, 40px);
-  gap: 6px;
-  box-shadow: var(--keep-shadow-dialog);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  z-index: 600;
-}
-
-.batch-swatch {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 16%, transparent);
-  cursor: pointer;
-  transition: transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
-}
-
-.batch-swatch:hover {
-  transform: scale(1.1);
-}
-
 .batch-bar-slide-enter-active,
 .batch-bar-slide-leave-active {
   transition: transform var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing),
@@ -317,7 +239,7 @@ defineExpose({ closeColorPicker: closeBatchColorPicker, showColorPicker: showBat
 
 .batch-bar-slide-enter-from,
 .batch-bar-slide-leave-to {
-  transform: translate(-50%, 100%);
+  transform: translateY(100%);
   opacity: 0;
 }
 

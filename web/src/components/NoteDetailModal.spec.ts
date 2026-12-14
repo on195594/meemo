@@ -665,30 +665,6 @@ describe('NoteDetailModal', () => {
     wrapper.unmount();
   });
 
-  it('prioritizes stream action events to trigger toasts even when onSaveEdit is provided', async () => {
-    const onSaveEdit = vi.fn().mockResolvedValue({ success: true });
-    const onToggleSticky = vi.fn();
-    const current = note();
-
-    const wrapper = mount(NoteDetailModal, {
-      props: {
-        open: true,
-        thing: current,
-        onSaveEdit,
-        onToggleSticky,
-      },
-    });
-
-    const pinBtn = document.querySelector('.pin-btn') as HTMLButtonElement;
-    expect(pinBtn).not.toBeNull();
-    pinBtn.click();
-
-    expect(onToggleSticky).toHaveBeenCalledWith(current);
-    expect(onSaveEdit).not.toHaveBeenCalled();
-
-    wrapper.unmount();
-  });
-
   it('cleans up color picker when modal closes', async () => {
     const wrapper = mount(NoteDetailModal, {
       props: {

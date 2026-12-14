@@ -14,9 +14,6 @@ var express = require('express'),
 function createApp(options) {
     options = options || {};
 
-    var isProduction = options.isProduction !== undefined ? options.isProduction : (process.env.NODE_ENV === 'production');
-    require('../users.js').assertMongoUserSource(options.authUserSource, isProduction);
-
     if (options.db) config.db = options.db;
 
     var app = express();

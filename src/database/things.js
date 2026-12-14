@@ -2,8 +2,7 @@
 
 'use strict';
 
-var assert = require('assert'),
-    ObjectId = require('mongodb').ObjectId,
+var ObjectId = require('mongodb').ObjectId,
     config = require('../config.js'),
     noteColors = require('../note-colors.js');
 
@@ -48,35 +47,25 @@ async function ensureTextIndex(collection) {
     var TARGET_SPEC = { ownerId: 1, content: 'text', tags: 'text' };
     var TARGET_OPTIONS = { name: TARGET_NAME, weights: { tags: 10, content: 5 } };
 
-    if (typeof collection.indexes !== 'function') {
-        return collection.createIndex(TARGET_SPEC, TARGET_OPTIONS);
+    function isTargetTextIndex(idx) {
+        return idx.name === TARGET_NAME &&
+            idx.key && idx.key.ownerId === 1 &&
+            idx.weights && idx.weights.tags === 10 && idx.weights.content === 5;
     }
 
     var indexes = await collection.indexes().catch(function () { return []; });
     var existingTextIndex = indexes.find(function (idx) {
-        if (!idx.key) return false;
-        return Object.values(idx.key).some(function (val) { return val === 'text'; });
+        return idx.key && Object.values(idx.key).some(function (val) { return val === 'text'; });
     });
 
     if (existingTextIndex) {
-        var isTarget = existingTextIndex.name === TARGET_NAME &&
-            existingTextIndex.key &&
-            existingTextIndex.key.ownerId === 1 &&
-            existingTextIndex.weights &&
-            existingTextIndex.weights.tags === 10 &&
-            existingTextIndex.weights.content === 5;
-
-        if (isTarget) {
-            return;
-        }
-        if (typeof collection.dropIndex === 'function') {
-            await collection.dropIndex(existingTextIndex.name).catch(function (err) {
-                if (err && (err.codeName === 'IndexNotFound' || err.code === 27 || /index not found/i.test(err.message))) {
-                    return;
-                }
-                throw err;
-            });
-        }
+        if (isTargetTextIndex(existingTextIndex)) return;
+        await collection.dropIndex(existingTextIndex.name).catch(function (err) {
+            if (err && (err.codeName === 'IndexNotFound' || err.code === 27 || /index not found/i.test(err.message))) {
+                return;
+            }
+            throw err;
+        });
     }
 
     try {
@@ -84,12 +73,7 @@ async function ensureTextIndex(collection) {
     } catch (err) {
         if (err && (err.codeName === 'IndexOptionsConflict' || err.code === 85 || err.codeName === 'IndexKeySpecsConflict')) {
             var refreshed = await collection.indexes().catch(function () { return []; });
-            var targetMatch = refreshed.find(function (idx) {
-                return idx.name === TARGET_NAME &&
-                    idx.key && idx.key.ownerId === 1 &&
-                    idx.weights && idx.weights.tags === 10 && idx.weights.content === 5;
-            });
-            if (targetMatch) return;
+            if (refreshed.some(isTargetTextIndex)) return;
         }
         throw err;
     }
@@ -98,19 +82,15 @@ async function ensureTextIndex(collection) {
 async function ensureIndexes() {
     if (!config.db) throw new Error('MongoDB database is not connected');
     var collection = config.db.collection('things');
-    var configCol = typeof config.db.collection === 'function' ? config.db.collection('system_config') : null;
-    var backfilled = configCol && typeof configCol.findOne === 'function'
-        ? await configCol.findOne({ _id: 'things-archived-backfilled' }).catch(function () { return null; })
-        : null;
+    var configCol = config.db.collection('system_config');
+    var backfilled = await configCol.findOne({ _id: 'things-archived-backfilled' }).catch(function () { return null; });
     if (!backfilled) {
         await collection.updateMany({ archived: { $exists: false } }, { $set: { archived: false } });
-        if (configCol && typeof configCol.updateOne === 'function') {
-            await configCol.updateOne(
-                { _id: 'things-archived-backfilled' },
-                { $setOnInsert: { completedAt: Date.now() } },
-                { upsert: true }
-            ).catch(function () {});
-        }
+        await configCol.updateOne(
+            { _id: 'things-archived-backfilled' },
+            { $setOnInsert: { completedAt: Date.now() } },
+            { upsert: true }
+        ).catch(function () {});
     }
     await Promise.all([
         createIndex(collection, { ownerId: 1, modifiedAt: -1 }),
@@ -152,9 +132,6 @@ function postProcess(userId, thing) {
 }
 
 function createListCursor(userId, query, skip, limit) {
-    assert.strictEqual(typeof userId, 'string');
-    assert.strictEqual(typeof query, 'object');
-
     var ownerCondition = { ownerId: userId };
     var activeCondition = queryHasDeleted(query) ? {} : { deletedAt: { $exists: false } };
     var conditions = [ownerCondition];
@@ -185,14 +162,11 @@ async function getAll(userId, query, skip, limit) {
 }
 
 async function getAllLean(userId) {
-    assert.strictEqual(typeof userId, 'string');
-
-    return getUnifiedCollection().find({ ownerId: userId, deletedAt: { $exists: false } })
+    var result = await getUnifiedCollection().find({ ownerId: userId, deletedAt: { $exists: false } })
         .sort({ modifiedAt: -1, _id: -1 })
-        .toArray().then(function (result) {
-        (result || []).forEach(postProcess.bind(null, userId));
-        return result || [];
-    });
+        .toArray();
+    (result || []).forEach(postProcess.bind(null, userId));
+    return result || [];
 }
 
 function getSummaries(userId, query, skip, limit, includeContent) {
@@ -203,25 +177,21 @@ function getSummaries(userId, query, skip, limit, includeContent) {
 }
 
 async function getSnapshot(userId, thingId) {
-    assert.strictEqual(typeof userId, 'string');
-    if (!ObjectId.isValid(thingId)) throw new Error('not found');
+    if (!ObjectId.isValid(thingId)) throw notFoundError();
     var result = await getUnifiedCollection().findOne({ _id: new ObjectId(thingId), ownerId: userId, deletedAt: { $exists: false } }, {
         projection: { content: 1, revision: 1 }, maxTimeMS: 3000
     });
-    if (!result) throw new Error('not found');
+    if (!result) throw notFoundError();
     return result;
 }
 
 function getSnapshots(userId, thingIds) {
-    assert.strictEqual(typeof userId, 'string');
     var ids = thingIds.map(function (id) { return new ObjectId(id); });
     return getUnifiedCollection().find({ _id: { $in: ids }, ownerId: userId, deletedAt: { $exists: false } })
         .project({ content: 1, revision: 1 }).maxTimeMS(3000).toArray();
 }
 
 async function getTagUsage(userId, options) {
-    assert.strictEqual(typeof userId, 'string');
-
     var pipeline = [
         { $match: { ownerId: userId, deletedAt: { $exists: false } } },
         { $project: { tags: 1, _id: 0 } },
@@ -230,40 +200,31 @@ async function getTagUsage(userId, options) {
         { $sort: { usage: -1, _id: 1 } }
     ];
     if (options) {
-        assert(Number.isInteger(options.skip) && options.skip >= 0 && options.skip <= 1000);
-        assert(Number.isInteger(options.limit) && options.limit >= 1 && options.limit <= 51);
         if (options.skip) pipeline.push({ $skip: options.skip });
-        pipeline.push({ $limit: options.limit });
+        if (options.limit) pipeline.push({ $limit: options.limit });
     }
-    return getUnifiedCollection().aggregate(pipeline, options ? { maxTimeMS: 3000 } : {}).toArray().then(function (result) {
-        return (result || []).map(function (tag) {
-            return { ownerId: userId, name: tag._id, usage: tag.usage };
-        });
+    var result = await getUnifiedCollection().aggregate(pipeline, options ? { maxTimeMS: 3000 } : {}).toArray();
+    return (result || []).map(function (tag) {
+        return { ownerId: userId, name: tag._id, usage: tag.usage };
     });
 }
 
 async function get(userId, thingId) {
-    assert.strictEqual(typeof userId, 'string');
-    assert.strictEqual(typeof thingId, 'string');
-
-    if (!ObjectId.isValid(thingId)) throw new Error('not found');
+    if (!ObjectId.isValid(thingId)) throw notFoundError();
     var id = new ObjectId(thingId);
     var result = await getUnifiedCollection().findOne({ _id: id, ownerId: userId, deletedAt: { $exists: false } });
-    if (!result) throw new Error('not found');
+    if (!result) throw notFoundError();
     postProcess(userId, result);
     return result;
 }
 
 async function getAttachmentTarget(userId, thingId) {
-    assert.strictEqual(typeof userId, 'string');
-    assert.strictEqual(typeof thingId, 'string');
-
-    if (!ObjectId.isValid(thingId)) throw new Error('not found');
+    if (!ObjectId.isValid(thingId)) throw notFoundError();
     var result = await getUnifiedCollection().findOne(
         { _id: new ObjectId(thingId), ownerId: userId, deletedAt: { $exists: false } },
         { projection: { ownerId: 1, attachments: 1, public: 1, shared: 1 } }
     );
-    if (!result) throw new Error('not found');
+    if (!result) throw notFoundError();
     result._id = String(result._id);
     if (!result.ownerId) result.ownerId = userId;
     result.public = !!result.public;
@@ -272,24 +233,20 @@ async function getAttachmentTarget(userId, thingId) {
 }
 
 async function getDeleteTarget(userId, thingId) {
-    assert.strictEqual(typeof userId, 'string');
-    assert.strictEqual(typeof thingId, 'string');
-    if (!ObjectId.isValid(thingId)) throw new Error('not found');
+    if (!ObjectId.isValid(thingId)) throw notFoundError();
     var result = await getUnifiedCollection().findOne(
         { _id: new ObjectId(thingId), ownerId: userId, deletedAt: { $exists: false } },
         { projection: { revision: 1, public: 1, shared: 1 } }
     );
-    if (!result) throw new Error('not found');
+    if (!result) throw notFoundError();
     return result;
 }
 
 async function getById(thingId) {
-    assert.strictEqual(typeof thingId, 'string');
-
-    if (!ObjectId.isValid(thingId)) throw new Error('not found');
+    if (!ObjectId.isValid(thingId)) throw notFoundError();
     var id = new ObjectId(thingId);
     var result = await getUnifiedCollection().findOne({ _id: id });
-    if (!result) throw new Error('not found');
+    if (!result) throw notFoundError();
     postProcess(result.ownerId, result);
     return result;
 }
@@ -298,20 +255,10 @@ async function add(userId, content, tags, attachments, externalContent, color = 
     return insertFull(userId, content, tags, attachments, externalContent, Date.now(), Date.now(), color, assistant);
 }
 
-async function addFull(userId, content, tags, attachments, externalContent, createdAt, modifiedAt, color = 'default') {
-    return insertFull(userId, content, tags, attachments, externalContent, createdAt, modifiedAt, color);
-}
-
 function buildThingDoc(userId, content, tags, attachments, externalContent, createdAt, modifiedAt, color = 'default', assistant) {
     if (!noteColors.isValidNoteColor(color)) {
         throw noteColors.invalidNoteColorError();
     }
-
-    assert.strictEqual(typeof userId, 'string');
-    assert.strictEqual(typeof content, 'string');
-    assert(Array.isArray(tags));
-    assert(Array.isArray(attachments));
-    assert(Array.isArray(externalContent));
 
     var doc = {
         ownerId: userId,
@@ -367,11 +314,9 @@ async function insertManyFull(userId, items, onPreparedDocs) {
 }
 
 async function put(userId, thingId, content, tags, attachments, externalContent, isPublic, isShared, isArchived, isSticky, color, expectedRevision, assistant) {
-    assert.strictEqual(typeof userId, 'string');
-    assert.strictEqual(typeof thingId, 'string');
-    if (!ObjectId.isValid(thingId)) return Promise.reject(notFoundError());
+    if (!ObjectId.isValid(thingId)) throw notFoundError();
     if (color !== undefined && !noteColors.isValidNoteColor(color)) {
-        return Promise.reject(noteColors.invalidNoteColorError());
+        throw noteColors.invalidNoteColorError();
     }
 
     var data = {
@@ -410,9 +355,7 @@ async function put(userId, thingId, content, tags, attachments, externalContent,
 }
 
 async function del(userId, thingId, expectedRevision, assistant) {
-    assert.strictEqual(typeof userId, 'string');
-    assert.strictEqual(typeof thingId, 'string');
-    if (!ObjectId.isValid(thingId)) return Promise.reject(notFoundError());
+    if (!ObjectId.isValid(thingId)) throw notFoundError();
 
     requireRevision(expectedRevision, false);
     var id = new ObjectId(thingId);
@@ -437,9 +380,7 @@ async function del(userId, thingId, expectedRevision, assistant) {
 }
 
 async function restore(userId, thingId, expectedRevision) {
-    assert.strictEqual(typeof userId, 'string');
-    assert.strictEqual(typeof thingId, 'string');
-    if (!ObjectId.isValid(thingId)) return Promise.reject(notFoundError());
+    if (!ObjectId.isValid(thingId)) throw notFoundError();
 
     requireRevision(expectedRevision, true);
     var id = new ObjectId(thingId);
@@ -462,9 +403,7 @@ async function restore(userId, thingId, expectedRevision) {
 }
 
 async function purge(userId, thingId, expectedRevision) {
-    assert.strictEqual(typeof userId, 'string');
-    assert.strictEqual(typeof thingId, 'string');
-    if (!ObjectId.isValid(thingId)) return Promise.reject(notFoundError());
+    if (!ObjectId.isValid(thingId)) throw notFoundError();
 
     requireRevision(expectedRevision, false);
     var result = await getUnifiedCollection().deleteOne({ _id: new ObjectId(thingId), ownerId: userId, revision: expectedRevision });
@@ -483,7 +422,6 @@ module.exports = {
     getDeleteTarget: getDeleteTarget,
     getById: getById,
     add: add,
-    addFull: addFull,
     insertFull: insertFull,
     insertManyFull: insertManyFull,
     put: put,

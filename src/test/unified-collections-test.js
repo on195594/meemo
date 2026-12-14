@@ -29,8 +29,6 @@ describe('Unified Collections Model (RF-204)', function () {
         db = dbClient.db();
         config.db = db;
 
-        settings.resetCache();
-
         // Ensure indexes on unified collections
         await things.ensureIndexes();
         await settings.ensureIndexes();
@@ -75,7 +73,7 @@ describe('Unified Collections Model (RF-204)', function () {
         var createdThingId;
 
         it('inserts new thing into unified things collection with ownerId', async function () {
-            var doc = await things.addFull(testUserId, 'Unified note test content #unified', ['unified'], [], [], Date.now(), Date.now(), 'mint');
+            var doc = await things.add(testUserId, 'Unified note test content #unified', ['unified'], [], [], 'mint');
             expect(doc).to.be.ok();
             expect(doc.ownerId).to.equal(testUserId);
             expect(doc.color).to.equal('mint');

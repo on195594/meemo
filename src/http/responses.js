@@ -1,9 +1,6 @@
 'use strict';
 
 var http = require('http'),
-    lastmile = require('connect-lastmile'),
-    BaseHttpError = lastmile.HttpError,
-    HttpSuccess = lastmile.HttpSuccess,
     logger = require('./middleware/logger.js');
 
 var ERROR_CODES = {
@@ -13,31 +10,30 @@ var ERROR_CODES = {
     404: 'not_found',
     409: 'conflict',
     413: 'payload_too_large',
-    429: 'too_many_requests',
     428: 'precondition_required',
+    429: 'too_many_requests',
     500: 'internal_error',
     503: 'service_unavailable'
 };
 
-function HttpError(status, errorOrMessage, code) {
-    var error = errorOrMessage instanceof Error ? errorOrMessage : new Error(errorOrMessage);
-    error.details = { code: code || ERROR_CODES[status] || 'request_failed' };
-    return new BaseHttpError(status, error);
+class HttpError extends Error {
+    constructor(status, errorOrMessage, code) {
+        var message = errorOrMessage instanceof Error ? errorOrMessage.message : errorOrMessage;
+        super(message || http.STATUS_CODES[status] || 'Error');
+        this.name = 'HttpError';
+        this.status = status;
+        this.details = { code: code || ERROR_CODES[status] || 'request_failed' };
+    }
 }
 
 function errorHandler(error, req, res, next) {
     if (res.headersSent) return next(error);
 
-    if (error instanceof HttpSuccess) {
-        if (error.body) return res.status(error.status).send(error.body);
-        return res.status(error.status).end();
-    }
-
     var status = 500;
     var code = ERROR_CODES[500];
     var message = 'Internal server error';
 
-    if (error instanceof BaseHttpError) {
+    if (error instanceof HttpError) {
         status = error.status || 500;
         code = (error.details && error.details.code) || ERROR_CODES[status] || 'request_failed';
         message = status === 500 ? message : error.message;
@@ -57,7 +53,6 @@ function errorHandler(error, req, res, next) {
 
     if (status === 500) {
         logger.logError(error, req);
-        console.error(error);
     }
 
     res.status(status).send({
@@ -69,6 +64,5 @@ function errorHandler(error, req, res, next) {
 
 module.exports = {
     HttpError: HttpError,
-    HttpSuccess: HttpSuccess,
     errorHandler: errorHandler
 };

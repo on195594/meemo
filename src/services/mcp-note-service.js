@@ -133,7 +133,7 @@ async function batchDeleteNotes(userId, params, client) {
                 outcomes[index] = {
                     ok: false,
                     id: item.id,
-                    code: error.message === 'not found' ? 'not_found' : (error.code || error.errorCode || 'tool_failed')
+                    code: error.message === 'not found' ? 'not_found' : (error.code || 'tool_failed')
                 };
             }
         });
@@ -143,8 +143,7 @@ async function batchDeleteNotes(userId, params, client) {
 
     async function worker() {
         while (cursor < items.length) {
-            var index = cursor++;
-            await runOne(index);
+            await runOne(cursor++);
         }
     }
 

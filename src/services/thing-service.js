@@ -89,6 +89,7 @@ function faceliftSync(userId, thing) {
 
     for (var j = 0; j < externalContent.length; j++) {
         var item = externalContent[j];
+        if (!item || typeof item.url !== 'string' || !item.url) continue;
         if (item.type === TYPE_IMAGE) {
             data = data.replace(new RegExp(escapeRegExp(item.url), 'gmi'), '![' + item.url + '](' + item.url + ')');
             continue;
@@ -124,29 +125,26 @@ function faceliftSync(userId, thing) {
     return data;
 }
 
-async function facelift(userId, thing) {
+function facelift(userId, thing) {
     return faceliftSync(userId, thing);
+}
+
+function attachRichContent(userId, thing) {
+    thing.richContent = faceliftSync(userId, thing);
+    thing.attachments = thing.attachments || [];
+    return thing;
 }
 
 function addRichContent(userId, result) {
     if (!result) return [];
     for (var i = 0; i < result.length; i++) {
-        var thing = result[i];
-        try {
-            thing.richContent = faceliftSync(userId, thing);
-        } catch (error) {
-            console.error('Failed to facelift:', error);
-            thing.richContent = thing.content;
-        }
-        thing.attachments = thing.attachments || [];
+        attachRichContent(userId, result[i]);
     }
     return result;
 }
 
 async function getAll(userId, query, skip, limit) {
-    return things.getAll(userId, query, skip, limit).then(function (result) {
-        return addRichContent(userId, result);
-    });
+    return addRichContent(userId, await things.getAll(userId, query, skip, limit));
 }
 
 async function getAllPublic(userId, query, skip, limit) {
@@ -155,29 +153,22 @@ async function getAllPublic(userId, query, skip, limit) {
 }
 
 async function get(userId, thingId) {
-    return things.get(userId, thingId).then(function (result) {
-        try {
-            result.richContent = faceliftSync(userId, result);
-        } catch (error) {
-            console.error('Failed to facelift:', error);
-            result.richContent = result.content;
-        }
-        result.attachments = result.attachments || [];
-        return result;
-    });
+    return attachRichContent(userId, await things.get(userId, thingId));
 }
 
 async function getPublic(userId, thingId) {
-    return get(userId, thingId).then(function (result) {
-        if (!result.public && !result.shared) throw 'not allowed';
-        return result;
-    });
+    var result = await get(userId, thingId);
+    if (!result.public && !result.shared) {
+        var error = new Error('not allowed');
+        error.code = 'forbidden';
+        throw error;
+    }
+    return result;
 }
 
 async function getPublicShared(thingId) {
-    return things.getById(thingId).then(function (doc) {
-        return getPublic(doc.ownerId, thingId);
-    });
+    var doc = await things.getById(thingId);
+    return getPublic(doc.ownerId, thingId);
 }
 
 async function add(userId, content, attachments, color = 'default', assistant) {
@@ -185,8 +176,7 @@ async function add(userId, content, attachments, color = 'default', assistant) {
     var externalContent = await ssrf.enrichUrls(urls);
     var tagObjects = extractTags(content, urls);
     var result = await things.add(userId, content, tagObjects, attachments, externalContent, color, assistant);
-    if (!result) throw new Error('no result returned');
-    return addRichContent(userId, [result])[0];
+    return attachRichContent(userId, result);
 }
 
 async function put(userId, thingId, content, attachments, isPublic, isShared, isArchived, isSticky, color, expectedRevision, assistant, precomputed) {
@@ -197,18 +187,13 @@ async function put(userId, thingId, content, attachments, isPublic, isShared, is
     } else {
         var urls = extractURLs(content);
         tagObjects = extractTags(content, urls);
-        try {
-            externalContent = await ssrf.enrichUrls(urls);
-        } catch (error) {
-            console.error('Failed to extract external content:', error);
-            externalContent = [];
-        }
+        externalContent = await ssrf.enrichUrls(urls);
     }
 
     // The repository still checks owner, deletion state and expectedRevision atomically.
     var updated = await things.put(userId, thingId, content, tagObjects, attachments, externalContent,
         isPublic, isShared, isArchived, isSticky, color, expectedRevision, assistant);
-    return addRichContent(userId, [updated])[0];
+    return attachRichContent(userId, updated);
 }
 
 async function del(userId, thingId, expectedRevision, assistant) {
@@ -216,20 +201,7 @@ async function del(userId, thingId, expectedRevision, assistant) {
 }
 
 async function restore(userId, thingId, expectedRevision) {
-    return things.restore(userId, thingId, expectedRevision).then(function (result) {
-        try {
-            result.richContent = faceliftSync(userId, result);
-        } catch (error) {
-            console.error('Failed to facelift:', error);
-            result.richContent = result.content;
-        }
-        result.attachments = result.attachments || [];
-        return result;
-    });
-}
-
-async function purge(userId, thingId, expectedRevision) {
-    return things.purge(userId, thingId, expectedRevision);
+    return attachRichContent(userId, await things.restore(userId, thingId, expectedRevision));
 }
 
 async function getTags(userId, options) {
@@ -246,7 +218,6 @@ module.exports = {
     put: put,
     del: del,
     restore: restore,
-    purge: purge,
     getTags: getTags,
     extractURLs: extractURLs,
     extractTags: extractTags,

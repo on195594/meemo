@@ -3,10 +3,8 @@
 var things = require('../../services/thing-service.js'),
     search = require('../../services/search-service.js'),
     asyncHandler = require('../middleware/async-handler.js'),
-    responses = require('../responses.js'),
+    HttpError = require('../responses.js').HttpError,
     noteColors = require('../../note-colors.js'),
-    HttpError = responses.HttpError,
-    HttpSuccess = responses.HttpSuccess,
     validation = require('../middleware/validate.js'),
     validate = validation.validate,
     z = validation.z;
@@ -53,73 +51,70 @@ var listQuery = z.object({
 
 var idParams = z.object({ id: validation.objectId });
 
-async function getAll(req, res, next) {
-    var query = search.buildQuery(req.query);
-    var result = await things.getAll(req.user.id, query, req.query.skip, req.query.limit);
-    next(new HttpSuccess(200, { things: result }));
-}
-
-async function get(req, res, next) {
-    try {
-        next(new HttpSuccess(200, { thing: await things.get(req.user.id, req.params.id) }));
-    } catch (error) {
-        if (error.message === 'not found') throw new HttpError(404, 'not found');
-        throw error;
-    }
-}
-
-async function add(req, res, next) {
-    var result = await things.add(req.user.id, req.body.content, req.body.attachments, req.body.color);
-    next(new HttpSuccess(201, { thing: result }));
-}
-
 function requireExpectedRevision(value) {
     if (value === undefined) throw new HttpError(428, 'expectedRevision is required', 'precondition_required');
     return value;
 }
 
-async function put(req, res, next) {
+function handleThingError(error) {
+    if (error.code === 'revision_conflict' || error.code === 'revision_overflow') {
+        throw new HttpError(409, error.message, error.code);
+    }
+    if (error.message === 'not found') throw new HttpError(404, 'not found');
+    throw error;
+}
+
+async function getAll(req, res) {
+    var query = search.buildQuery(req.query);
+    var result = await things.getAll(req.user.id, query, req.query.skip, req.query.limit);
+    res.status(200).json({ things: result });
+}
+
+async function get(req, res) {
+    try {
+        res.status(200).json({ thing: await things.get(req.user.id, req.params.id) });
+    } catch (error) {
+        handleThingError(error);
+    }
+}
+
+async function add(req, res) {
+    var result = await things.add(req.user.id, req.body.content, req.body.attachments, req.body.color);
+    res.status(201).json({ thing: result });
+}
+
+async function put(req, res) {
     try {
         var result = await things.put(req.user.id, req.params.id, req.body.content, req.body.attachments,
             req.body.public, req.body.shared, req.body.archived, req.body.sticky, req.body.color,
             requireExpectedRevision(req.body.expectedRevision));
-        next(new HttpSuccess(201, { thing: result }));
+        res.status(201).json({ thing: result });
     } catch (error) {
-        if (error.code === 'revision_conflict') throw new HttpError(409, error.message, error.code);
-        if (error.code === 'revision_overflow') throw new HttpError(409, error.message, error.code);
-        if (error.message === 'not found') throw new HttpError(404, 'not found');
-        throw error;
+        handleThingError(error);
     }
 }
 
-async function del(req, res, next) {
+async function del(req, res) {
     try {
         await things.del(req.user.id, req.params.id, requireExpectedRevision(req.body.expectedRevision));
-        next(new HttpSuccess(200, {}));
+        res.status(200).json({});
     } catch (error) {
-        if (error.code === 'revision_conflict') throw new HttpError(409, error.message, error.code);
-        if (error.code === 'revision_overflow') throw new HttpError(409, error.message, error.code);
-        if (error.message === 'not found') throw new HttpError(404, 'not found');
-        throw error;
+        handleThingError(error);
     }
 }
 
-async function restore(req, res, next) {
+async function restore(req, res) {
     try {
         var result = await things.restore(req.user.id, req.params.id,
             requireExpectedRevision(req.body.expectedRevision));
-        next(new HttpSuccess(200, { thing: result }));
+        res.status(200).json({ thing: result });
     } catch (error) {
-        if (error.code === 'revision_conflict' || error.code === 'revision_overflow') {
-            throw new HttpError(409, error.message, error.code);
-        }
-        if (error.message === 'not found') throw new HttpError(404, 'not found');
-        throw error;
+        handleThingError(error);
     }
 }
 
-async function getTags(req, res, next) {
-    next(new HttpSuccess(200, { tags: await things.getTags(req.user.id) }));
+async function getTags(req, res) {
+    res.status(200).json({ tags: await things.getTags(req.user.id) });
 }
 
 function registerRoutes(router, auth) {
@@ -134,13 +129,6 @@ function registerRoutes(router, auth) {
 
 module.exports = {
     registerRoutes: registerRoutes,
-    getAll: getAll,
-    get: get,
-    add: add,
-    put: put,
-    del: del,
-    restore: restore,
-    getTags: getTags,
     schemas: {
         create: createBody,
         update: updateBody,

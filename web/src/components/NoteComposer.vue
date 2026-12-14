@@ -165,10 +165,6 @@ const props = withDefaults(defineProps<{
   draftScope?: string;
 }>(), { active: true });
 
-const emit = defineEmits<{
-  (e: 'created'): void;
-}>();
-
 const selectedColor = ref<NoteColor>('default');
 const showColorPicker = ref(false);
 const composerRef = ref<HTMLElement | null>(null);
@@ -412,21 +408,11 @@ async function handleSubmit() {
     showColorPicker.value = false;
     isFocused.value = false;
     blurIfInside();
-    emit('created');
   } else {
     error.value = result.error || 'Failed to save note';
   }
   isSaving.value = false;
 }
-
-function focus() {
-  textareaRef.value?.focus();
-}
-
-defineExpose({
-  focus,
-  content,
-});
 </script>
 
 <style scoped>

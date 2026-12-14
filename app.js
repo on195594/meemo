@@ -18,12 +18,7 @@ function exit(error) {
 async function startServer(options) {
     options = options || {};
 
-    var isProduction = options.isProduction !== undefined ? options.isProduction : (process.env.NODE_ENV === 'production');
-    var sessionSecret = options.sessionSecret || process.env.SESSION_SECRET;
-    if (isProduction && !sessionSecret) {
-        throw new Error('FATAL: SESSION_SECRET is required when NODE_ENV=production');
-    }
-    require('./src/users.js').assertMongoUserSource(options.authUserSource, isProduction);
+    var sessionConfig = require('./src/http/session.js').resolveSessionSecret(options);
 
     var databaseManager = new lifecycle.DatabaseManager();
     var shutdownManager = new lifecycle.ShutdownManager({
@@ -37,7 +32,7 @@ async function startServer(options) {
         require('./src/users.js').getRepository().ensureIndexes()
     ]);
 
-    var app = createApp(Object.assign({}, options, { client: connection.client, shutdownManager: shutdownManager }));
+    var app = createApp(Object.assign({}, options, { client: connection.client, shutdownManager: shutdownManager, sessionSecret: sessionConfig.sessionSecret }));
     var port = options.port !== undefined ? options.port : PORT;
     var bindAddress = options.bindAddress || BIND_ADDRESS;
     var server = await new Promise(function (resolve, reject) {

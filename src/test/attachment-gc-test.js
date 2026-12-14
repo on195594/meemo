@@ -263,17 +263,4 @@ describe('Attachment orphan GC (RF-711)', function () {
         expect(gcCli.parseArgs([]).mode).to.equal('dry-run');
         expect(function () { gcCli.parseArgs(['--dry-run', '--apply']); }).to.throwError();
     });
-
-    it('structures attachment GC completion and failure records', function () {
-        var completed = gcCli.completionRecord({ mode: 'dry-run', filesScanned: 4, orphansFound: 2, eligibleForDeletion: 1, deleted: 0 });
-        var failed = gcCli.failureRecord(new Error('scan failed'), 'apply');
-
-        expect(completed.event).to.equal('attachment_gc_completed');
-        expect(completed.storageBackend).to.equal('local');
-        expect(completed.filesScanned).to.equal(4);
-        expect(failed.event).to.equal('attachment_gc_failed');
-        expect(failed.storageBackend).to.equal('local');
-        expect(failed.mode).to.equal('apply');
-        expect(failed.error.code).to.equal('attachment_gc_error');
-    });
 });

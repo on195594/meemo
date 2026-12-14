@@ -287,32 +287,13 @@ async function handleRegister() {
 
 <style scoped>
 .modal-overlay {
-  position: fixed;
-  inset: 0;
-  background-color: var(--md-sys-color-scrim);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 1rem;
-  z-index: 1000;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
   will-change: opacity;
   contain: paint;
   animation: overlay-in var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing);
 }
 
 .modal-card {
-  background: var(--md-sys-color-surface-container);
-  color: var(--md-sys-color-on-surface);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: 20px;
-  width: 100%;
   max-width: 440px;
-  box-shadow: var(--keep-shadow-dialog);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
   animation: card-in var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing);
 }
 
@@ -328,43 +309,8 @@ async function handleRegister() {
 }
 
 .modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   padding: 20px 16px 12px 24px;
-}
-
-.modal-title {
-  font-size: var(--text-heading);
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  color: var(--md-sys-color-on-surface);
-  margin: 0;
-}
-
-.close-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  background: none;
-  border: none;
-  color: var(--md-sys-color-on-surface-variant);
-  cursor: pointer;
-  border-radius: 10px;
-  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing),
-              color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
-}
-
-.close-btn .ui-icon {
-  width: 18px;
-  height: 18px;
-}
-
-.close-btn:hover {
-  background: var(--md-sys-state-hover);
-  color: var(--md-sys-color-on-surface);
+  border-bottom: none;
 }
 
 .first-user-banner {

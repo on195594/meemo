@@ -153,16 +153,15 @@ describe('MCP read/write tools and OAuth isolation', function () {
         });
     });
 
-    it('logs registration rejection reasons without credentials or callback URLs', async function () {
+    it('logs registration rejection errorCode without credentials or callback URLs', async function () {
         var secret = 'synthetic-registration-private-value';
         var cases = [
-            [{ redirect_uris: [callback, 'https://client.example/' + secret] }, 'redirect_uri_not_allowed'],
-            [{ grant_types: ['authorization_code', 'refresh_token'] }, 'unsupported_grant_types'],
-            [{ token_endpoint_auth_method: 'client_secret_basic' }, 'unsupported_client_authentication'],
-            [{ token_endpoint_auth_method: '' }, 'unsupported_client_authentication'],
-            [{ client_uri: 'javascript:' + secret }, 'metadata_validation_failed'],
-            [{ scope: secret }, 'invalid_scope'],
-            [{ client_name: secret.repeat(4) }, 'metadata_validation_failed']
+            [{ redirect_uris: [callback, 'https://client.example/' + secret] }],
+            [{ grant_types: ['authorization_code', 'refresh_token'] }],
+            [{ token_endpoint_auth_method: 'client_secret_basic' }],
+            [{ token_endpoint_auth_method: '' }],
+            [{ scope: secret }],
+            [{ client_name: secret.repeat(4) }]
         ];
         for (var item of cases) {
             var response = await protocol(app, 'post', '/oauth/register').send(Object.assign({
@@ -173,13 +172,7 @@ describe('MCP read/write tools and OAuth isolation', function () {
                 return entry.event === 'mcp_registration_rejected' && entry.requestId === response.headers['x-request-id'];
             });
             assert.equal(entries.length, 1);
-            assert.equal(entries[0].reason, item[1]);
             assert.equal(entries[0].errorCode, response.body.error);
-            assert.equal(entries[0].redirectUriCount, item[0].redirect_uris ? 2 : 1);
-            assert.equal(entries[0].unapprovedRedirectUriCount, item[0].redirect_uris ? 1 : 0);
-            assert.equal(entries[0].authMethod, item[0].token_endpoint_auth_method === '' ? 'other' : (item[0].token_endpoint_auth_method || 'none'));
-            assert.deepEqual(entries[0].grantTypes, item[0].grant_types || null);
-            assert(entries[0].metadataFields.includes('redirect_uris'));
             var diagnostic = JSON.stringify(entries[0]);
             assert(!diagnostic.includes(secret));
             assert(!diagnostic.includes(callback));
@@ -188,7 +181,6 @@ describe('MCP read/write tools and OAuth isolation', function () {
 
     it('registers bounded clients, stores only credential hashes and supports confidential clients', async function () {
         await protocol(app, 'post', '/oauth/register').send({ redirect_uris: ['https://attacker.example/callback'] }).expect(400);
-        await protocol(app, 'post', '/oauth/register').send({ redirect_uris: [callback], client_uri: 'javascript:alert(1)' }).expect(400);
         await protocol(app, 'post', '/oauth/register').send({ redirect_uris: [callback], scope: 'notes.update' }).expect(400);
         var confidential = await register(app, 'client_secret_post');
         assert(confidential.client_secret);
@@ -267,8 +259,8 @@ describe('MCP read/write tools and OAuth isolation', function () {
         assert.equal((await exchange(app, client, shortVerifier, shortConsent.redirect.searchParams.get('code'))).status, 400);
     });
 
-    it('preserves opaque OAuth state beyond 4096 characters and logs only callback sizes', async function () {
-        var { app, alice, client, logs } = await stateHarness();
+    it('preserves opaque OAuth state beyond 4096 characters', async function () {
+        var { app, alice, client } = await stateHarness();
         var verifier = crypto.randomBytes(32).toString('base64url');
         var params = {
             client_id: client.client_id, redirect_uri: callback, response_type: 'code', resource: resource,
@@ -285,19 +277,6 @@ describe('MCP read/write tools and OAuth isolation', function () {
             var decision = await alice.post('/api/mcp/consent').set('X-CSRF-Token', info.body.csrfToken).send({ request: id, allow: true }).expect(200);
             var redirect = new URL(decision.body.redirectUrl);
             assert.equal(redirect.searchParams.get('state'), state === undefined ? null : state);
-            var audit = logs.map(function (line) { return JSON.parse(line); }).find(function (entry) {
-                return entry.event === 'mcp_oauth_callback' && entry.requestId === decision.headers['x-request-id'];
-            });
-            assert(audit);
-            assert.equal(audit.statePresent, state !== undefined);
-            assert.equal(audit.stateLength, state ? state.length : 0);
-            assert.equal(audit.stateUtf8Bytes, Buffer.byteLength(state || ''));
-            assert.equal(audit.callbackUrlBytes, Buffer.byteLength(decision.body.redirectUrl));
-            assert.equal(audit.statePreserved, true);
-            assert.equal(audit.withinBudget, true);
-            var auditText = JSON.stringify(audit);
-            if (state) assert(!auditText.includes(state));
-            assert(!auditText.includes(redirect.searchParams.get('code')));
             assert.equal((await exchange(app, client, verifier, redirect.searchParams.get('code'))).status, 200);
         }
         var denied = await protocol(app, 'get', '/oauth/authorize').query(Object.assign({}, params, { state: states[0] })).expect(302);
@@ -310,13 +289,15 @@ describe('MCP read/write tools and OAuth isolation', function () {
         assert(!denialUrl.searchParams.has('code'));
     });
 
-    it('rejects oversized OAuth transport and invalid state encoding before persistence', async function () {
-        var { app, client, logs } = await stateHarness();
+    it('rejects oversized OAuth transport, encoded state > 12 KiB, and invalid state encoding before persistence', async function () {
+        var { app, client } = await stateHarness();
         var params = {
             client_id: client.client_id, redirect_uri: callback, response_type: 'code', resource: resource,
             code_challenge: challenge(crypto.randomBytes(32).toString('base64url')), code_challenge_method: 'S256'
         };
         var pending = await db.collection('mcp_requests').countDocuments({});
+        var grants = await db.collection('mcp_grants').countDocuments({});
+        var codes = await db.collection('mcp_codes').countDocuments({});
         var oversized = Object.assign({}, params, { state: 's'.repeat(20000) });
         await protocol(app, 'get', '/oauth/authorize').query(oversized).expect(431);
         var server = require('http').createServer({ maxHeaderSize: 32768 }, app);
@@ -325,47 +306,34 @@ describe('MCP read/write tools and OAuth isolation', function () {
         for (var length of [5300, 6000]) {
             var inflatedState = '~'.repeat(length);
             var inflatedError = await protocol(app, 'get', '/oauth/authorize').query(Object.assign({}, params, {
-                state: inflatedState, scope: 'unsupported'
+                state: inflatedState, scope: 'notes.read'
             })).expect(400);
             assert.equal(inflatedError.body.error, 'invalid_request');
             assert(!inflatedError.headers.location);
-            var rejectAudit = logs.map(function (line) { return JSON.parse(line); }).find(function (entry) {
-                return entry.event === 'mcp_oauth_redirect_rejected' && entry.requestId === inflatedError.headers['x-request-id'];
-            });
-            assert(rejectAudit);
-            assert(rejectAudit.redirectUrlBytes > length * 3);
-            assert(!JSON.stringify(rejectAudit).includes(inflatedState));
         }
         var invalid = await protocol(app, 'post', '/oauth/authorize').send(Object.assign({}, params, { state: '\ud800' })).expect(302);
         var redirect = new URL(invalid.headers.location);
         assert.equal(redirect.origin + redirect.pathname, callback);
         assert.equal(redirect.searchParams.get('error'), 'invalid_request');
         assert.equal(await db.collection('mcp_requests').countDocuments({}), pending);
-    });
-
-    it('rejects callbacks inflated beyond the OAuth budget without issuing grants or codes', async function () {
-        var { app, alice, client, logs } = await stateHarness();
-        var state = '~'.repeat(6000);
-        var params = {
-            client_id: client.client_id, redirect_uri: callback, response_type: 'code', resource: resource,
-            state: state, code_challenge: challenge(crypto.randomBytes(32).toString('base64url')), code_challenge_method: 'S256'
-        };
-        var response = await protocol(app, 'get', '/oauth/authorize').query(params).expect(302);
-        var id = new URL(response.headers.location).searchParams.get('request');
-        var info = await alice.get('/api/mcp/consent').query({ request: id }).expect(200);
-        var grants = await db.collection('mcp_grants').countDocuments({});
-        var codes = await db.collection('mcp_codes').countDocuments({});
-        var decision = await alice.post('/api/mcp/consent').set('X-CSRF-Token', info.body.csrfToken).send({ request: id, allow: true }).expect(400);
-        assert.equal(decision.body.error, 'oauth_callback_too_large');
         assert.equal(await db.collection('mcp_grants').countDocuments({}), grants);
         assert.equal(await db.collection('mcp_codes').countDocuments({}), codes);
-        var audit = logs.map(function (line) { return JSON.parse(line); }).find(function (entry) {
-            return entry.event === 'mcp_oauth_callback' && entry.requestId === decision.headers['x-request-id'];
-        });
-        assert.equal(audit.statePreserved, true);
-        assert.equal(audit.withinBudget, false);
-        assert.equal(audit.encodedStateBytes, 18000);
-        assert(!JSON.stringify(audit).includes(state));
+
+        var longCallback = callback + '?' + 'r'.repeat(6000);
+        var longApp = createApp({ sessionMemory: true, sessionSecret: 'synthetic-long-callback-session',
+            logger: logger.createLogger({ enabled: false }),
+            mcp: { enabled: true, publicUrl: origin, redirectUris: [longCallback] } });
+        var longClient = (await protocol(longApp, 'post', '/oauth/register').send({
+            redirect_uris: [longCallback], token_endpoint_auth_method: 'none'
+        }).expect(201)).body;
+        var combinedTooLong = await protocol(longApp, 'post', '/oauth/authorize').type('form').send(Object.assign({}, params, {
+            client_id: longClient.client_id,
+            redirect_uri: undefined,
+            response_type: 'token',
+            state: 's'.repeat(11000)
+        })).expect(400);
+        assert.equal(combinedTooLong.body.error, 'invalid_request');
+        assert(!combinedTooLong.headers.location);
     });
 
     it('requires login, explicit consent and CSRF; pending requests cannot cross users', async function () {

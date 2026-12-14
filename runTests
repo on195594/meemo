@@ -2,6 +2,28 @@
 
 set -eu
 
+run_mocha() {
+    if [ "$#" -gt 0 ]; then
+        ./node_modules/.bin/mocha --exit --timeout 10000 "$@"
+    else
+        ./node_modules/.bin/mocha --exit --timeout 10000 src/test/*-test.js
+    fi
+}
+
+if [ -n "${MEEMO_TEST_MONGODB_URL:-}" ]; then
+    case "${MEEMO_TEST_MONGODB_URL}" in
+        *test*)
+            export MONGODB_URL="${MEEMO_TEST_MONGODB_URL}"
+            run_mocha "$@"
+            exit 0
+            ;;
+        *)
+            echo "Refusing MEEMO_TEST_MONGODB_URL without 'test' in URI to protect non-test databases." >&2
+            exit 1
+            ;;
+    esac
+fi
+
 TEST_RUN_ID="${MEEMO_TEST_RUN_ID:-$$}"
 CONTAINER_NAME="mongo-server-meemo-test-${TEST_RUN_ID}-$$"
 
@@ -28,4 +50,4 @@ done
 
 export MONGODB_URL="mongodb://${MONGODB_IP}:27017/meemo"
 
-./node_modules/.bin/mocha --exit --timeout 10000 src/test/*-test.js
+run_mocha "$@"

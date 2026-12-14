@@ -60,4 +60,21 @@ describe('Read-only note routes', () => {
     expect(wrapper.findComponent(NoteCard).exists()).toBe(false);
     wrapper.unmount();
   });
+
+  it('ignores stale single-note responses across private and shared route changes', async () => {
+    let rejectSlow!: (reason?: unknown) => void;
+    mocks.get.mockReturnValueOnce(new Promise((_, reject) => { rejectSlow = reject; }));
+    mocks.getThing.mockResolvedValueOnce({ thing: { ...note, _id: 'fast-shared', content: 'Fast shared note' } });
+
+    const { wrapper, router } = await render('/note/slow-private');
+    await router.push('/shared/fast-shared');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Fast shared note');
+
+    rejectSlow(new Error('Stale private failure'));
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Fast shared note');
+    wrapper.unmount();
+  });
 });

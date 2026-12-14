@@ -53,9 +53,6 @@
   --md-sys-color-secondary-container:    #dbe7fe;
   --md-sys-color-on-secondary-container: #102a72;
 
-  --md-sys-color-tertiary-container:     #e0ecff;
-  --md-sys-color-on-tertiary-container:  #102a72;
-
   --md-sys-color-surface:                #f6f7f9;
   --md-sys-color-on-surface:             #141923;
   --md-sys-color-on-surface-variant:     #505a6b;
@@ -86,36 +83,12 @@
   --text-input:   var(--text-body); /* 15px desktop; 1rem on mobile/coarse to prevent iOS Safari focus zoom */
   --text-sm:      0.8125rem;  /* 13px - secondary metadata, tags, code */
 
-  /* Compatibility Type Scale Aliases mapped strictly to the 3 body steps */
-  --md-sys-typescale-display-small:   var(--text-display);
-  --md-sys-typescale-headline-large:  var(--text-display);
-  --md-sys-typescale-headline-medium: var(--text-heading);
-  --md-sys-typescale-headline-small:  var(--text-heading);
-  --md-sys-typescale-title-large:     var(--text-heading);
-  --md-sys-typescale-title-medium:    var(--text-heading);
-  --md-sys-typescale-title-small:     var(--text-body);
-  --md-sys-typescale-body-large:      var(--text-body);
-  --md-sys-typescale-body-medium:     var(--text-body);
-  --md-sys-typescale-body-small:      var(--text-sm);
-  --md-sys-typescale-label-large:     var(--text-body);
-  --md-sys-typescale-label-medium:    var(--text-sm);
-  --md-sys-typescale-label-small:     var(--text-sm);
-
   /* Shape Scale */
-  --md-sys-shape-corner-none: 0px;
   --md-sys-shape-corner-xs:   6px;
   --md-sys-shape-corner-sm:   8px;
   --md-sys-shape-corner-md:   12px;
   --md-sys-shape-corner-lg:   16px;
-  --md-sys-shape-corner-xl:   20px;
-  --md-sys-shape-corner-2xl:  20px;
   --md-sys-shape-corner-full: 9999px;
-
-  /* Elevation & Shadows */
-  --md-sys-elevation-0: none;
-  --md-sys-elevation-1: var(--keep-shadow-rest);
-  --md-sys-elevation-2: var(--keep-shadow-raised);
-  --md-sys-elevation-3: var(--keep-shadow-dialog);
 
   /* Motion & Transitions */
   --md-sys-motion-easing:          cubic-bezier(0.22, 1, 0.36, 1);
@@ -167,9 +140,6 @@
   --md-sys-color-secondary-container:    #21375f;
   --md-sys-color-on-secondary-container: #dbe8ff;
 
-  --md-sys-color-tertiary-container:     #19305c;
-  --md-sys-color-on-tertiary-container:  #dbe8ff;
-
   --md-sys-color-surface:                #0e1117;
   --md-sys-color-on-surface:             #ecf0f6;
   --md-sys-color-on-surface-variant:     #94a0b4;
@@ -188,10 +158,6 @@
   --md-sys-color-scrim:                  rgba(4, 7, 12, 0.72);
   --md-sys-state-hover:                  rgba(236, 240, 246, 0.07);
   --md-sys-state-pressed:                rgba(236, 240, 246, 0.13);
-
-  --md-sys-elevation-1: var(--keep-shadow-rest);
-  --md-sys-elevation-2: var(--keep-shadow-raised);
-  --md-sys-elevation-3: var(--keep-shadow-dialog);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -236,9 +202,6 @@
     --md-sys-color-secondary-container:    #21375f;
     --md-sys-color-on-secondary-container: #dbe8ff;
 
-    --md-sys-color-tertiary-container:     #19305c;
-    --md-sys-color-on-tertiary-container:  #dbe8ff;
-
     --md-sys-color-surface:                #0e1117;
     --md-sys-color-on-surface:             #ecf0f6;
     --md-sys-color-on-surface-variant:     #94a0b4;
@@ -257,10 +220,6 @@
     --md-sys-color-scrim:                  rgba(4, 7, 12, 0.72);
     --md-sys-state-hover:                  rgba(236, 240, 246, 0.07);
     --md-sys-state-pressed:                rgba(236, 240, 246, 0.13);
-
-    --md-sys-elevation-1: var(--keep-shadow-rest);
-    --md-sys-elevation-2: var(--keep-shadow-raised);
-    --md-sys-elevation-3: var(--keep-shadow-dialog);
   }
 }
 

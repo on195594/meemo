@@ -2,34 +2,6 @@
 
 var crypto = require('crypto');
 
-var SENSITIVE_KEY_PATTERN = /^(password|passwordhash|secret|token|authorization|cookie|session|key)$/i;
-
-function generateRequestId() {
-    if (typeof crypto.randomUUID === 'function') {
-        return crypto.randomUUID();
-    }
-    return crypto.randomBytes(16).toString('hex');
-}
-
-function sanitizeObject(obj) {
-    if (!obj || typeof obj !== 'object') return obj;
-    if (Array.isArray(obj)) return obj.map(sanitizeObject);
-
-    var clean = {};
-    var keys = Object.keys(obj);
-    for (var i = 0; i < keys.length; i++) {
-        var k = keys[i];
-        if (SENSITIVE_KEY_PATTERN.test(k)) {
-            clean[k] = '[REDACTED]';
-        } else if (typeof obj[k] === 'object' && obj[k] !== null) {
-            clean[k] = sanitizeObject(obj[k]);
-        } else {
-            clean[k] = obj[k];
-        }
-    }
-    return clean;
-}
-
 function createLogger(options) {
     options = options || {};
     var outputStream = options.stream || process.stdout;
@@ -51,7 +23,7 @@ function createLogger(options) {
 
     function logError(error, req) {
         if (!isEnabled) return;
-        var requestId = req ? (req.id || req.requestId) : undefined;
+        var requestId = req ? req.id : undefined;
         var message = error instanceof Error ? error.message : String(error);
         var stack = error instanceof Error ? error.stack : undefined;
 
@@ -71,17 +43,15 @@ function createLogger(options) {
         var incomingId = req.headers['x-request-id'];
         var requestId = (typeof incomingId === 'string' && incomingId.trim() && incomingId.length <= 128)
             ? incomingId.trim()
-            : generateRequestId();
+            : crypto.randomUUID();
 
         req.id = requestId;
-        req.requestId = requestId;
         res.setHeader('X-Request-Id', requestId);
 
-        var startTime = process.hrtime();
+        var startTime = performance.now();
 
         res.on('finish', function () {
-            var diff = process.hrtime(startTime);
-            var durationMs = (diff[0] * 1e3) + (diff[1] * 1e-6);
+            var durationMs = performance.now() - startTime;
             var status = res.statusCode;
 
             var level = 'info';
@@ -125,8 +95,7 @@ function createLogger(options) {
     return {
         middleware: middleware,
         logError: logError,
-        write: write,
-        sanitizeObject: sanitizeObject
+        write: write
     };
 }
 
@@ -134,7 +103,6 @@ var defaultLogger = createLogger();
 
 module.exports = {
     createLogger: createLogger,
-    sanitizeObject: sanitizeObject,
     defaultLogger: defaultLogger,
     middleware: defaultLogger.middleware,
     logError: defaultLogger.logError

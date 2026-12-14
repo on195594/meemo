@@ -2,22 +2,20 @@
 
 var health = require('../../services/health-service.js'),
     asyncHandler = require('../middleware/async-handler.js'),
-    responses = require('../responses.js'),
-    HttpError = responses.HttpError,
-    HttpSuccess = responses.HttpSuccess;
+    HttpError = require('../responses.js').HttpError;
 
-function live(req, res, next) {
-    next(new HttpSuccess(200, Object.assign({ status: 'ok' }, health.processStats())));
+function live(req, res) {
+    res.status(200).json(Object.assign({ status: 'ok' }, health.processStats()));
 }
 
-async function ready(req, res, next) {
+async function ready(req, res) {
     var stats;
     try {
         stats = await health.ready();
     } catch (error) {
         throw new HttpError(503, error.message);
     }
-    next(new HttpSuccess(200, Object.assign({ status: 'ready' }, stats)));
+    res.status(200).json(Object.assign({ status: 'ready' }, stats));
 }
 
 function registerRoutes(router) {
@@ -26,7 +24,5 @@ function registerRoutes(router) {
 }
 
 module.exports = {
-    registerRoutes: registerRoutes,
-    live: live,
-    ready: ready
+    registerRoutes: registerRoutes
 };

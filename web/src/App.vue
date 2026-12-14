@@ -384,9 +384,9 @@ const userAvatarInitial = computed(() => {
 
 provide('openAuthModal', openLoginModal);
 
-function closeUserMenu(returnFocus = false) {
+function closeUserMenu() {
   showUserMenu.value = false;
-  userMenuRef.value?.close(returnFocus);
+  userMenuRef.value?.close(false);
 }
 
 function onAuthSuccess() {

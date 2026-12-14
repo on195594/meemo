@@ -120,12 +120,10 @@ async function api(request, cacheable = true) {
       const cache = await caches.open(DATA);
       if (!isCurrent(generation)) return;
       await cache.put(request, response.clone());
-      if (typeof cache.keys === 'function') {
-        const keys = await cache.keys();
-        const excess = keys.length - MAX_DATA_CACHE_ENTRIES;
-        for (let i = 0; i < excess; i++) {
-          await cache.delete(keys[i]);
-        }
+      const keys = await cache.keys();
+      const excess = keys.length - MAX_DATA_CACHE_ENTRIES;
+      for (let i = 0; i < excess; i++) {
+        await cache.delete(keys[i]);
       }
     }).catch(() => {});
   }
