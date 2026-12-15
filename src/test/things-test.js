@@ -423,4 +423,19 @@ describe('Things', function () {
             expect(rendered).to.equal('hello https://example.com/');
         });
     });
+
+    describe('deriveContentFields', function () {
+        it('extracts tags and links across large multi-paragraph notes linearly', function () {
+            var paragraphs = Array.from({ length: 2000 }, function (_, i) {
+                return 'Paragraph ' + i + ' content';
+            });
+            paragraphs.push('Tail with #alpha https://example.com/a and #beta https://example.com/b');
+            var derived = logic.deriveContentFields(paragraphs.join('\n\n'));
+            expect(derived.tags).to.eql(['alpha', 'beta']);
+            expect(derived.externalContent).to.eql([
+                { url: 'https://example.com/a', type: 'unknown' },
+                { url: 'https://example.com/b', type: 'unknown' }
+            ]);
+        });
+    });
 });

@@ -659,5 +659,105 @@ describe('Import Safety and Consistency (RF-106)', function () {
                     });
             });
         });
+
+        it('exports mixed userId/username attachment dirs and legacy string descriptors, and normalizes legacy archives on import', async function () {
+            var legacyTargetUserId = 'legacy-roundtrip-target';
+            var primaryFile = 'primary-mixed.txt';
+            var legacyFile = 'legacy-str.txt';
+            var primaryFolder = path.join(testAttachmentDir, testUserId);
+            var legacyFolder = path.join(testAttachmentDir, 'importer');
+            var targetFolder = path.join(testAttachmentDir, legacyTargetUserId);
+            var archivePath = '/tmp/meemo-legacy-mixed-' + process.pid + '.tar';
+
+            await things.getUnifiedCollection().deleteMany({ ownerId: testUserId });
+            fs.rmSync(primaryFolder, { recursive: true, force: true });
+            fs.rmSync(legacyFolder, { recursive: true, force: true });
+            fs.mkdirSync(primaryFolder, { recursive: true });
+            fs.mkdirSync(legacyFolder, { recursive: true });
+            fs.writeFileSync(path.join(primaryFolder, primaryFile), 'primary bytes');
+            fs.writeFileSync(path.join(legacyFolder, legacyFile), 'legacy bytes');
+
+            await helpers.insertThing(testUserId, 'primary note', [], [{ identifier: primaryFile, fileName: primaryFile, type: 'unknown' }], [], 1, 1);
+            await helpers.insertThing(testUserId, 'legacy string note', [], [legacyFile], [], 2, 2);
+
+            try {
+                var stream = await logic.createExport(testUserId, 'importer');
+                fs.writeFileSync(archivePath, await streamToBuffer(stream));
+                var result = await logic.importArchive(legacyTargetUserId, archivePath);
+                expect(result.imported).to.equal(2);
+                expect(fs.readFileSync(path.join(targetFolder, primaryFile), 'utf8')).to.equal('primary bytes');
+                expect(fs.readFileSync(path.join(targetFolder, legacyFile), 'utf8')).to.equal('legacy bytes');
+
+                var directImportArchive = '/tmp/meemo-legacy-raw-' + process.pid + '.tar';
+                await new Promise(function (resolve, reject) {
+                    makeTarBuffer([
+                        { header: { name: 'attachments/' + legacyFile }, content: 'raw legacy' },
+                        { header: { name: 'things.json' }, content: JSON.stringify({ things: [{ content: 'legacy archive note', attachments: [legacyFile] }] }) }
+                    ], function (err, buf) {
+                        if (err) return reject(err);
+                        fs.writeFileSync(directImportArchive, buf);
+                        resolve();
+                    });
+                });
+                var rawTarget = 'legacy-raw-target';
+                try {
+                    await logic.importArchive(rawTarget, directImportArchive);
+                    var rawStored = await things.getUnifiedCollection().find({ ownerId: rawTarget }).toArray();
+                    expect(rawStored.length).to.equal(1);
+                    expect(rawStored[0].attachments).to.eql([{ identifier: legacyFile, fileName: legacyFile, type: 'unknown' }]);
+                } finally {
+                    fs.rmSync(directImportArchive, { force: true });
+                    fs.rmSync(path.join(testAttachmentDir, rawTarget), { recursive: true, force: true });
+                    await things.getUnifiedCollection().deleteMany({ ownerId: rawTarget });
+                }
+            } finally {
+                fs.rmSync(archivePath, { force: true });
+                fs.rmSync(primaryFolder, { recursive: true, force: true });
+                fs.rmSync(legacyFolder, { recursive: true, force: true });
+                fs.rmSync(targetFolder, { recursive: true, force: true });
+                await things.getUnifiedCollection().deleteMany({ ownerId: { $in: [testUserId, legacyTargetUserId] } });
+            }
+        });
+
+        it('rolls back >500 imported notes in bounded batches and continues cleaning subsequent chunks on failure', async function () {
+            var batchOwnerId = 'batched-rollback-owner';
+            var originalPurgeImported = things.purgeImported;
+            var originalCopyAttachment = storage.copyAttachment;
+            var batchCalls = [];
+            var firstBatchError = new Error('forced first chunk purge failure');
+            var primaryCopyError = new Error('forced attachment copy failure');
+
+            storage.copyAttachment = function () {
+                return Promise.reject(primaryCopyError);
+            };
+            things.purgeImported = function (userId, thingIds) {
+                batchCalls.push(thingIds.length);
+                if (batchCalls.length === 1) return Promise.reject(firstBatchError);
+                return originalPurgeImported(userId, thingIds);
+            };
+
+            var largeThings = Array.from({ length: 502 }, function (_, i) {
+                return i === 0
+                    ? { content: 'note 0', attachments: [{ identifier: 'trigger.txt' }] }
+                    : { content: 'note ' + i };
+            });
+
+            try {
+                var outcome = await importEntries(batchOwnerId, [
+                    { header: { name: 'attachments/trigger.txt' }, content: 'trigger' },
+                    { header: { name: 'things.json' }, content: JSON.stringify({ things: largeThings }) }
+                ]);
+                expect(outcome.error).to.equal(primaryCopyError);
+                expect(outcome.error.cleanupErrors.length).to.equal(1);
+                expect(outcome.error.cleanupErrors[0].error).to.equal(firstBatchError);
+                expect(batchCalls).to.eql([500, 2]);
+                expect(await things.getUnifiedCollection().countDocuments({ ownerId: batchOwnerId })).to.equal(500);
+            } finally {
+                things.purgeImported = originalPurgeImported;
+                storage.copyAttachment = originalCopyAttachment;
+                await things.getUnifiedCollection().deleteMany({ ownerId: batchOwnerId });
+                fs.rmSync(path.join(testAttachmentDir, batchOwnerId), { recursive: true, force: true });
+            }
+        });
     });
 });

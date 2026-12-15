@@ -7,6 +7,7 @@ var ObjectId = require('mongodb').ObjectId,
     noteColors = require('../note-colors.js');
 
 var MAX_REVISION = Number.MAX_SAFE_INTEGER;
+var IMPORT_BATCH_SIZE = 500;
 
 function revisionError(code, message) {
     var error = new Error(message);
@@ -81,6 +82,16 @@ async function ensureTextIndex(collection) {
 
 async function ensureIndexes() {
     var collection = getUnifiedCollection();
+    var configCol = config.db.collection('system_config');
+    var backfilled = await configCol.findOne({ _id: 'things-archived-backfilled' }).catch(function () { return null; });
+    if (!backfilled) {
+        await collection.updateMany({ archived: { $exists: false } }, { $set: { archived: false } });
+        await configCol.updateOne(
+            { _id: 'things-archived-backfilled' },
+            { $setOnInsert: { completedAt: Date.now() } },
+            { upsert: true }
+        ).catch(function () {});
+    }
     await Promise.all([
         createIndex(collection, { ownerId: 1, modifiedAt: -1 }),
         createIndex(collection, { ownerId: 1, deletedAt: 1, archived: 1, sticky: -1, modifiedAt: -1, _id: -1 }),
@@ -115,7 +126,13 @@ function postProcess(thing) {
     thing.shared = !!thing.shared;
     thing.archived = !!thing.archived;
     thing.sticky = !!thing.sticky;
-    thing.attachments = Array.isArray(thing.attachments) ? thing.attachments : [];
+    thing.attachments = Array.isArray(thing.attachments)
+        ? thing.attachments.map(function (attachment) {
+            return typeof attachment === 'string'
+                ? { identifier: attachment, fileName: attachment, type: 'unknown' }
+                : attachment;
+        })
+        : [];
     thing.tags = Array.isArray(thing.tags) ? thing.tags : [];
     thing.externalContent = Array.isArray(thing.externalContent) ? thing.externalContent : [];
     thing.color = noteColors.normalizeNoteColor(thing.color);
@@ -227,7 +244,7 @@ async function getDeleteTarget(userId, thingId) {
 async function getById(thingId) {
     if (!ObjectId.isValid(thingId)) throw notFoundError();
     var id = new ObjectId(thingId);
-    var result = await getUnifiedCollection().findOne({ _id: id });
+    var result = await getUnifiedCollection().findOne({ _id: id, deletedAt: { $exists: false } });
     if (!result) throw notFoundError();
     postProcess(result);
     return result;
@@ -378,11 +395,16 @@ async function restore(userId, thingId, expectedRevision) {
 }
 
 async function purgeImported(userId, thingIds) {
-    await getUnifiedCollection().deleteMany({
-        _id: { $in: thingIds.map(function (id) { return new ObjectId(id); }) },
-        ownerId: userId,
-        revision: 1
-    });
+    if (!Array.isArray(thingIds) || !thingIds.length) return;
+    var collection = getUnifiedCollection();
+    for (var start = 0; start < thingIds.length; start += IMPORT_BATCH_SIZE) {
+        var chunk = thingIds.slice(start, start + IMPORT_BATCH_SIZE);
+        await collection.deleteMany({
+            _id: { $in: chunk.map(function (id) { return new ObjectId(id); }) },
+            ownerId: userId,
+            revision: 1
+        });
+    }
 }
 
 module.exports = {

@@ -69,18 +69,26 @@ async function authorize(rawUserId, thingId, identifier, session) {
         if (!ObjectId.isValid(thingId)) throw serviceError('not_found', 'not found');
 
         var targetUserId;
+        var targetUsername;
         if (session && session.userId && (session.userId === rawUserId || session.username === rawUserId)) {
             targetUserId = session.userId;
+            targetUsername = session.username || rawUserId;
         } else {
-            targetUserId = (await users.resolveUser(rawUserId)).id;
+            var resolvedUser = await users.resolveUser(rawUserId);
+            targetUserId = resolvedUser.id;
+            targetUsername = resolvedUser.username;
         }
 
         var thing = await thingsDb.getAttachmentTarget(targetUserId, thingId);
         var attachmentList = Array.isArray(thing.attachments) ? thing.attachments : [];
-        var attachment = attachmentList.find(function (candidate) {
-            return candidate && candidate.identifier === identifier;
+        var matched = attachmentList.find(function (candidate) {
+            return (typeof candidate === 'string' && candidate === identifier) ||
+                (candidate && candidate.identifier === identifier);
         });
-        if (!attachment) throw serviceError('not_found', 'attachment not found');
+        if (!matched) throw serviceError('not_found', 'attachment not found');
+        var attachment = typeof matched === 'string'
+            ? { identifier: matched, fileName: matched, type: things.TYPE_UNKNOWN }
+            : matched;
 
         var isOwner = !!(session && session.userId === targetUserId);
         if (!isOwner && !thing.public && !thing.shared) throw serviceError('forbidden', 'not allowed');
@@ -88,7 +96,7 @@ async function authorize(rawUserId, thingId, identifier, session) {
         return {
             attachment: attachment,
             visible: !!(thing.public || thing.shared),
-            root: storage.userDirectory(targetUserId)
+            root: await storage.resolveAttachmentRoot(targetUserId, targetUsername, identifier)
         };
     } catch (error) {
         if (error.code === users.UserError.NOT_FOUND || (error.message === 'not found' && error.code !== 'not_found')) {
@@ -118,7 +126,8 @@ async function scanReferences() {
             var root = (document.ownerId === undefined || document.ownerId === null) ? '' : String(document.ownerId);
             if (!root) throw new Error('Missing attachment owner in database collection: things');
             document.attachments.forEach(function (attachment) {
-                addReference(references, root, attachment && attachment.identifier);
+                var identifier = typeof attachment === 'string' ? attachment : (attachment && attachment.identifier);
+                addReference(references, root, identifier);
             });
         }
     } finally {
@@ -127,10 +136,12 @@ async function scanReferences() {
     return references;
 }
 
-/** Check one candidate in `things`; DB failures abort GC. */
+/** Check one candidate in `things`, including legacy string descriptors; DB failures abort GC. */
 async function hasReference(identifier) {
     if (!config.db) throw new Error('MongoDB database is not connected');
-    var reference = await config.db.collection('things').findOne({ 'attachments.identifier': identifier }, { projection: { _id: 1 } });
+    var reference = await config.db.collection('things').findOne({
+        $or: [{ 'attachments.identifier': identifier }, { attachments: identifier }]
+    }, { projection: { _id: 1 } });
     return !!reference;
 }
 

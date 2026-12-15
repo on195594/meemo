@@ -157,6 +157,34 @@ describe('useNotes behavior', () => {
     expect(store.things.value.some(t => t._id === 'p-15')).toBe(true);
   });
 
+  it('does not count newly created notes sorted beyond the loaded page boundary as part of the server prefix', async () => {
+    const remote = Array.from({ length: 16 }, (_, i) =>
+      note(`future-${String(i).padStart(2, '0')}`, { sticky: false, modifiedAt: 9000 - i })
+    );
+    const sortRemote = () => {
+      remote.sort((a, b) => {
+        if (a.sticky !== b.sticky) return a.sticky ? -1 : 1;
+        if (a.modifiedAt !== b.modifiedAt) return b.modifiedAt - a.modifiedAt;
+        return b._id > a._id ? 1 : b._id < a._id ? -1 : 0;
+      });
+    };
+    apiMock.list.mockImplementation(async ({ skip, limit }) => ({ things: remote.slice(skip, skip + limit) }));
+
+    const store = useNotes();
+    await store.fetchNotes();
+    expect(store.things.value).toHaveLength(15);
+
+    const created = note('current-note', { sticky: false, modifiedAt: 1000 });
+    remote.push(created);
+    sortRemote();
+    apiMock.create.mockResolvedValueOnce({ thing: created });
+    await store.createNote(created.content);
+
+    await store.fetchMore();
+    expect(apiMock.list).toHaveBeenLastCalledWith(expect.objectContaining({ skip: 15, limit: 15 }));
+    expect(store.things.value.map(t => t._id)).toEqual(remote.map(t => t._id));
+  });
+
   it('breaks modifiedAt ties by descending _id like the backend', async () => {
     const older = note('000000000000000000000001', { modifiedAt: 500 });
     const newer = note('000000000000000000000002', { modifiedAt: 500 });
@@ -387,7 +415,7 @@ describe('useNotes behavior', () => {
     expect((await saving).success).toBe(true);
     await Promise.resolve();
     expect(store.things.value).toEqual([]);
-    expect(apiMock.list).toHaveBeenCalledTimes(filters.search ? 2 : 1);
+    expect(apiMock.list).toHaveBeenCalledTimes(1);
   });
 
   it('updates matching note in place during active search without refetching', async () => {
@@ -405,20 +433,51 @@ describe('useNotes behavior', () => {
     expect(store.things.value[0].content).toBe('important meeting notes updated');
   });
 
-  it('keeps a loaded search result in place after an edit stops matching, without refetching', async () => {
-    const original = note('one', { content: '#work', tags: ['work'] });
-    const other = note('two', { content: '#work two', tags: ['work'] });
-    const edited = note('one', { content: '#workshop', tags: ['workshop'], revision: 2 });
-    apiMock.list.mockResolvedValueOnce({ things: [original, other] });
-    apiMock.update.mockResolvedValue({ thing: edited });
+  it('removes a loaded search result when an edit stops matching and shifts skip so the next page does not miss items', async () => {
+    let remote = Array.from({ length: 16 }, (_, i) =>
+      note(`w-${String(i).padStart(2, '0')}`, { content: `#work ${i}`, tags: ['work'], modifiedAt: 1000 - i })
+    );
+    const matching = () => remote.filter((t) => (t.tags || []).includes('work'));
+    apiMock.list.mockImplementation(async ({ skip, limit }) => ({
+      things: matching().slice(skip, skip + limit),
+    }));
     const store = useNotes();
     await store.setFilters({ search: '#work', tag: null, archived: false });
-    await store.updateNote('one', { content: '#workshop' });
-    expect(store.things.value).toEqual([edited, other]);
-    expect(apiMock.list).toHaveBeenCalledTimes(1);
+    expect(store.things.value).toHaveLength(15);
+
+    const edited = { ...remote[0], content: '#workshop', tags: ['workshop'], modifiedAt: 2000, revision: 2 };
+    remote[0] = edited;
+    apiMock.update.mockResolvedValueOnce({ thing: edited });
+
+    await store.updateNote('w-00', { content: '#workshop' });
+    expect(store.things.value.some(t => t._id === 'w-00')).toBe(false);
+    expect(store.things.value).toHaveLength(14);
+
+    await store.fetchMore();
+    expect(apiMock.list).toHaveBeenLastCalledWith(expect.objectContaining({ skip: 14, limit: 15 }));
+    expect(store.things.value.map(t => t._id)).toEqual(matching().map(t => t._id));
+    expect(store.things.value.some(t => t._id === 'w-15')).toBe(true);
   });
 
-  it('ignores off-list updates during search, but refreshes on create, undoDelete, and undoArchive', async () => {
+  it('refreshes search when editing content in a multi-word search where matching cannot be checked locally', async () => {
+    const first = note('one', { content: 'project roadmap draft' });
+    const updated = note('one', { content: 'unrelated note', revision: 2 });
+    const fallback = note('two', { content: 'project roadmap final' });
+    apiMock.list
+      .mockResolvedValueOnce({ things: [first] })
+      .mockResolvedValueOnce({ things: [fallback] });
+    apiMock.update.mockResolvedValueOnce({ thing: updated });
+
+    const store = useNotes();
+    await store.setFilters({ search: 'project roadmap', tag: null, archived: false });
+    await store.updateNote('one', { content: 'unrelated note' });
+    await Promise.resolve();
+
+    expect(apiMock.list).toHaveBeenCalledTimes(2);
+    expect(store.things.value.map(t => t._id)).toEqual(['two']);
+  });
+
+  it('ignores non-matching off-list updates during search, but refreshes on matching edits, create, undoDelete, and undoArchive', async () => {
     const one = note('one', { content: 'meeting' });
     const created = note('new', { content: 'meeting new' });
     const deleted = note('gone', { content: 'meeting deleted', revision: 1 });
@@ -432,7 +491,7 @@ describe('useNotes behavior', () => {
       .mockResolvedValueOnce({ things: [restored, created, one] })
       .mockResolvedValueOnce({ things: [unarchived, restored, created, one] });
     apiMock.update
-      .mockResolvedValueOnce({ thing: note('off-list', { content: 'meeting later', revision: 2 }) })
+      .mockResolvedValueOnce({ thing: note('off-list', { content: 'unrelated later', revision: 2 }) })
       .mockResolvedValueOnce({ thing: unarchived });
     apiMock.create.mockResolvedValueOnce({ thing: created });
     apiMock.restore.mockResolvedValueOnce({ thing: restored });
@@ -440,7 +499,7 @@ describe('useNotes behavior', () => {
     const store = useNotes();
     await store.setFilters({ search: 'meeting', tag: null, archived: false });
 
-    expect((await store.updateNote('off-list', { content: 'meeting later' }, note('off-list'))).success).toBe(true);
+    expect((await store.updateNote('off-list', { content: 'unrelated later' }, note('off-list'))).success).toBe(true);
     expect(apiMock.list).toHaveBeenCalledTimes(1);
     expect(store.things.value.map(t => t._id)).toEqual(['one']);
 

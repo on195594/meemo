@@ -15,6 +15,22 @@ async function ensureUserDirectory(userId) {
     return directory;
 }
 
+async function resolveAttachmentRoot(userId, username, storageKey) {
+    var root = userDirectory(userId);
+    try {
+        await fs.access(path.join(root, storageKey));
+    } catch (error) {
+        if (username && username !== userId && isSafePathSegment(username)) {
+            var legacyRoot = userDirectory(username);
+            try {
+                await fs.access(path.join(legacyRoot, storageKey));
+                return legacyRoot;
+            } catch (legacyError) {}
+        }
+    }
+    return root;
+}
+
 async function saveAttachmentFromPath(userId, storageKey, sourcePath) {
     var target = path.join(await ensureUserDirectory(userId), storageKey);
     try {
@@ -97,6 +113,7 @@ async function listAttachments() {
 
 module.exports = {
     saveAttachmentFromPath: saveAttachmentFromPath,
+    resolveAttachmentRoot: resolveAttachmentRoot,
     userDirectory: userDirectory,
     ensureUserDirectory: ensureUserDirectory,
     copyAttachment: copyAttachment,

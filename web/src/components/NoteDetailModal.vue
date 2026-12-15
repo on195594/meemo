@@ -125,7 +125,17 @@
                 </button>
               </div>
 
-              <p v-if="restoredDraft && hasUnsavedChanges" class="edited-at">Restored unsaved edits from this device</p>
+              <p v-if="restoredDraft && hasUnsavedChanges" class="edited-at">
+                Restored unsaved edits from this device
+                <button
+                  type="button"
+                  class="discard-draft-btn"
+                  :disabled="busy || isSaving"
+                  @click="discardRestoredDraft"
+                >
+                  Discard
+                </button>
+              </p>
               <time class="edited-at" :datetime="isoDate" :title="fullDate">{{ editedLabel }}</time>
             </main>
           </div>
@@ -265,13 +275,23 @@ const bodyDraft = ref('');
 const editDraft = computed(() => joinTitle(titleDraft.value, bodyDraft.value));
 // Field values as last loaded from the server; any difference from them is an unsaved edit.
 const baseline = reactive({ title: '', body: '' });
-const draftSnapshot = ref<Thing>({ ...currentNote.value });
+const draftSnapshot = ref<Thing | null>({ ...currentNote.value });
 function setDraft(content: string) {
   draftSnapshot.value = { ...currentNote.value };
   const parts = splitTitle(content);
   titleDraft.value = baseline.title = parts.title;
   bodyDraft.value = baseline.body = parts.body;
   nextTick(autosize);
+}
+function discardRestoredDraft() {
+  clearAutoSaveTimer();
+  restoredDraft.value = false;
+  autoSavePaused = false;
+  autoSaveRetryCount = 0;
+  actionError.value = null;
+  setDraft(currentNote.value.content || '');
+  draftScheduler.schedule(noteDraftKey.value, null);
+  draftScheduler.flush();
 }
 const isSaving = ref(false);
 const isColorSaving = ref(false);
@@ -311,7 +331,9 @@ watch([editDraft, hasUnsavedChanges, draftSnapshot], () => {
   if (!props.open) return;
   draftScheduler.schedule(noteDraftKey.value, hasUnsavedChanges.value && editDraft.value.trim() ? {
     content: editDraft.value,
-    baseline: { content: draftSnapshot.value.content, revision: draftSnapshot.value.revision },
+    baseline: draftSnapshot.value ? {
+      content: draftSnapshot.value.content, revision: draftSnapshot.value.revision,
+    } : undefined,
   } : null);
 });
 
@@ -441,7 +463,7 @@ async function saveContent(manual = true): Promise<boolean> {
 
     try {
       if (!props.onSaveEdit) return true;
-      const result = await props.onSaveEdit(currentNote.value._id, { content: trimmed }, draftSnapshot.value);
+      const result = await props.onSaveEdit(currentNote.value._id, { content: trimmed }, draftSnapshot.value || undefined);
       if (result.success) {
         autoSaveRetryCount = 0;
         if (result.thing) currentNote.value = { ...result.thing };
@@ -649,13 +671,17 @@ watch(
         const saved = props.canEdit ? loadDraft<{
           content?: unknown; baseline?: { content?: unknown; revision?: unknown };
         }>(noteDraftKey.value) : null;
-        const base = saved?.baseline;
-        // A draft is only restorable with the server revision it was edited from.
-        if (typeof saved?.content === 'string' && saved.content && saved.content !== props.thing.content &&
-            typeof base?.content === 'string' && typeof base.revision === 'number' &&
-            Number.isSafeInteger(base.revision) && base.revision >= 1) {
-          restoredDraft.value = true;
-          draftSnapshot.value = { ...currentNote.value, content: base.content, revision: base.revision };
+        restoredDraft.value = typeof saved?.content === 'string' && !!saved.content && saved.content !== props.thing.content;
+        if (saved && restoredDraft.value && typeof saved.content === 'string') {
+          const base = saved.baseline;
+          if (base && typeof base.content === 'string' && typeof base.revision === 'number' &&
+              Number.isSafeInteger(base.revision) && base.revision >= 1) {
+            draftSnapshot.value = { ...currentNote.value, content: base.content, revision: base.revision };
+          } else {
+            // Keep legacy baselines unknown across persistence/reload until an explicit owner save or discard.
+            draftSnapshot.value = null;
+            autoSavePaused = true;
+          }
           const parts = splitTitle(saved.content);
           titleDraft.value = parts.title;
           bodyDraft.value = parts.body;
@@ -973,6 +999,22 @@ onUnmounted(() => {
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   color: var(--md-sys-color-on-surface-variant);
+}
+
+.discard-draft-btn {
+  margin-left: 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.discard-draft-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .modal-footer {

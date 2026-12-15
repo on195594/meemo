@@ -75,6 +75,22 @@ describe('MongoDB User Repository (RF-202)', function () {
             }
         });
 
+        it('accepts an equivalent custom-named unique usernameNorm index', async function () {
+            var col = config.db.collection('users');
+            await col.dropIndexes();
+            await col.createIndex({ usernameNorm: 1 }, { unique: true, name: 'custom_username_norm_uniq' });
+            try {
+                await users.ensureIndexes();
+                await users.create('custom_idx_user', 'ci@example.com', 'Custom Index', 'password123');
+                var created = await users.get('custom_idx_user');
+                expect(created).to.be.ok();
+                expect(created.username).to.equal('custom_idx_user');
+            } finally {
+                await col.dropIndex('custom_username_norm_uniq').catch(function () {});
+                await users.ensureIndexes();
+            }
+        });
+
         it('lists active users without passwordHash and counts correctly', async function () {
             await users.create('user1', 'u1@example.com', 'User 1', 'password123');
             await users.create('user2', 'u2@example.com', 'User 2', 'password123');

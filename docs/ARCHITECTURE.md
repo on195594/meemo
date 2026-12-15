@@ -12,7 +12,7 @@ Meemo is a browser-based notes manager served by Express and backed by MongoDB a
 6. Server modules use CommonJS with Promise-first `async`/`await`.
 7. `src/database/` reads and writes unified MongoDB collections (`things` and `settings` partitioned by `ownerId`, plus `users`, `system_config`, and optional TTL-backed `mcp_*` collections; sessions use `connect-mongo`).
 8. `src/storage/local-storage.js` owns persistent attachment filesystem access, and `src/storage/mcp-bootstrap.js` handles short-lived setup callback capture.
-9. `src/users.js` owns MongoDB account persistence and bcrypt password verification directly.
+9. `src/database/users.js` owns MongoDB `users` / `system_config` persistence and `src/users.js` owns account logic and bcrypt password verification.
 10. `npm run build` compiles `web/` with Vite into `web/dist/` and copies it to `public/`, serving the Vue 3 SPA.
 
 `things` is the authoritative single source of truth for notes and tags (`/api/tags` aggregates `things.tags` by `ownerId` directly). Ordinary note mutations (`add`, `put`, `del`, `restore`) write atomically to `things` with optimistic revision CAS (`expectedRevision`).

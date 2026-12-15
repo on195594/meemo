@@ -18,7 +18,8 @@ const limit = ref(15);
 let userGeneration = 0;
 let notesRequestGeneration = 0;
 let hasLoadedPage = false;
-let loadedAllPinned = false;
+let lastServerBoundary: Thing | null = null;
+const localTailIds = new Set<string>();
 const noteMutationQueues = new Map<string, Promise<unknown>>();
 
 type NoteMutationResult = {
@@ -37,7 +38,8 @@ export function resetNotesState(): void {
   userGeneration++;
   notesRequestGeneration++;
   hasLoadedPage = false;
-  loadedAllPinned = false;
+  lastServerBoundary = null;
+  localTailIds.clear();
   noteMutationQueues.clear();
   things.value = [];
   isLoading.value = false;
@@ -84,6 +86,39 @@ function mergeUpdate(base: Thing, mine: Record<string, any>, theirs: Thing): Rec
   return merged;
 }
 
+const WORD_CHAR_PATTERN = /[a-z0-9_\u4e00-\u9fa5\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]/;
+
+function compareNotes(a: Thing, b: Thing): number {
+  if (!!a.sticky !== !!b.sticky) return a.sticky ? -1 : 1;
+  const timeDiff = (b.modifiedAt || 0) - (a.modifiedAt || 0);
+  if (timeDiff !== 0) return timeDiff;
+  return b._id > a._id ? 1 : b._id < a._id ? -1 : 0;
+}
+
+function isWithinLoadedPrefix(thing: Thing): boolean {
+  if (!hasLoadedPage) return false;
+  if (!hasMore.value) return true;
+  return lastServerBoundary !== null && compareNotes(thing, lastServerBoundary) <= 0;
+}
+
+function searchMatchesLocally(query: string, thing: Thing): boolean | null {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  if (!WORD_CHAR_PATTERN.test(q)) return null;
+  if (q.startsWith('#') && !/[\s,，、；;"'\[\]]/.test(q)) {
+    const searchedTag = q.replace(/^#+/, '');
+    if (searchedTag && WORD_CHAR_PATTERN.test(searchedTag)) {
+      return (thing.tags || []).some((t) => t.toLowerCase() === searchedTag);
+    }
+    return null;
+  }
+  if (!/[\s,，、；;"'\-\[\]#]/.test(q)) {
+    return (thing.content || '').toLowerCase().includes(q)
+      || (thing.tags || []).some((t) => t.toLowerCase() === q);
+  }
+  return null;
+}
+
 export function useNotes() {
 
   // A local mutation shifts later server offsets: drop pending page reads and restart a pending reset.
@@ -109,7 +144,8 @@ export function useNotes() {
     const requestGeneration = reset ? ++notesRequestGeneration : notesRequestGeneration;
     if (reset) {
       hasLoadedPage = false;
-      loadedAllPinned = false;
+      lastServerBoundary = null;
+      localTailIds.clear();
       skip.value = 0;
       hasMore.value = true;
       isLoading.value = true;
@@ -132,21 +168,35 @@ export function useNotes() {
 
       const fetchedThings = res.things || [];
       hasLoadedPage = true;
-      if (fetchedThings.length < limit.value || fetchedThings.some((t) => !t.sticky)) {
-        loadedAllPinned = true;
+      if (fetchedThings.length > 0) {
+        const pageLast = fetchedThings[fetchedThings.length - 1];
+        if (reset || !lastServerBoundary || compareNotes(pageLast, lastServerBoundary) > 0) {
+          lastServerBoundary = pageLast;
+        }
       }
-      const merged = new Map((reset ? [] : things.value).map(thing => [thing._id, thing]));
+      const existing = reset ? [] : things.value;
+      const merged = new Map<string, Thing>();
+      const trailing: Thing[] = [];
+      for (const thing of existing) {
+        if (localTailIds.has(thing._id)) trailing.push(thing);
+        else merged.set(thing._id, thing);
+      }
       for (const thing of fetchedThings) {
+        localTailIds.delete(thing._id);
         merged.delete(thing._id);
         merged.set(thing._id, thing);
       }
-      things.value = [...merged.values()];
 
       // Offsets count server rows, not deduplicated client entries.
       skip.value += fetchedThings.length;
       if (fetchedThings.length < limit.value) {
         hasMore.value = false;
       }
+
+      for (const thing of trailing) {
+        if (!merged.has(thing._id)) merged.set(thing._id, thing);
+      }
+      things.value = [...merged.values()];
     } catch (err: any) {
       if (generation !== userGeneration || requestGeneration !== notesRequestGeneration) return;
       if (err.status !== 401) {
@@ -199,7 +249,7 @@ export function useNotes() {
       }
       const res = await api.things.create(payload);
       if (generation !== userGeneration) return { success: false, error: 'Session changed' };
-      placeNoteInCurrentView(res.thing, { refreshSearch: true });
+      placeNoteInCurrentView(res.thing);
       return { success: true, thing: res.thing };
     } catch (err: any) {
       if (generation !== userGeneration) return { success: false, error: 'Session changed' };
@@ -307,8 +357,10 @@ export function useNotes() {
         if (generation !== userGeneration) return { success: false, error: 'Session changed' };
         supersedeListRequests();
         const loaded = things.value.find((t) => t._id === id);
+        const wasInPrefix = Boolean(loaded) && hasLoadedPage && !localTailIds.has(id);
+        localTailIds.delete(id);
         things.value = things.value.filter((t) => t._id !== id);
-        if (loaded) adjustSkip(loadedAllPinned || !!loaded.sticky, false);
+        if (loaded) adjustSkip(wasInPrefix, false);
         return { success: true, thing: res.thing };
       } catch (err: any) {
         if (generation !== userGeneration) return { success: false, error: 'Session changed' };
@@ -330,8 +382,10 @@ export function useNotes() {
         if (generation !== userGeneration) return { success: false, error: 'Session changed' };
         supersedeListRequests();
         const loaded = things.value.find((t) => t._id === id);
+        const wasInPrefix = Boolean(loaded) && hasLoadedPage && !localTailIds.has(id);
+        localTailIds.delete(id);
         things.value = things.value.filter((t) => t._id !== id);
-        if (loaded) adjustSkip(loadedAllPinned || !!loaded.sticky, false);
+        if (loaded) adjustSkip(wasInPrefix, false);
         // Return the exact snapshot that was deleted so Undo can use its revision.
         return { success: true, thing: existing };
       } catch (err: any) {
@@ -358,35 +412,49 @@ export function useNotes() {
     };
   }
 
-  // Search matching and relevance order belong to the server: edits refresh in place,
-  // while additions/restores missing from the loaded search list trigger a fresh search.
-  function placeNoteInCurrentView(thing: Thing, options?: { refreshSearch?: boolean }) {
+  // Search matching and relevance order belong to the server; verify simple search membership
+  // locally when unambiguous and refresh search results when membership or order may shift.
+  function placeNoteInCurrentView(thing: Thing) {
     supersedeListRequests();
     const prev = things.value.find((t) => t._id === thing._id);
-    const wasInPrefix = Boolean(prev) && (loadedAllPinned || !!prev!.sticky);
+    const wasInPrefix = Boolean(prev) && hasLoadedPage && !localTailIds.has(thing._id);
     const others = things.value.filter((t) => t._id !== thing._id);
     const tag = selectedTag.value?.toLowerCase();
     if (thing.archived !== isArchived.value || isDeleted.value
       || (tag && !(thing.tags || []).some((t) => t.toLowerCase() === tag))) {
+      localTailIds.delete(thing._id);
       things.value = others;
       adjustSkip(wasInPrefix, false);
       return;
     }
     if (searchQuery.value.trim() && !tag) {
-      if (prev) {
-        things.value = things.value.map((t) => (t._id === thing._id ? thing : t));
-      } else if (options?.refreshSearch) {
-        void fetchNotes(true);
+      const match = searchMatchesLocally(searchQuery.value, thing);
+      if (match === false) {
+        localTailIds.delete(thing._id);
+        things.value = others;
+        adjustSkip(wasInPrefix, false);
+        return;
       }
+      if (prev) {
+        const stickyChanged = !!prev.sticky !== !!thing.sticky;
+        const leftPrefix = hasMore.value && !isWithinLoadedPrefix(thing);
+        const contentChanged = prev.content !== thing.content;
+        if ((match === true && !stickyChanged && !leftPrefix)
+          || (match === null && !contentChanged && !stickyChanged && !leftPrefix)) {
+          things.value = things.value.map((t) => (t._id === thing._id ? thing : t));
+          return;
+        }
+        void fetchNotes(true);
+        return;
+      }
+      void fetchNotes(true);
       return;
     }
-    things.value = [...others, thing].sort((a, b) => {
-      if (a.sticky !== b.sticky) return a.sticky ? -1 : 1;
-      const timeDiff = (b.modifiedAt || 0) - (a.modifiedAt || 0);
-      if (timeDiff !== 0) return timeDiff;
-      return b._id > a._id ? 1 : b._id < a._id ? -1 : 0;
-    });
-    adjustSkip(wasInPrefix, loadedAllPinned || !!thing.sticky);
+    const nowInPrefix = isWithinLoadedPrefix(thing);
+    if (nowInPrefix) localTailIds.delete(thing._id);
+    else localTailIds.add(thing._id);
+    things.value = [...others, thing].sort(compareNotes);
+    adjustSkip(wasInPrefix, nowInPrefix);
   }
 
   // `deleted` must be the snapshot deleteNote actually deleted (see its result.thing).
@@ -402,7 +470,7 @@ export function useNotes() {
         if (generation !== userGeneration) return { success: false, error: 'Session changed' };
         restored = pinned.thing;
       }
-      placeNoteInCurrentView(restored, { refreshSearch: true });
+      placeNoteInCurrentView(restored);
       return { success: true, thing: restored };
     });
   }
@@ -413,7 +481,7 @@ export function useNotes() {
     return enqueueNoteMutation(changed._id, generation, 'Failed to undo', async () => {
       const res = await api.things.update(changed._id, snapshotPayload(changed, { archived: !changed.archived }));
       if (generation !== userGeneration) return { success: false, error: 'Session changed' };
-      placeNoteInCurrentView(res.thing, { refreshSearch: true });
+      placeNoteInCurrentView(res.thing);
       return { success: true, thing: res.thing };
     });
   }

@@ -3,8 +3,7 @@
 'use strict';
 
 var bcrypt = require('bcrypt'),
-    ObjectId = require('mongodb').ObjectId,
-    config = require('./config.js');
+    usersDb = require('./database/users.js');
 
 class UserError extends Error {
     constructor(code, messageOrError) {
@@ -17,23 +16,6 @@ class UserError extends Error {
 UserError.NOT_FOUND = 'not found';
 UserError.NOT_AUTHORIZED = 'not authorized';
 UserError.INTERNAL_ERROR = 'internal error';
-
-var WITHOUT_PASSWORD = { projection: { passwordHash: 0 } };
-var indexedDb = null;
-var indexPromise = null;
-
-function getDb() {
-    if (!config.db) throw new Error('MongoDB database is not connected');
-    return config.db;
-}
-
-function collection() {
-    return getDb().collection('users');
-}
-
-function isDuplicateKey(error) {
-    return error.code === 11000 || (error.message && error.message.indexOf('E11000') !== -1);
-}
 
 async function internal(operation) {
     try {
@@ -58,40 +40,19 @@ function mapUser(doc) {
 
 /** Finds a user by canonical ObjectId string or case-insensitive username, without the password hash. */
 async function get(identifier) {
-    if (ObjectId.isValid(identifier) && String(new ObjectId(identifier)) === identifier) {
-        var byId = await collection().findOne({ _id: new ObjectId(identifier) }, WITHOUT_PASSWORD);
-        if (byId) return mapUser(byId);
-    }
-    return mapUser(await collection().findOne({ usernameNorm: identifier.toLowerCase() }, WITHOUT_PASSWORD));
+    return mapUser(await usersDb.findByIdentifier(identifier));
 }
 
-async function ensureIndexes() {
-    var db = getDb();
-    if (!indexPromise) {
-        indexPromise = db.collection('users').createIndex({ usernameNorm: 1 }, { unique: true }).then(function () {
-            indexedDb = db;
-            indexPromise = null;
-        }, function (error) {
-            if (indexedDb === db) indexedDb = null;
-            indexPromise = null;
-            throw error;
-        });
-    }
-    return indexPromise;
+function ensureIndexes() {
+    return usersDb.ensureIndexes();
 }
 
-async function claimFirstUserRegistration() {
-    try {
-        await getDb().collection('system_config').insertOne({ _id: 'registration-initialized' });
-        return true;
-    } catch (error) {
-        if (isDuplicateKey(error)) return false;
-        throw error;
-    }
+function claimFirstUserRegistration() {
+    return usersDb.claimFirstUserRegistration();
 }
 
-async function releaseFirstUserRegistration() {
-    return getDb().collection('system_config').deleteOne({ _id: 'registration-initialized' });
+function releaseFirstUserRegistration() {
+    return usersDb.releaseFirstUserRegistration();
 }
 
 async function profile(userId) {
@@ -117,13 +78,13 @@ async function resolveUser(identifier) {
 
 async function create(username, email, displayName, password) {
     return internal(async function () {
-        if (indexedDb !== getDb()) await ensureIndexes();
+        await usersDb.ensureIndexedForCurrentDb();
         var usernameNorm = username.toLowerCase();
-        if (await collection().findOne({ usernameNorm: usernameNorm }, { projection: { _id: 1 } })) {
+        if (await usersDb.findByUsernameNorm(usernameNorm, { projection: { _id: 1 } })) {
             throw new UserError('user exists');
         }
         try {
-            await collection().insertOne({
+            await usersDb.insertUser({
                 username: username,
                 usernameNorm: usernameNorm,
                 displayName: displayName,
@@ -133,7 +94,7 @@ async function create(username, email, displayName, password) {
                 status: 'active'
             });
         } catch (error) {
-            if (isDuplicateKey(error)) throw new UserError('user exists');
+            if (usersDb.isDuplicateKey(error)) throw new UserError('user exists');
             throw error;
         }
     });
@@ -141,7 +102,7 @@ async function create(username, email, displayName, password) {
 
 async function verify(username, password) {
     return internal(async function () {
-        var doc = await collection().findOne({ usernameNorm: username.toLowerCase() });
+        var doc = await usersDb.findByUsernameNorm(username.toLowerCase());
         if (!doc) throw new UserError(UserError.NOT_FOUND);
         if (!await bcrypt.compare(password, doc.passwordHash)) throw new UserError(UserError.NOT_AUTHORIZED);
         return mapUser(doc);
@@ -149,15 +110,14 @@ async function verify(username, password) {
 }
 
 async function list() {
-    return internal(async function () {
-        return collection().find({ status: { $ne: 'disabled' } }, { projection: { _id: 0, username: 1, displayName: 1 } })
-            .sort({ username: 1 }).toArray();
+    return internal(function () {
+        return usersDb.findActiveUsers();
     });
 }
 
 async function count() {
     return internal(function () {
-        return collection().countDocuments({ status: { $ne: 'disabled' } });
+        return usersDb.countActiveUsers();
     });
 }
 

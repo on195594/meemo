@@ -14,6 +14,18 @@ var fs = require('fs'),
 var MAX_ARCHIVE_ENTRIES = 1000;
 var MAX_ARCHIVE_ENTRY_SIZE = 25 * 1024 * 1024;
 var MAX_ARCHIVE_TOTAL_SIZE = 100 * 1024 * 1024;
+var IMPORT_BATCH_SIZE = 500;
+
+function attachmentIdentifier(attachment) {
+    return typeof attachment === 'string' ? attachment : (attachment && attachment.identifier);
+}
+
+function normalizeAttachment(attachment) {
+    if (typeof attachment === 'string') {
+        return { identifier: attachment, fileName: attachment, type: thingService.TYPE_UNKNOWN };
+    }
+    return attachment;
+}
 
 function validateThingsData(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return 'Archive data must be an object';
@@ -40,7 +52,7 @@ function validateThingsData(data) {
 
         for (var j = 0; j < thing.attachments.length; j++) {
             var attachment = thing.attachments[j];
-            if (!isSafePathSegment(attachment && attachment.identifier)) return 'Thing at index ' + i + ' has invalid attachment identifier';
+            if (!isSafePathSegment(attachmentIdentifier(attachment))) return 'Thing at index ' + i + ' has invalid attachment identifier';
         }
     }
     return null;
@@ -75,7 +87,7 @@ async function buildAttachmentManifest(tempExtractDir, data) {
     var referenced = new Set();
     for (var thing of data.things) {
         for (var attachment of thing.attachments || []) {
-            referenced.add(attachment.identifier);
+            referenced.add(attachmentIdentifier(attachment));
         }
     }
 
@@ -99,50 +111,83 @@ async function exportData(userId) {
                 revision: thing.revision,
                 content: thing.content,
                 externalContent: Array.isArray(thing.externalContent) ? thing.externalContent : [],
-                attachments: Array.isArray(thing.attachments) ? thing.attachments : [],
+                attachments: (Array.isArray(thing.attachments) ? thing.attachments : []).map(normalizeAttachment),
                 color: noteColors.normalizeNoteColor(thing.color)
             };
         })
     };
 }
 
-async function createExport(userId) {
-    var attachmentFolder = await storage.ensureUserDirectory(userId);
+async function createExport(userId, username) {
+    var primaryDir = await storage.ensureUserDirectory(userId);
+    var legacyDir = username && username !== userId && isSafePathSegment(username)
+        ? storage.userDirectory(username)
+        : null;
     var result = await exportData(userId);
 
-    var attachmentIdentifiers = Array.from(new Set(result.things.reduce(function (all, thing) {
-        return all.concat(thing.attachments.map(function (attachment) { return attachment.identifier; }));
-    }, [])));
+    var identifierSet = new Set();
+    for (var t = 0; t < result.things.length; t++) {
+        var attachments = result.things[t].attachments;
+        for (var a = 0; a < attachments.length; a++) {
+            identifierSet.add(attachments[a] && attachments[a].identifier);
+        }
+    }
+    var attachmentIdentifiers = Array.from(identifierSet);
+    var primaryEntries = [];
+    var legacyEntries = [];
+
     for (var start = 0; start < attachmentIdentifiers.length; start += 16) {
-        await Promise.all(attachmentIdentifiers.slice(start, start + 16).map(async function (identifier) {
+        var chunk = attachmentIdentifiers.slice(start, start + 16);
+        var resolved = await Promise.all(chunk.map(async function (identifier) {
             if (!isSafePathSegment(identifier)) throw new Error('Cannot export invalid attachment identifier: ' + identifier);
+            var root = await storage.resolveAttachmentRoot(userId, username, identifier);
             var attachmentStat;
             try {
-                attachmentStat = await files.lstat(path.join(attachmentFolder, identifier));
+                attachmentStat = await files.lstat(path.join(root, identifier));
             } catch (error) {
                 if (error.code === 'ENOENT') throw new Error('Cannot export missing attachment: ' + identifier);
                 throw error;
             }
             if (!attachmentStat.isFile()) throw new Error('Cannot export unsupported attachment: ' + identifier);
+            return { identifier: identifier, legacy: Boolean(legacyDir && root === legacyDir) };
         }));
+        for (var r = 0; r < resolved.length; r++) {
+            if (resolved[r].legacy) legacyEntries.push(resolved[r].identifier);
+            else primaryEntries.push(resolved[r].identifier);
+        }
     }
-    var stream = tar.pack(attachmentFolder, {
-        entries: attachmentIdentifiers,
+
+    function mapHeader(header) {
+        header.name = 'attachments/' + header.name;
+        return header;
+    }
+
+    function finalizeExport(pack) {
+        pack.entry({ name: 'things.json' }, JSON.stringify(result));
+        pack.finalize();
+    }
+
+    return tar.pack(primaryDir, {
+        entries: primaryEntries,
         finalize: false,
+        map: mapHeader,
         finish: function (pack) {
-            pack.entry({ name: 'things.json' }, JSON.stringify(result));
-            pack.finalize();
-        },
-        map: function (header) {
-            header.name = 'attachments/' + header.name;
-            return header;
+            if (!legacyEntries.length) {
+                finalizeExport(pack);
+                return;
+            }
+            tar.pack(legacyDir, {
+                pack: pack,
+                entries: legacyEntries,
+                finalize: false,
+                map: mapHeader,
+                finish: finalizeExport
+            });
         }
     });
-    return stream;
 }
 
 async function insertImportedData(userId, data, state) {
-    var BATCH_SIZE = 500;
     var prepared = data.things.map(function (thing) {
         var createdAt = thing.createdAt;
         if (typeof createdAt === 'string') createdAt = (new Date(createdAt)).getTime();
@@ -155,7 +200,7 @@ async function insertImportedData(userId, data, state) {
         return {
             content: thing.content,
             tags: thingService.deriveContentFields(thing.content).tags,
-            attachments: thing.attachments || [],
+            attachments: (thing.attachments || []).map(normalizeAttachment),
             externalContent: Array.isArray(thing.externalContent) ? thing.externalContent : [],
             createdAt: createdAt,
             modifiedAt: modifiedAt,
@@ -163,8 +208,8 @@ async function insertImportedData(userId, data, state) {
         };
     });
 
-    for (var start = 0; start < prepared.length; start += BATCH_SIZE) {
-        var chunk = prepared.slice(start, start + BATCH_SIZE);
+    for (var start = 0; start < prepared.length; start += IMPORT_BATCH_SIZE) {
+        var chunk = prepared.slice(start, start + IMPORT_BATCH_SIZE);
         var inserted = await things.insertManyFull(userId, chunk, function (docs) {
             for (var d = 0; d < docs.length; d++) {
                 state.thingIds.push(String(docs[d]._id));
@@ -178,12 +223,16 @@ async function insertImportedData(userId, data, state) {
 
 async function rollbackImportedData(userId, state) {
     if (!state.thingIds.length) return [];
-    try {
-        await things.purgeImported(userId, state.thingIds);
-        return [];
-    } catch (error) {
-        return [{ operation: 'remove imported things', target: state.thingIds.length + ' things', error: error }];
+    var failures = [];
+    for (var start = 0; start < state.thingIds.length; start += IMPORT_BATCH_SIZE) {
+        var chunk = state.thingIds.slice(start, start + IMPORT_BATCH_SIZE);
+        try {
+            await things.purgeImported(userId, chunk);
+        } catch (error) {
+            failures.push({ operation: 'remove imported things', target: chunk.length + ' things', error: error });
+        }
     }
+    return failures;
 }
 
 function addCleanupFailures(error, failures) {

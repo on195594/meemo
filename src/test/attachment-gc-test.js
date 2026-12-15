@@ -36,10 +36,10 @@ function fakeDb(collections, failure, stats) {
                 findOne: async function (query) {
                     stats.probes.push({ collection: name, query: query });
                     if (failure === 'lookup') throw new Error('reference lookup failed');
-                    var identifier = query['attachments.identifier'];
+                    var identifier = query.$or[0]['attachments.identifier'];
                     return (collections[name] || []).find(function (document) {
                         return (document.attachments || []).some(function (attachment) {
-                            return attachment && attachment.identifier === identifier;
+                            return attachment === identifier || (attachment && attachment.identifier === identifier);
                         });
                     }) || null;
                 }
@@ -90,7 +90,7 @@ describe('Attachment orphan GC (RF-711)', function () {
                 },
                 {
                     ownerId: 'alice-id',
-                    attachments: [{ identifier: 'legacy-reference.bin' }]
+                    attachments: ['legacy-reference.bin']
                 }
             ]
         });
@@ -135,8 +135,8 @@ describe('Attachment orphan GC (RF-711)', function () {
         expect(stats.scans).to.equal(1);
         expect(stats.closed).to.equal(1);
         expect(stats.probes.map(function (probe) { return probe.query; })).to.eql([
-            { 'attachments.identifier': 'orphan-1.bin' },
-            { 'attachments.identifier': 'orphan-2.bin' }
+            { $or: [{ 'attachments.identifier': 'orphan-1.bin' }, { attachments: 'orphan-1.bin' }] },
+            { $or: [{ 'attachments.identifier': 'orphan-2.bin' }, { attachments: 'orphan-2.bin' }] }
         ]);
         expect(fs.existsSync(live)).to.be(true);
     });
@@ -204,23 +204,25 @@ describe('Attachment orphan GC (RF-711)', function () {
         expect(fs.existsSync(referenced)).to.be(true);
     });
 
-    it('protects a late object reference added during enumeration', async function () {
-        var collections = { things: [] };
-        config.db = fakeDb(collections);
-        var referenced = writeFile(tempDir, 'alice-id', 'late-reference.bin', old);
-        require('../storage/local-storage.js').listAttachments = async function () {
-            var files = await originalListAttachments();
-            collections.things.push({
-                ownerId: 'bob-id',
-                attachments: [{ identifier: 'late-reference.bin' }]
-            });
-            return files;
-        };
+    ['object', 'legacy string'].forEach(function (descriptorType) {
+        it('protects a late ' + descriptorType + ' reference added during enumeration', async function () {
+            var collections = { things: [] };
+            config.db = fakeDb(collections);
+            var referenced = writeFile(tempDir, 'alice-id', 'late-reference.bin', old);
+            require('../storage/local-storage.js').listAttachments = async function () {
+                var files = await originalListAttachments();
+                collections.things.push({
+                    ownerId: 'bob-id',
+                    attachments: [descriptorType === 'object' ? { identifier: 'late-reference.bin' } : 'late-reference.bin']
+                });
+                return files;
+            };
 
-        var result = await attachments.garbageCollect({ apply: true, now: now });
+            var result = await attachments.garbageCollect({ apply: true, now: now });
 
-        expect(result.deleted).to.equal(0);
-        expect(fs.existsSync(referenced)).to.be(true);
+            expect(result.deleted).to.equal(0);
+            expect(fs.existsSync(referenced)).to.be(true);
+        });
     });
 
     it('fails closed on database scan errors without deleting files', async function () {

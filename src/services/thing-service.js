@@ -15,18 +15,28 @@ var tagMarkdown = require('markdown-it')().use(require('markdown-it-hashtag'), {
 var escapeRegExp = search.escapeRegExp;
 var URL_FEATURE_PATTERN = /([a-z][a-z0-9+.-]*:\/\/|mailto:)/i;
 
-function inlineTokens(md, content) {
-    return md.parse(content, {}).reduce(function (all, token) {
-        return token.type === 'inline' && token.children ? all.concat(token.children) : all;
-    }, []);
+function forEachInlineToken(md, content, visit) {
+    var tokens = md.parse(content, {});
+    for (var i = 0; i < tokens.length; i++) {
+        var token = tokens[i];
+        if (token.type !== 'inline' || !token.children) continue;
+        var children = token.children;
+        for (var j = 0; j < children.length; j++) {
+            visit(children[j]);
+        }
+    }
 }
 
 function extractURLs(content) {
     if (!URL_FEATURE_PATTERN.test(content)) return [];
-    var urls = inlineTokens(markdown, content).filter(function (token) {
-        return token.type === 'link_open' && token.markup === 'linkify' && token.attrGet('href');
-    }).map(function (token) { return token.attrGet('href'); });
-    return Array.from(new Set(urls));
+    var urls = new Set();
+    forEachInlineToken(markdown, content, function (token) {
+        if (token.type === 'link_open' && token.markup === 'linkify') {
+            var href = token.attrGet('href');
+            if (href) urls.add(href);
+        }
+    });
+    return Array.from(urls);
 }
 
 function extractTags(content, urls) {
@@ -34,9 +44,11 @@ function extractTags(content, urls) {
     for (var u = 0; u < urls.length; u++) {
         content = content.replace(new RegExp(escapeRegExp(urls[u]), 'gmi'), ' --URL_PLACEHOLDER-- ');
     }
-    return inlineTokens(tagMarkdown, content).filter(function (token) {
-        return token.type === 'hashtag_open';
-    }).map(function (token) { return token.content.toLowerCase(); });
+    var tags = [];
+    forEachInlineToken(tagMarkdown, content, function (token) {
+        if (token.type === 'hashtag_open') tags.push(token.content.toLowerCase());
+    });
+    return tags;
 }
 
 /** Derives the persisted tags and link list from note content. */
@@ -164,7 +176,6 @@ async function getPublic(userId, thingId) {
 
 async function getPublicShared(thingId) {
     var doc = await things.getById(thingId);
-    if (doc.deletedAt) throw new Error('not found');
     return attachRichContent(doc.ownerId, requireVisible(doc));
 }
 
