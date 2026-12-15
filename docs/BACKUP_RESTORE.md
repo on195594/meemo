@@ -38,7 +38,7 @@ When MCP is enabled, MongoDB dumps include sensitive `mcp_clients`, `mcp_request
 
 ## Isolated restore verification
 
-To verify a backup, spin up fresh disposable MongoDB + Meemo containers with no production mounts, `MCP_ENABLED=false`, `URL_ENRICHMENT_ENABLED=false`, and a fresh test `SESSION_SECRET`. Restore the dump and attachments, verify document/index counts, login, notes/attachments, sharing, export, and restart persistence, then remove only the disposable resources.
+To verify a backup, spin up fresh disposable MongoDB + Meemo containers with no production mounts, `MCP_ENABLED=false`, and a fresh test `SESSION_SECRET`. Restore the dump and attachments, verify document/index counts, login, notes/attachments, sharing, export, and restart persistence, then remove only the disposable resources.
 
 ## Production restore or rollback
 

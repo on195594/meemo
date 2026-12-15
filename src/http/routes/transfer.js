@@ -16,7 +16,7 @@ var transferRateLimit = rateLimit({
 });
 
 async function exportThings(req, res) {
-    var stream = await transfer.createExport(req.user.id, req.user.username);
+    var stream = await transfer.createExport(req.user.id);
     res.attachment('meemo-export.tar');
     stream.pipe(res);
 }

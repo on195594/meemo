@@ -85,6 +85,15 @@ describe('renderMarkdown', () => {
     expect(html).toContain('checked');
     expect(html).toContain('Todo item');
     expect(html).toContain('Done item');
+    expect(html).toContain('aria-label="Mark completed"');
+    expect(html).toContain('aria-label="Mark uncompleted"');
+  });
+
+  it('keeps generated wikilink and lazy image attributes through sanitization', () => {
+    const html = renderMarkdown('[[Target]] ![alt](/api/files/x.png)');
+    expect(html).toContain('data-wikilink="Target"');
+    expect(html).toContain('loading="lazy"');
+    expect(html).toContain('decoding="async"');
   });
 });
 

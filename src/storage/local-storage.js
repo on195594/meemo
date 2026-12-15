@@ -34,38 +34,6 @@ async function saveAttachmentFromPath(userId, storageKey, sourcePath) {
     }
 }
 
-async function resolveAttachmentRoot(userId, username, storageKey) {
-    var root = userDirectory(userId);
-    try {
-        await fs.access(path.join(root, storageKey));
-    } catch (error) {
-        if (username && username !== userId) {
-            var legacyRoot = userDirectory(username);
-            try {
-                await fs.access(path.join(legacyRoot, storageKey));
-                root = legacyRoot;
-            } catch (legacyError) {}
-        }
-    }
-    return root;
-}
-
-async function exportDirectory(userId, username) {
-    var directory = userDirectory(userId);
-    try {
-        await fs.access(directory);
-    } catch (error) {
-        if (username && username !== userId) {
-            try {
-                await fs.access(userDirectory(username));
-                directory = userDirectory(username);
-            } catch (legacyError) {}
-        }
-    }
-    await fs.mkdir(directory, { recursive: true });
-    return directory;
-}
-
 async function copyAttachment(userId, sourcePath, storageKey) {
     var target = path.join(await ensureUserDirectory(userId), storageKey);
     await fs.copyFile(sourcePath, target, require('fs').constants.COPYFILE_EXCL);
@@ -129,8 +97,8 @@ async function listAttachments() {
 
 module.exports = {
     saveAttachmentFromPath: saveAttachmentFromPath,
-    resolveAttachmentRoot: resolveAttachmentRoot,
-    exportDirectory: exportDirectory,
+    userDirectory: userDirectory,
+    ensureUserDirectory: ensureUserDirectory,
     copyAttachment: copyAttachment,
     removeFiles: removeFiles,
     removeFile: removeFile,

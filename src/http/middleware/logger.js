@@ -104,6 +104,5 @@ var defaultLogger = createLogger();
 module.exports = {
     createLogger: createLogger,
     defaultLogger: defaultLogger,
-    middleware: defaultLogger.middleware,
     logError: defaultLogger.logError
 };

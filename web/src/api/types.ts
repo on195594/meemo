@@ -113,13 +113,13 @@ export interface LoginRequest {
 
 export interface CreateThingRequest {
   content: string;
-  attachments?: (string | AttachmentDescriptor)[];
+  attachments?: AttachmentDescriptor[];
   color?: NoteColor;
 }
 
 export interface UpdateThingRequest {
   content: string;
-  attachments?: (string | AttachmentDescriptor)[];
+  attachments?: AttachmentDescriptor[];
   public?: boolean;
   shared?: boolean;
   archived?: boolean;
@@ -138,17 +138,13 @@ export interface ImportResult {
   total: number;
 }
 
-export type SearchMode = 'regex' | 'text';
-
 export interface ListPublicThingsQuery {
   filter?: string;
-  mode?: SearchMode;
   skip?: number;
   limit?: number;
 }
 
 export interface ListThingsQuery extends ListPublicThingsQuery {
-  sticky?: boolean;
   archived?: boolean;
   deleted?: boolean;
 }

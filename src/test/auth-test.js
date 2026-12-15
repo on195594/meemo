@@ -1,5 +1,7 @@
 'use strict';
 
+var helpers = require('./helpers.js');
+
 /* global it:false */
 /* global describe:false */
 /* global before:false */
@@ -27,7 +29,7 @@ describe('Authentication & Registration Policy (RF-101)', function () {
         previousDb = config.db;
         process.env.REGISTRATION_MODE = 'open';
 
-        await config._clearDatabase();
+        await helpers.clearDatabase();
         dbClient = await require('mongodb').MongoClient.connect(config.databaseUrl);
         config.db = dbClient.db();
         app = createApp({ sessionMemory: true });
@@ -36,7 +38,7 @@ describe('Authentication & Registration Policy (RF-101)', function () {
     after(async function () {
         try {
             delete process.env.REGISTRATION_MODE;
-            await config._clearDatabase();
+            await helpers.clearDatabase();
         } finally {
             config.db = previousDb;
             if (dbClient) await dbClient.close();
@@ -747,25 +749,22 @@ describe('Authentication & Registration Policy (RF-101)', function () {
             expect(profile.body.user.username).to.equal('validuser');
         });
 
-        it('limits repeated failed login attempts with 429', function (done) {
+        it('limits repeated failed login attempts with 429', async function () {
             process.env.LOGIN_RATE_LIMIT_MAX = '3';
             process.env.LOGIN_RATE_LIMIT_WINDOW_MS = '5000';
-
-            // Attempt 1, 2, 3 -> 401
-            request(app).post('/api/login').send({ username: 'validuser', password: 'bad' }).expect(401, function () {
-                request(app).post('/api/login').send({ username: 'validuser', password: 'bad' }).expect(401, function () {
-                    request(app).post('/api/login').send({ username: 'validuser', password: 'bad' }).expect(401, function () {
-                        // Attempt 4 -> 429
-                        request(app).post('/api/login').send({ username: 'validuser', password: 'bad' }).expect(429, function (err, res) {
-                            delete process.env.LOGIN_RATE_LIMIT_MAX;
-                            delete process.env.LOGIN_RATE_LIMIT_WINDOW_MS;
-                            expect(err).to.be(null);
-                            expect(res.body.message).to.contain('Too many login attempts');
-                            done();
-                        });
-                    });
-                });
-            });
+            var limitedApp = createApp({ sessionMemory: true });
+            try {
+                // Attempt 1, 2, 3 -> 401
+                await request(limitedApp).post('/api/login').send({ username: 'validuser', password: 'bad' }).expect(401);
+                await request(limitedApp).post('/api/login').send({ username: 'validuser', password: 'bad' }).expect(401);
+                await request(limitedApp).post('/api/login').send({ username: 'validuser', password: 'bad' }).expect(401);
+                // Attempt 4 -> 429
+                var res = await request(limitedApp).post('/api/login').send({ username: 'validuser', password: 'bad' }).expect(429);
+                expect(res.body.message).to.contain('Too many login attempts');
+            } finally {
+                delete process.env.LOGIN_RATE_LIMIT_MAX;
+                delete process.env.LOGIN_RATE_LIMIT_WINDOW_MS;
+            }
         });
 
         it('destroys session on logout', function (done) {

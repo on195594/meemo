@@ -11,19 +11,16 @@ var expect = require('expect.js');
 var MongoClient = require('mongodb').MongoClient;
 var config = require('../config.js');
 var users = require('../users.js');
-var MongoUserRepository = require('../database/users-mongo.js');
 
 describe('MongoDB User Repository (RF-202)', function () {
     var dbClient;
     var previousDb;
-    var mongoRepo;
 
     before(async function () {
         previousDb = config.db;
         dbClient = await MongoClient.connect(config.databaseUrl);
         config.db = dbClient.db();
-        mongoRepo = new MongoUserRepository(config.db);
-        await mongoRepo.ensureIndexes();
+        await users.ensureIndexes();
     });
 
     after(async function () {
@@ -41,76 +38,52 @@ describe('MongoDB User Repository (RF-202)', function () {
         await config.db.collection('users').deleteMany({});
     });
 
-    describe('MongoUserRepository CRUD & constraints', function () {
-        it('creates user, enforces usernameNorm unique index, and retrieves user', async function () {
-            var userData = {
-                username: 'MongoUser',
-                displayName: 'Mongo Display',
-                email: 'mongo@example.com',
-                passwordHash: '$2b$10$abcdefghijklmnopqrstuu'
-            };
-            var created = await mongoRepo.create(userData);
-            expect(created.username).to.equal('MongoUser');
-            expect(created.id).to.be.ok();
+    describe('users CRUD & constraints', function () {
+        it('creates user, enforces usernameNorm unique index, and omits passwordHash on reads', async function () {
+            await users.create('MongoUser', 'mongo@example.com', 'Mongo Display', 'password123');
 
             // Retrieve by username (case-insensitive)
-            var found = await mongoRepo.getByUsername('mongouser');
+            var found = await users.get('mongouser');
             expect(found).to.be.ok();
             expect(found.username).to.equal('MongoUser');
             expect(found.email).to.equal('mongo@example.com');
-            expect(found.passwordHash).to.equal('$2b$10$abcdefghijklmnopqrstuu');
+            expect(found).not.to.have.property('passwordHash');
 
             // Retrieve by id
-            var byId = await mongoRepo.get(found.id);
+            var byId = await users.get(found.id);
             expect(byId).to.be.ok();
             expect(byId.username).to.equal('MongoUser');
+            expect(byId).not.to.have.property('passwordHash');
 
-            // Verify duplicate username rejection
-            var duplicate = {
-                username: 'mongouser', // Different case, same normalization
-                displayName: 'Another',
-                email: 'another@example.com',
-                passwordHash: 'hash'
-            };
-            await assert.rejects(mongoRepo.create(duplicate), { message: 'user exists' });
+            // Verify duplicate username rejection (different case, same normalization)
+            await assert.rejects(
+                users.create('mongouser', 'another@example.com', 'Another', 'password123'),
+                { message: 'user exists' }
+            );
         });
 
         it('rejects conflicting non-unique usernameNorm index instead of allowing duplicate accounts', async function () {
             var col = config.db.collection('users');
             await col.dropIndexes();
             await col.createIndex({ usernameNorm: 1 });
-            var unverifiedRepo = new MongoUserRepository(config.db);
             try {
-                await assert.rejects(unverifiedRepo.ensureIndexes());
-                await assert.rejects(unverifiedRepo.create({
-                    username: 'conflict_user',
-                    displayName: 'Conflict',
-                    email: 'c@example.com',
-                    passwordHash: 'h'
-                }));
+                await assert.rejects(users.ensureIndexes());
             } finally {
                 await col.dropIndex('usernameNorm_1').catch(function () {});
-                await mongoRepo.ensureIndexes();
+                await users.ensureIndexes();
             }
         });
 
-        it('lists active users and counts correctly', async function () {
-            await mongoRepo.create({
-                username: 'user1',
-                displayName: 'User 1',
-                email: 'u1@example.com',
-                passwordHash: 'h1'
-            });
-            await mongoRepo.create({
-                username: 'user2',
-                displayName: 'User 2',
-                email: 'u2@example.com',
-                passwordHash: 'h2'
-            });
-            var count = await mongoRepo.count();
+        it('lists active users without passwordHash and counts correctly', async function () {
+            await users.create('user1', 'u1@example.com', 'User 1', 'password123');
+            await users.create('user2', 'u2@example.com', 'User 2', 'password123');
+            var count = await users.count();
             expect(count).to.equal(2);
-            var list = await mongoRepo.list();
+            var list = await users.list();
             expect(list.length).to.equal(2);
+            list.forEach(function (u) {
+                expect(u).not.to.have.property('passwordHash');
+            });
             var names = list.map(function (u) { return u.username; });
             expect(names).to.contain('user1');
             expect(names).to.contain('user2');

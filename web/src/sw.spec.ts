@@ -26,10 +26,22 @@ function load(fetchImpl: (request: unknown) => Promise<Response>, caches = fakeC
   const listeners = new Map<string, (event: any) => void>();
   const self = { location: { origin: 'https://notes.test' }, addEventListener: (type: string, handler: (event: any) => void) => listeners.set(type, handler), clients: { claim: vi.fn() } };
   const sw = new Function('self', 'caches', 'fetch', `${source}; return { strategyFor, navigate, api };`)(self, caches, fetchImpl);
-  sw.request = (request: unknown) => {
+  sw.respond = (request: unknown) => {
     let response: Promise<Response> | undefined;
-    listeners.get('fetch')!({ request, respondWith: (value: Promise<Response>) => { response = value; } });
-    return response || fetchImpl(request);
+    const work: Promise<unknown>[] = [];
+    listeners.get('fetch')!({
+      request,
+      respondWith: (value: Promise<Response>) => { response = value; },
+      waitUntil: (value: Promise<unknown>) => { work.push(value); },
+    });
+    return { response: response || fetchImpl(request), work };
+  };
+  // Like a browser keeping the worker alive: resolve once the response and its background work finish.
+  sw.request = async (request: unknown) => {
+    const { response, work } = sw.respond(request);
+    const result = await response;
+    await Promise.all(work);
+    return result;
   };
   sw.activate = () => new Promise<void>((resolve, reject) => {
     listeners.get('activate')!({ waitUntil: (work: Promise<void>) => work.then(resolve, reject) });
@@ -94,6 +106,23 @@ describe('service worker', () => {
     expect(await (await sw.api(get('/api/things'))).text()).toBe('{"things":[1]}');
     expect((await sw.api(get('/api/things'))).status).toBe(401);
     expect(await caches.keys()).not.toContain('meemo-data-v2');
+  });
+
+  it('returns API reads before the background cache write finishes', async () => {
+    const caches = fakeCaches();
+    const { sw } = load(vi.fn().mockResolvedValue(new Response('synthetic notes')), caches);
+    const data = await caches.open(dataCache);
+    const write = deferred<void>();
+    vi.spyOn(caches, 'open').mockResolvedValueOnce({ ...data, put: async (request, response) => { await write.promise; return data.put(request, response); } });
+
+    const { response, work } = sw.respond(get('/api/things'));
+    expect(await (await response).text()).toBe('synthetic notes');
+    expect(work).toHaveLength(1);
+    expect(await cachedNotes(caches)).toBeUndefined();
+
+    write.resolve();
+    await Promise.all(work);
+    expect(await (await cachedNotes(caches))!.text()).toBe('synthetic notes');
   });
 
   it('does not recreate the private cache when an old 200 arrives after a 401', async () => {
@@ -319,7 +348,7 @@ describe('service worker', () => {
     expect(await (await cachedNotes(caches))!.text()).toBe('fresh');
   });
 
-  it('retires the vulnerable cache and never reads a late pre-fix worker write', async () => {
+  it('retires older data caches and never reads a late write from an older worker', async () => {
     const { sw, caches } = load(vi.fn().mockRejectedValue(new TypeError('offline')));
     const shell = await caches.open('meemo-shell-v1');
     await shell.put('/', html('cached shell'));

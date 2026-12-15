@@ -4,7 +4,6 @@ var express = require('express'),
     config = require('../config.js'),
     cors = require('cors'),
     path = require('path'),
-    serveStatic = require('serve-static'),
     createRouter = require('./router.js'),
     responses = require('./responses.js'),
     logger = require('./middleware/logger.js'),
@@ -19,7 +18,6 @@ function createApp(options) {
     var app = express();
     var uploads = createUploads();
     var structuredLogger = options.logger || logger.defaultLogger;
-    app.use(structuredLogger.middleware);
 
     var trustProxyEnv = process.env.TRUST_PROXY;
     if (trustProxyEnv === 'true' || trustProxyEnv === '1') {
@@ -32,14 +30,12 @@ function createApp(options) {
         app.set('trust proxy', ['loopback', 'uniquelocal']);
     }
 
-    var mcp = require('./mcp.js').createMcp(options, structuredLogger);
-    app.use(mcp.protocol);
     app.use('/assistant', function (req, res, next) {
         res.set('Referrer-Policy', 'no-referrer').set('Cache-Control', 'no-store');
         next();
     });
 
-    app.use(serveStatic(path.join(__dirname, '../../public'), {
+    app.use(express.static(path.join(__dirname, '../../public'), {
         etag: true,
         lastModified: true,
         setHeaders: function (res, filePath) {
@@ -53,6 +49,11 @@ function createApp(options) {
             }
         }
     }));
+
+    // Static assets are served before request logging so only dynamic routes are logged.
+    app.use(structuredLogger.middleware);
+    var mcp = require('./mcp.js').createMcp(options, structuredLogger);
+    app.use(mcp.protocol);
 
     if (process.env.CORS_ORIGIN) {
         var allowedOrigins = process.env.CORS_ORIGIN.split(',').map(function (origin) { return origin.trim(); });

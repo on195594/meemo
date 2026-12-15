@@ -21,13 +21,17 @@ describe('Attachment path segment boundaries', function () {
     });
 
     ['file.bin', 'uuid-key.png', '报告.pdf'].forEach(function (segment) {
-        it('accepts safe HTTP and imported attachment identifiers: ' + segment, function () {
+        it('accepts safe object attachment identifiers and rejects bare strings: ' + segment, function () {
             assert.strictEqual(validation.safePathSegment.safeParse(segment).success, true);
-            [segment, { identifier: segment }].forEach(function (attachment) {
-                var body = { content: 'note', attachments: [attachment] };
-                assert.strictEqual(thingSchemas.create.safeParse(body).success, true);
-                assert.strictEqual(validateImport({ things: [body] }), null);
-            });
+            var objectBody = { content: 'note', attachments: [{ identifier: segment }] };
+            assert.strictEqual(thingSchemas.create.safeParse(objectBody).success, true);
+            assert.strictEqual(thingSchemas.update.safeParse({ ...objectBody, expectedRevision: 1 }).success, true);
+            assert.strictEqual(validateImport({ things: [objectBody] }), null);
+
+            var stringBody = { content: 'note', attachments: [segment] };
+            assert.strictEqual(thingSchemas.create.safeParse(stringBody).success, false);
+            assert.strictEqual(thingSchemas.update.safeParse({ ...stringBody, expectedRevision: 1 }).success, false);
+            assert.strictEqual(typeof validateImport({ things: [stringBody] }), 'string');
         });
     });
 });

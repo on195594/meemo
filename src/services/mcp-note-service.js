@@ -15,7 +15,7 @@ async function searchNotes(userId, params) {
     var rows = await things.getSummaries(userId, search.buildQuery({ filter: params.query, mode: params.mode }), params.skip, params.limit + 1, params.include_content);
     return {
         notes: rows.slice(0, params.limit).map(function (note) {
-            var result = { id: note._id.toHexString(), revision: note.revision || 1, summary: note.summary, modifiedAt: note.modifiedAt };
+            var result = { id: note._id.toHexString(), revision: note.revision, summary: note.summary, modifiedAt: note.modifiedAt };
             if (params.include_content) result.content = note.content;
             return result;
         }),
@@ -25,13 +25,13 @@ async function searchNotes(userId, params) {
 
 async function getNote(userId, params) {
     var note = await things.getSnapshot(userId, params.id);
-    return { id: note._id.toHexString(), content: note.content, revision: note.revision || 1 };
+    return { id: note._id.toHexString(), content: note.content, revision: note.revision };
 }
 
 async function batchGetNotes(userId, params) {
     var rows = await things.getSnapshots(userId, params.ids);
     return rows.map(function (note) {
-        return { id: note._id.toHexString(), content: note.content, revision: note.revision || 1 };
+        return { id: note._id.toHexString(), content: note.content, revision: note.revision };
     });
 }
 
@@ -40,12 +40,12 @@ async function listTags(userId, params) {
     return { tags: rows.slice(0, params.limit).map(function (tag) { return { name: tag.name, usage: tag.usage }; }), hasMore: rows.length > params.limit };
 }
 
+// Assistant writes skip richContent rendering because callers only receive id and revision.
 async function createNote(userId, params, client) {
-    var result = await thingService.add(userId, params.content, [], params.color || 'default', marker('create', client));
-    return {
-        id: String(result._id),
-        revision: result.revision || 1
-    };
+    var fields = thingService.deriveContentFields(params.content);
+    var result = await things.add(userId, params.content, fields.tags, [], fields.externalContent,
+        params.color || 'default', marker('create', client));
+    return { id: result._id, revision: result.revision };
 }
 
 async function updateNote(userId, params, client) {
@@ -55,7 +55,7 @@ async function updateNote(userId, params, client) {
         throw argError;
     }
     var existing = await things.get(userId, params.id);
-    if ((existing.revision || 1) !== params.expectedRevision) {
+    if (existing.revision !== params.expectedRevision) {
         var conflict = new Error('Thing revision conflict');
         conflict.code = 'revision_conflict';
         throw conflict;
@@ -67,42 +67,41 @@ async function updateNote(userId, params, client) {
     }
     var newContent = params.content !== undefined ? params.content : existing.content;
     var newColor = params.color !== undefined ? params.color : existing.color;
-    var isArchived = params.archived !== undefined ? params.archived : !!existing.archived;
-    var isSticky = params.sticky !== undefined ? params.sticky : !!existing.sticky;
+    var isArchived = params.archived !== undefined ? params.archived : existing.archived;
+    var isSticky = params.sticky !== undefined ? params.sticky : existing.sticky;
     var previous = {};
     if (newContent !== existing.content) previous.content = existing.content;
     if (newColor !== existing.color) previous.color = existing.color;
-    if (isArchived !== !!existing.archived) previous.archived = !!existing.archived;
-    if (isSticky !== !!existing.sticky) previous.sticky = !!existing.sticky;
+    if (isArchived !== existing.archived) previous.archived = existing.archived;
+    if (isSticky !== existing.sticky) previous.sticky = existing.sticky;
 
-    var precomputed = newContent === existing.content ? {
-        tags: Array.isArray(existing.tags) ? existing.tags : [],
-        externalContent: Array.isArray(existing.externalContent) ? existing.externalContent : []
-    } : undefined;
+    // Unchanged content keeps its persisted tags and link types.
+    var fields = newContent === existing.content ? existing : thingService.deriveContentFields(newContent);
 
-    var result = await thingService.put(
+    var result = await things.put(
         userId,
         params.id,
         newContent,
-        existing.attachments || [],
+        fields.tags,
+        existing.attachments,
+        fields.externalContent,
         false,
         false,
         isArchived,
         isSticky,
         newColor,
         params.expectedRevision,
-        marker('update', client, previous),
-        precomputed
+        marker('update', client, previous)
     );
     return {
-        id: String(result._id),
+        id: result._id,
         revision: result.revision
     };
 }
 
 async function deleteNote(userId, params, client) {
     var existing = await things.getDeleteTarget(userId, params.id);
-    if ((existing.revision || 1) !== params.expectedRevision) {
+    if (existing.revision !== params.expectedRevision) {
         var conflict = new Error('Thing revision conflict');
         conflict.code = 'revision_conflict';
         throw conflict;

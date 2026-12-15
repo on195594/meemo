@@ -49,17 +49,15 @@ describe('useSettings theme and wallpaper DOM state', () => {
     expect(localStorage.getItem('meemo_theme')).toBe(theme);
   });
 
-  it('adds the custom-background class and wallpaper style only while a wallpaper is set', async () => {
+  it('applies the wallpaper style only while a wallpaper is set', async () => {
     const { saveSettings } = useSettings();
 
     await saveSettings({ backgroundImageDataUrl: WALLPAPER });
-    expect(document.body.classList.contains('has-custom-bg')).toBe(true);
     expect(document.body.style.backgroundImage).toContain('data:image/png;base64,iVBORw0KGgo=');
     expect(document.body.style.backgroundSize).toBe('cover');
     expect(document.body.style.backgroundAttachment).toBe('fixed');
 
     await saveSettings({ backgroundImageDataUrl: '' });
-    expect(document.body.classList.contains('has-custom-bg')).toBe(false);
     expect(document.body.style.backgroundImage).toBe('');
   });
 
@@ -94,7 +92,7 @@ describe('useSettings theme and wallpaper DOM state', () => {
 
     expect(loaded.theme).toBe('light');
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
-    expect(document.body.classList.contains('has-custom-bg')).toBe(true);
+    expect(document.body.style.backgroundImage).toContain(WALLPAPER);
   });
 
   it('resets wallpaper and user settings but keeps the device theme', async () => {
@@ -106,7 +104,6 @@ describe('useSettings theme and wallpaper DOM state', () => {
     expect(settings.value.backgroundImageDataUrl).toBe('');
     expect(settings.value.title).toBe('Meemo');
     expect(settings.value.theme).toBe('dark');
-    expect(document.body.classList.contains('has-custom-bg')).toBe(false);
     expect(document.body.style.backgroundImage).toBe('');
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(localStorage.getItem('meemo_theme')).toBe('dark');
@@ -122,7 +119,6 @@ describe('useSettings theme and wallpaper DOM state', () => {
     pending.resolve({ settings: { backgroundImageDataUrl: WALLPAPER } });
     await loading;
 
-    expect(document.body.classList.contains('has-custom-bg')).toBe(false);
     expect(document.body.style.backgroundImage).toBe('');
   });
 
@@ -138,7 +134,7 @@ describe('useSettings theme and wallpaper DOM state', () => {
 
     expect(result).toEqual({ success: false, error: 'Session changed' });
     expect(settings.value.backgroundImageDataUrl).toBe('');
-    expect(document.body.classList.contains('has-custom-bg')).toBe(false);
+    expect(document.body.style.backgroundImage).toBe('');
   });
 
   it('deduplicates concurrent loadSettings calls into a single API request', async () => {

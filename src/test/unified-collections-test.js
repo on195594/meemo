@@ -1,5 +1,7 @@
 'use strict';
 
+var helpers = require('./helpers.js');
+
 /* global it:false */
 /* global describe:false */
 /* global before:false */
@@ -24,7 +26,7 @@ describe('Unified Collections Model (RF-204)', function () {
         this.timeout(20000);
 
         // Clear database first before establishing test client
-        await config._clearDatabase();
+        await helpers.clearDatabase();
         dbClient = await MongoClient.connect(config.databaseUrl);
         db = dbClient.db();
         config.db = db;
@@ -36,7 +38,7 @@ describe('Unified Collections Model (RF-204)', function () {
 
     after(async function () {
         if (dbClient) {
-            await config._clearDatabase();
+            await helpers.clearDatabase();
             await dbClient.close();
         }
     });
@@ -90,7 +92,7 @@ describe('Unified Collections Model (RF-204)', function () {
         it('rejects unsupported colors in direct database writes', async function () {
             var insertError;
             try {
-                await things.insertFull(testUserId, 'Invalid color', [], [], [], 1, 1, 'red');
+                await helpers.insertThing(testUserId, 'Invalid color', [], [], [], 1, 1, 'red');
             } catch (error) {
                 insertError = error;
             }
@@ -165,7 +167,7 @@ describe('Unified Collections Model (RF-204)', function () {
             await db.collection('things').deleteMany({ ownerId: paginationOwner });
         });
 
-        it('orders equal timestamps deterministically across pages and lean reads', async function () {
+        it('orders equal timestamps deterministically across pages and export rows', async function () {
             var firstPage = await things.getAll(paginationOwner, {}, 0, 3);
             var secondPage = await things.getAll(paginationOwner, {}, 3, 3);
             var ids = firstPage.concat(secondPage).map(function (thing) { return thing._id; });
@@ -180,15 +182,20 @@ describe('Unified Collections Model (RF-204)', function () {
             ]);
             expect(new Set(ids).size).to.equal(6);
 
-            var lean = await things.getAllLean(paginationOwner);
-            expect(lean.map(function (thing) { return thing._id; })).to.eql([
-                '000000000000000000000006',
-                '000000000000000000000005',
-                '000000000000000000000004',
-                '000000000000000000000003',
-                '000000000000000000000002',
-                '000000000000000000000001'
+            var exportRows = await things.getExportRows(paginationOwner);
+            expect(exportRows.map(function (thing) { return thing.content; })).to.eql([
+                'vr207-6', 'vr207-5', 'vr207-4', 'vr207-3', 'vr207-2', 'vr207-1'
             ]);
+            exportRows.forEach(function (row) {
+                expect(row).not.to.have.property('_id');
+                expect(row).not.to.have.property('ownerId');
+                expect(row).not.to.have.property('tags');
+                expect(row).to.have.property('createdAt');
+                expect(row).to.have.property('modifiedAt');
+                expect(row).to.have.property('content');
+                expect(row).to.have.property('externalContent');
+                expect(row).to.have.property('attachments');
+            });
         });
 
         it('keeps authenticated and public pagination in parity', async function () {

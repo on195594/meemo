@@ -29,7 +29,7 @@ async function startServer(options) {
     await Promise.all([
         things.ensureIndexes(),
         settings.ensureIndexes(),
-        require('./src/users.js').getRepository().ensureIndexes()
+        require('./src/users.js').ensureIndexes()
     ]);
 
     var app = createApp(Object.assign({}, options, { client: connection.client, shutdownManager: shutdownManager, sessionSecret: sessionConfig.sessionSecret }));

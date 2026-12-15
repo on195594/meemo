@@ -32,7 +32,13 @@ async function getThing(req, res) {
 
 async function getAll(req, res) {
     var query = things.buildSearchFilter(req.query.filter, req.query.mode) || {};
-    var result = await sharing.getAll(req.params.userId, query, req.query.skip, req.query.limit);
+    var result;
+    try {
+        result = await sharing.getAll(req.params.userId, query, req.query.skip, req.query.limit);
+    } catch (error) {
+        if (error.message === 'not found') throw new HttpError(404, 'not found');
+        throw error;
+    }
     res.status(200).json({ things: result });
 }
 

@@ -205,7 +205,7 @@ import { ref, reactive, computed, watch, nextTick, onUnmounted, getCurrentInstan
 import type { Thing, AttachmentDescriptor, NoteColor } from '../api/client';
 import { renderMarkdown, stripImageAttachmentReferences } from '../utils/markdown';
 import type { LightboxImage } from './ImageLightbox.vue';
-import { attachmentUrl as getAttachmentUrl, imageAttachments as getImageAttachments, fileAttachments as getFileAttachments, collectImages as collectNoteImages, formatFileSize } from '../utils/attachments';
+import { attachmentUrl as getAttachmentUrl, imageAttachments as getImageAttachments, fileAttachments as getFileAttachments, formatFileSize } from '../utils/attachments';
 import { useNoteBodyInteraction } from '../composables/useNoteBodyInteraction';
 import UiIcon from './UiIcon.vue';
 import ActionMenu from './ActionMenu.vue';
@@ -265,7 +265,7 @@ const bodyDraft = ref('');
 const editDraft = computed(() => joinTitle(titleDraft.value, bodyDraft.value));
 // Field values as last loaded from the server; any difference from them is an unsaved edit.
 const baseline = reactive({ title: '', body: '' });
-const draftSnapshot = ref<Thing | null>({ ...currentNote.value });
+const draftSnapshot = ref<Thing>({ ...currentNote.value });
 function setDraft(content: string) {
   draftSnapshot.value = { ...currentNote.value };
   const parts = splitTitle(content);
@@ -311,9 +311,7 @@ watch([editDraft, hasUnsavedChanges, draftSnapshot], () => {
   if (!props.open) return;
   draftScheduler.schedule(noteDraftKey.value, hasUnsavedChanges.value && editDraft.value.trim() ? {
     content: editDraft.value,
-    baseline: draftSnapshot.value ? {
-      content: draftSnapshot.value.content, revision: draftSnapshot.value.revision,
-    } : undefined,
+    baseline: { content: draftSnapshot.value.content, revision: draftSnapshot.value.revision },
   } : null);
 });
 
@@ -354,24 +352,17 @@ const renderedHtml = computed(() => {
   return renderMarkdown(stripped);
 });
 
-const collectImages = () => collectNoteImages(currentNote.value, renderedBodyRef.value);
-
 const instance = getCurrentInstance();
 const colorPaletteId = `note-colors-${instance!.uid}`;
 const hasImageClickListener = computed(() => Boolean(instance?.vnode.props?.onImageClick));
-
-function openLightbox(src: string) {
-  const images = collectImages();
-  if (images.length === 0) return;
-  const index = images.findIndex(img => img.src === src);
-  emit('imageClick', images, index >= 0 ? index : 0);
-}
 
 const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   canEdit: () => props.canEdit,
   hasImageClickListener: () => hasImageClickListener.value,
   attachmentUrl,
-  onImage: openLightbox,
+  getThing: () => currentNote.value,
+  getBody: () => renderedBodyRef.value,
+  onImageClick: (images, index) => { emit('imageClick', images, index); },
   onTag: (tag) => { closeWithSave(); emit('tagClick', tag); },
   onWikilink: (query) => { closeWithSave(); emit('wikilinkClick', query); },
 });
@@ -416,9 +407,6 @@ function handleTextareaKeydown(e: KeyboardEvent) {
   if (((e.ctrlKey || e.metaKey) && e.key === 'Enter') || ((e.ctrlKey || e.metaKey) && e.key === 's')) {
     e.preventDefault();
     saveContent();
-  } else if (e.key === 'Escape') {
-    e.preventDefault();
-    closeWithSave();
   }
 }
 
@@ -453,7 +441,7 @@ async function saveContent(manual = true): Promise<boolean> {
 
     try {
       if (!props.onSaveEdit) return true;
-      const result = await props.onSaveEdit(currentNote.value._id, { content: trimmed }, draftSnapshot.value || undefined);
+      const result = await props.onSaveEdit(currentNote.value._id, { content: trimmed }, draftSnapshot.value);
       if (result.success) {
         autoSaveRetryCount = 0;
         if (result.thing) currentNote.value = { ...result.thing };
@@ -661,17 +649,13 @@ watch(
         const saved = props.canEdit ? loadDraft<{
           content?: unknown; baseline?: { content?: unknown; revision?: unknown };
         }>(noteDraftKey.value) : null;
-        restoredDraft.value = typeof saved?.content === 'string' && !!saved.content && saved.content !== props.thing.content;
-        if (saved && restoredDraft.value && typeof saved.content === 'string') {
-          const base = saved.baseline;
-          if (base && typeof base.content === 'string' && typeof base.revision === 'number' &&
-              Number.isSafeInteger(base.revision) && base.revision >= 1) {
-            draftSnapshot.value = { ...currentNote.value, content: base.content, revision: base.revision };
-          } else {
-            // Keep legacy baselines unknown across persistence/reload until an explicit owner save.
-            draftSnapshot.value = null;
-            autoSavePaused = true;
-          }
+        const base = saved?.baseline;
+        // A draft is only restorable with the server revision it was edited from.
+        if (typeof saved?.content === 'string' && saved.content && saved.content !== props.thing.content &&
+            typeof base?.content === 'string' && typeof base.revision === 'number' &&
+            Number.isSafeInteger(base.revision) && base.revision >= 1) {
+          restoredDraft.value = true;
+          draftSnapshot.value = { ...currentNote.value, content: base.content, revision: base.revision };
           const parts = splitTitle(saved.content);
           titleDraft.value = parts.title;
           bodyDraft.value = parts.body;

@@ -181,7 +181,7 @@
 
 <script setup lang="ts">
 import { ref, computed, nextTick, onUnmounted, getCurrentInstance } from 'vue';
-import { attachmentUrl as getAttachmentUrl, imageAttachments as getImageAttachments, fileAttachments as getFileAttachments, collectImages as collectNoteImages, formatFileSize } from '../utils/attachments';
+import { attachmentUrl as getAttachmentUrl, imageAttachments as getImageAttachments, fileAttachments as getFileAttachments, formatFileSize } from '../utils/attachments';
 import { useNoteBodyInteraction } from '../composables/useNoteBodyInteraction';
 import UiIcon from './UiIcon.vue';
 import ActionMenu from './ActionMenu.vue';
@@ -525,15 +525,6 @@ function handleCardKeydown(event: KeyboardEvent) {
 
 const cardBodyRef = ref<HTMLElement | null>(null);
 
-const collectImages = () => collectNoteImages(props.thing, cardBodyRef.value);
-
-function openLightbox(src: string) {
-  const images = collectImages();
-  if (images.length === 0) return;
-  const index = images.findIndex((img) => img.src === src);
-  emit('imageClick', images, index >= 0 ? index : 0);
-}
-
 const hasImageClickListener = computed(() => Boolean(instance?.vnode.props?.onImageClick));
 const taskOverrides = new Map<number, boolean>();
 let activeTaskSaves = 0;
@@ -585,8 +576,10 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   canEdit: () => props.canEdit,
   hasImageClickListener: () => hasImageClickListener.value,
   attachmentUrl,
+  getThing: () => props.thing,
+  getBody: () => cardBodyRef.value,
+  onImageClick: (images, index) => { emit('imageClick', images, index); },
   onTask: toggleBodyTask,
-  onImage: openLightbox,
   onTag: (tag) => { emit('tagClick', tag); },
   onWikilink: (query) => { emit('wikilinkClick', query); },
 });

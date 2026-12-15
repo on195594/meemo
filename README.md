@@ -37,7 +37,6 @@ For public hosting or reverse proxy setup, set `APP_ORIGIN="https://meemo.exampl
 | `REGISTRATION_MODE` | `open` in dev; `first-user` in prod | `first-user` | Account registration: `open`, `first-user`, or `disabled` |
 | `TRUST_PROXY` | `loopback, uniquelocal` | App default | Express `trust proxy` setting |
 | `CORS_ORIGIN` | Unset | Unset | Optional comma-separated credentialed CORS origins |
-| `URL_ENRICHMENT_ENABLED` | `false` | App default | Outbound URL metadata probe (disabled for SSRF safety) |
 | `MAX_ATTACHMENT_SIZE` | `10485760` (10MB) | App default | Max attachment upload bytes |
 | `MAX_IMPORT_SIZE` | `52428800` (50MB) | App default | Max import `.tar` archive bytes |
 | `SHUTDOWN_TIMEOUT_MS` | `15000` | App default | Graceful HTTP shutdown timeout (ms) |

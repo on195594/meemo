@@ -2,7 +2,7 @@
 // Writes, auth, assistant/OAuth and file routes always go straight to the network.
 const VERSION = 'v1';
 const SHELL = 'meemo-shell-' + VERSION;
-const DATA = 'meemo-data-v2'; // isolate requests still running in the pre-fix worker
+const DATA = 'meemo-data-v2';
 const INVALID_DATA = '/__meemo_offline_invalid__';
 const NAVIGATION_TIMEOUT_MS = 2500;
 const BYPASS = /^\/(mcp|oauth|\.well-known|assistant|api\/(mcp|files|export|import|login|logout|register|health))(\/|$)/;
@@ -93,7 +93,7 @@ function isCurrent(generation) {
   return generation === dataGeneration && !authChanges && dataAvailable;
 }
 
-async function api(request, cacheable = true) {
+async function api(request, cacheable = true, waitUntil = () => {}) {
   const generation = dataGeneration;
   let response;
   try {
@@ -114,18 +114,20 @@ async function api(request, cacheable = true) {
   if (response.status === 401 && generation === dataGeneration) {
     await invalidateData().catch(() => {});
   } else if (cacheable && response.ok) {
-    await withData(async () => {
+    // Answer the page now; the cache write and trimming finish in the background under the same fences.
+    const copy = response.clone();
+    waitUntil(withData(async () => {
       if (!isCurrent(generation)) return;
       cacheDirty = true;
       const cache = await caches.open(DATA);
       if (!isCurrent(generation)) return;
-      await cache.put(request, response.clone());
+      await cache.put(request, copy);
       const keys = await cache.keys();
       const excess = keys.length - MAX_DATA_CACHE_ENTRIES;
       for (let i = 0; i < excess; i++) {
         await cache.delete(keys[i]);
       }
-    }).catch(() => {});
+    }).catch(() => {}));
   }
   return response;
 }
@@ -173,7 +175,7 @@ self.addEventListener('fetch', (event) => {
       event.respondWith(changeSession(request));
     } else if (!/^\/api\/(login|register)(\/|$)/.test(url.pathname)) {
       // Observe expiry on writes/XHR too, without caching their responses.
-      event.respondWith(api(request, strategy === 'api'));
+      event.respondWith(api(request, strategy === 'api', (work) => event.waitUntil(work)));
     }
   } else if (strategy) event.respondWith(handlers[strategy](request));
 });

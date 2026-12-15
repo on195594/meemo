@@ -7,7 +7,7 @@ import SettingsModal from './SettingsModal.vue';
 vi.mock('../composables/useSettings', () => ({ useSettings: vi.fn(), getStoredTheme: vi.fn(() => 'auto') }));
 enableAutoUnmount(afterEach);
 const wallpaper = 'data:image/png;base64,aGVsbG8=';
-const initial = { title: 'My Notes', theme: 'dark' as const, wide: true, wideNavbar: false, publicBackground: true, keepPositionAfterEdit: true, backgroundImageDataUrl: wallpaper };
+const initial = { title: 'My Notes', theme: 'dark' as const, wide: true, backgroundImageDataUrl: wallpaper };
 const saveSettings = vi.fn();
 function render() {
   return mount(SettingsModal, { props: { modelValue: true }, global: { stubs: { RouterLink: true } } });
@@ -23,7 +23,7 @@ describe('SettingsModal', () => {
     const wrapper = render();
     expect((wrapper.get('#settings-title-input').element as HTMLInputElement).value).toBe('My Notes');
     expect((wrapper.get('select').element as HTMLSelectElement).value).toBe('dark');
-    expect(wrapper.findAll('input[type="checkbox"]').map(input => (input.element as HTMLInputElement).checked)).toEqual([true, false, true, true]);
+    expect(wrapper.findAll('input[type="checkbox"]').map(input => (input.element as HTMLInputElement).checked)).toEqual([true]);
     expect(wrapper.get('.image-picker-box').attributes('style')).toContain(wallpaper);
   });
 
@@ -45,10 +45,10 @@ describe('SettingsModal', () => {
     expect(wrapper.get('.image-picker-box').attributes('style') || '').not.toContain(wallpaper);
     await wrapper.get('#settings-title-input').setValue('  Updated  ');
     await wrapper.get('select').setValue('light');
-    await wrapper.findAll('input[type="checkbox"]')[1].setValue(true);
+    await wrapper.findAll('input[type="checkbox"]')[0].setValue(false);
     await wrapper.get('form').trigger('submit');
     await flushPromises();
-    expect(saveSettings).toHaveBeenCalledExactlyOnceWith({ ...initial, title: 'Updated', theme: 'light', wideNavbar: true, backgroundImageDataUrl: '' });
+    expect(saveSettings).toHaveBeenCalledExactlyOnceWith({ ...initial, title: 'Updated', theme: 'light', wide: false, backgroundImageDataUrl: '' });
     expect(wrapper.emitted('update:modelValue')).toEqual([[false]]);
   });
 

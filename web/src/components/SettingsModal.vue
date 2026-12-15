@@ -60,25 +60,6 @@
               <input type="checkbox" v-model="formWide" :disabled="isLoading" />
               <span>Wide notes container</span>
             </label>
-            <label class="checkbox-label">
-              <input type="checkbox" v-model="formWideNavbar" :disabled="isLoading" />
-              <span>Wide navigation toolbar</span>
-            </label>
-            <label class="checkbox-label">
-              <input type="checkbox" v-model="formPublicBackground" :disabled="isLoading" />
-              <span>Show background image on public feed</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- Section: Behavior -->
-        <div class="form-group">
-          <span class="form-label">Behavior</span>
-          <div class="checkbox-list">
-            <label class="checkbox-label">
-              <input type="checkbox" v-model="formKeepPosition" :disabled="isLoading" />
-              <span>Keep scroll position after edit</span>
-            </label>
           </div>
         </div>
 
@@ -142,9 +123,6 @@ const { settings, isLoading, saveSettings } = useSettings();
 const formTitle = ref('Meemo');
 const formTheme = ref<ThemeMode>('auto');
 const formWide = ref(false);
-const formWideNavbar = ref(false);
-const formPublicBackground = ref(false);
-const formKeepPosition = ref(false);
 const formBackgroundUrl = ref('');
 const errorMessage = ref<string | null>(null);
 
@@ -158,9 +136,6 @@ watch(
       formTitle.value = settings.value.title || 'Meemo';
       formTheme.value = settings.value.theme || getStoredTheme();
       formWide.value = !!settings.value.wide;
-      formWideNavbar.value = !!settings.value.wideNavbar;
-      formPublicBackground.value = !!settings.value.publicBackground;
-      formKeepPosition.value = !!settings.value.keepPositionAfterEdit;
       formBackgroundUrl.value = settings.value.backgroundImageDataUrl || '';
     }
   },
@@ -213,9 +188,6 @@ async function handleSave() {
     title: formTitle.value.trim() || 'Meemo',
     theme: formTheme.value,
     wide: formWide.value,
-    wideNavbar: formWideNavbar.value,
-    publicBackground: formPublicBackground.value,
-    keepPositionAfterEdit: formKeepPosition.value,
     backgroundImageDataUrl: formBackgroundUrl.value,
   });
 

@@ -76,7 +76,7 @@ function consumePrefetch(path: string, options: RequestInit, requestGeneration: 
   // The first GET claims this slot, even if navigation changed the query since boot.
   delete map[endpoint];
   if (Object.keys(map).length === 0) clearPrefetch();
-  return entry.url === path && !options.signal ? entry.response : null;
+  return entry.url === path ? entry.response : null;
 }
 
 export function onUnauthorized(handler: UnauthorizedHandler): () => void {
@@ -185,17 +185,15 @@ export const api = {
   },
 
   things: {
-    list: (params?: ListThingsQuery, signal?: AbortSignal) => {
+    list: (params?: ListThingsQuery) => {
       const query = new URLSearchParams();
       if (params?.filter) query.set('filter', params.filter);
-      if (params?.mode) query.set('mode', params.mode);
-      if (params?.sticky !== undefined) query.set('sticky', String(params.sticky));
       if (params?.archived !== undefined) query.set('archived', String(params.archived));
       if (params?.deleted !== undefined) query.set('deleted', String(params.deleted));
       if (params?.skip !== undefined) query.set('skip', String(params.skip));
       if (params?.limit !== undefined) query.set('limit', String(params.limit));
       const qs = query.toString();
-      return request<ListThingsResponse>(`/api/things${qs ? '?' + qs : ''}`, { signal });
+      return request<ListThingsResponse>(`/api/things${qs ? '?' + qs : ''}`);
     },
     get: (id: string) => request<ThingResponse>(`/api/things/${id}`),
     create: (data: CreateThingRequest) =>
@@ -243,7 +241,6 @@ export const api = {
     listThings: (userId: string, params?: ListPublicThingsQuery) => {
       const query = new URLSearchParams();
       if (params?.filter) query.set('filter', params.filter);
-      if (params?.mode) query.set('mode', params.mode);
       if (params?.skip !== undefined) query.set('skip', String(params.skip));
       if (params?.limit !== undefined) query.set('limit', String(params.limit));
       const qs = query.toString();

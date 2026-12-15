@@ -1,5 +1,7 @@
 'use strict';
 
+var helpers = require('./helpers.js');
+
 /* global it:false */
 /* global describe:false */
 /* global before:false */
@@ -12,7 +14,6 @@ var os = require('os');
 var request = require('supertest');
 var config = require('../config.js');
 var users = require('../users.js');
-var attachmentService = require('../services/attachment-service.js');
 var uploads = require('../http/uploads.js');
 var appModule = require('../../app.js');
 var createApp = appModule.createApp;
@@ -38,7 +39,7 @@ describe('Upload Limits and Storage Key Hardening (RF-105)', function () {
 
         fs.rmSync(testAttachmentDir, { recursive: true, force: true });
 
-        await config._clearDatabase();
+        await helpers.clearDatabase();
         dbClient = await require('mongodb').MongoClient.connect(config.databaseUrl);
         config.db = dbClient.db();
         app = createApp({ sessionMemory: true });
@@ -58,7 +59,7 @@ describe('Upload Limits and Storage Key Hardening (RF-105)', function () {
             else process.env.MAX_IMPORT_SIZE = prevMaxImport;
 
             fs.rmSync(testAttachmentDir, { recursive: true, force: true });
-            await config._clearDatabase();
+            await helpers.clearDatabase();
         } finally {
             config.db = previousDb;
             if (dbClient) await dbClient.close();
@@ -68,19 +69,25 @@ describe('Upload Limits and Storage Key Hardening (RF-105)', function () {
     it('removes temporary disk files when a multipart uploader disconnects', async function () {
         this.timeout(6000);
         var http = require('http');
-        var directory = fs.mkdtempSync(path.join(os.tmpdir(), 'meemo-aborted-upload-'));
-        var upload = require('multer')({ dest: directory, limits: uploads.uploadLimits(1024) }).any();
+        var owner = typeof process.geteuid === 'function' ? process.geteuid() : process.pid;
+        var directory = path.join(os.tmpdir(), 'meemo-uploads-' + owner);
+        var upload = uploads.createUploads().attachmentUpload;
         var server = http.createServer(function (req, res) {
             upload(req, res, function () { res.end(); });
         });
+        var beforeFiles = new Set(fs.existsSync(directory) ? fs.readdirSync(directory) : []);
         var pendingRequest;
+
+        function newTempFiles() {
+            return fs.readdirSync(directory).filter(function (name) { return !beforeFiles.has(name); });
+        }
 
         async function waitForFileCount(count) {
             for (var i = 0; i < 100; i++) {
-                if (fs.readdirSync(directory).length === count) return;
+                if (newTempFiles().length === count) return;
                 await new Promise(function (resolve) { setTimeout(resolve, 20); });
             }
-            expect(fs.readdirSync(directory).length).to.equal(count);
+            expect(newTempFiles().length).to.equal(count);
         }
 
         try {
@@ -99,37 +106,38 @@ describe('Upload Limits and Storage Key Hardening (RF-105)', function () {
             if (pendingRequest) pendingRequest.destroy();
             server.closeAllConnections();
             await new Promise(function (resolve) { server.close(resolve); });
-            fs.rmSync(directory, { recursive: true, force: true });
         }
     });
 
     describe('Image MIME and magic bytes verification', function () {
-        it('detects valid PNG magic bytes', function () {
-            var pngBuf = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
-            expect(attachmentService.detectImageType(pngBuf)).to.equal('image/png');
+        it('accepts valid PNG, JPEG, GIF, and WEBP magic bytes as images', async function () {
+            var cases = [
+                { ext: '.png', mime: 'image/png', buf: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]) },
+                { ext: '.jpg', mime: 'image/jpeg', buf: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]) },
+                { ext: '.gif', mime: 'image/gif', buf: Buffer.from('GIF89a123456') },
+                { ext: '.webp', mime: 'image/webp', buf: Buffer.from([0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x00]) }
+            ];
+            for (var c of cases) {
+                var res = await authAgent.post('/api/files')
+                    .attach('file', c.buf, { filename: 'sample' + c.ext, contentType: c.mime })
+                    .expect(201);
+                expect(res.body.type).to.equal('image');
+                expect(res.body.identifier.endsWith(c.ext)).to.be(true);
+            }
         });
 
-        it('detects valid JPEG magic bytes', function () {
-            var jpegBuf = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
-            expect(attachmentService.detectImageType(jpegBuf)).to.equal('image/jpeg');
-        });
-
-        it('detects valid GIF magic bytes', function () {
-            var gifBuf = Buffer.from('GIF89a123456');
-            expect(attachmentService.detectImageType(gifBuf)).to.equal('image/gif');
-        });
-
-        it('detects valid WEBP magic bytes', function () {
-            var webpBuf = Buffer.from([0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x00]);
-            expect(attachmentService.detectImageType(webpBuf)).to.equal('image/webp');
-        });
-
-        it('rejects spoofed images containing script or html', function () {
-            var scriptBuf = Buffer.from('<script>alert("xss")</script>');
-            expect(attachmentService.detectImageType(scriptBuf)).to.be(null);
-
-            var svgBuf = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
-            expect(attachmentService.detectImageType(svgBuf)).to.be(null);
+        it('downgrades spoofed images containing script or svg to unknown .bin', async function () {
+            var spoofed = [
+                { filename: 'xss.png', mime: 'image/png', buf: Buffer.from('<script>alert("xss")</script>') },
+                { filename: 'xss.svg', mime: 'image/svg+xml', buf: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>') }
+            ];
+            for (var s of spoofed) {
+                var res = await authAgent.post('/api/files')
+                    .attach('file', s.buf, { filename: s.filename, contentType: s.mime })
+                    .expect(201);
+                expect(res.body.type).to.equal('unknown');
+                expect(res.body.identifier.endsWith('.bin')).to.be(true);
+            }
         });
     });
 
@@ -218,12 +226,6 @@ describe('Upload Limits and Storage Key Hardening (RF-105)', function () {
                 'File too large',
                 done
             );
-        });
-
-        it('configures an aggregate parts cap in addition to stricter file and field caps', function () {
-            // files (1) + fields (10) is stricter than parts (12), so a valid
-            // multipart body cannot reach LIMIT_PART_COUNT before another cap.
-            expect(uploads.uploadLimits(1024).parts).to.equal(12);
         });
 
         uploadRoutes.forEach(function (route) {

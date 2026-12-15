@@ -1,12 +1,16 @@
-import type { AttachmentDescriptor } from '../api/client';
+import type { AttachmentDescriptor, Thing } from '../api/client';
+import type { LightboxImage } from '../components/ImageLightbox.vue';
+import { collectImages } from '../utils/attachments';
 import { isImageAttachment } from '../utils/markdown';
 
 export function useNoteBodyInteraction(options: {
   canEdit: () => boolean;
   hasImageClickListener: () => boolean;
   attachmentUrl: (attachment: AttachmentDescriptor) => string;
+  getThing: () => Thing;
+  getBody: () => HTMLElement | null;
+  onImageClick: (images: LightboxImage[], index: number) => void;
   onTask?: (checkbox: HTMLInputElement, index: number) => Promise<void>;
-  onImage: (src: string) => void;
   onTag: (tag: string) => void;
   onWikilink: (target: string) => void;
 }) {
@@ -14,10 +18,17 @@ export function useNoteBodyInteraction(options: {
     return !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0;
   }
 
+  function openLightbox(src: string) {
+    const images = collectImages(options.getThing(), options.getBody());
+    if (images.length === 0) return;
+    const index = images.findIndex((img) => img.src === src);
+    options.onImageClick(images, index >= 0 ? index : 0);
+  }
+
   function handleAttachmentClick(event: MouseEvent, attachment: AttachmentDescriptor) {
     if (options.hasImageClickListener() && isImageAttachment(attachment) && isPlainClick(event)) {
       event.preventDefault();
-      options.onImage(options.attachmentUrl(attachment));
+      openLightbox(options.attachmentUrl(attachment));
     }
   }
 
@@ -45,7 +56,7 @@ export function useNoteBodyInteraction(options: {
     if (image && options.hasImageClickListener() && !image.closest('a')) {
       event.preventDefault();
       event.stopPropagation();
-      options.onImage(image.getAttribute('src') || '');
+      openLightbox(image.getAttribute('src') || '');
       return;
     }
 

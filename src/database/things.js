@@ -42,56 +42,15 @@ function createIndex(collection, spec, options) {
     });
 }
 
-async function ensureTextIndex(collection) {
-    var TARGET_NAME = 'owner_text_content_tags';
-    var TARGET_SPEC = { ownerId: 1, content: 'text', tags: 'text' };
-    var TARGET_OPTIONS = { name: TARGET_NAME, weights: { tags: 10, content: 5 } };
-
-    function isTargetTextIndex(idx) {
-        return idx.name === TARGET_NAME &&
-            idx.key && idx.key.ownerId === 1 &&
-            idx.weights && idx.weights.tags === 10 && idx.weights.content === 5;
-    }
-
-    var indexes = await collection.indexes().catch(function () { return []; });
-    var existingTextIndex = indexes.find(function (idx) {
-        return idx.key && Object.values(idx.key).some(function (val) { return val === 'text'; });
+function ensureTextIndex(collection) {
+    return collection.createIndex({ ownerId: 1, content: 'text', tags: 'text' }, {
+        name: 'owner_text_content_tags',
+        weights: { tags: 10, content: 5 }
     });
-
-    if (existingTextIndex) {
-        if (isTargetTextIndex(existingTextIndex)) return;
-        await collection.dropIndex(existingTextIndex.name).catch(function (err) {
-            if (err && (err.codeName === 'IndexNotFound' || err.code === 27 || /index not found/i.test(err.message))) {
-                return;
-            }
-            throw err;
-        });
-    }
-
-    try {
-        await collection.createIndex(TARGET_SPEC, TARGET_OPTIONS);
-    } catch (err) {
-        if (err && (err.codeName === 'IndexOptionsConflict' || err.code === 85 || err.codeName === 'IndexKeySpecsConflict')) {
-            var refreshed = await collection.indexes().catch(function () { return []; });
-            if (refreshed.some(isTargetTextIndex)) return;
-        }
-        throw err;
-    }
 }
 
 async function ensureIndexes() {
-    if (!config.db) throw new Error('MongoDB database is not connected');
-    var collection = config.db.collection('things');
-    var configCol = config.db.collection('system_config');
-    var backfilled = await configCol.findOne({ _id: 'things-archived-backfilled' }).catch(function () { return null; });
-    if (!backfilled) {
-        await collection.updateMany({ archived: { $exists: false } }, { $set: { archived: false } });
-        await configCol.updateOne(
-            { _id: 'things-archived-backfilled' },
-            { $setOnInsert: { completedAt: Date.now() } },
-            { upsert: true }
-        ).catch(function () {});
-    }
+    var collection = getUnifiedCollection();
     await Promise.all([
         createIndex(collection, { ownerId: 1, modifiedAt: -1 }),
         createIndex(collection, { ownerId: 1, deletedAt: 1, archived: 1, sticky: -1, modifiedAt: -1, _id: -1 }),
@@ -119,15 +78,9 @@ function queryHasDeleted(query) {
     return false;
 }
 
-function postProcess(userId, thing) {
+function postProcess(thing) {
     if (!thing) return;
     thing._id = String(thing._id);
-    if (!thing.ownerId) thing.ownerId = userId;
-    if (!Number.isSafeInteger(thing.revision) || thing.revision < 1) thing.revision = 1;
-    thing.public = !!thing.public;
-    thing.shared = !!thing.shared;
-    thing.archived = !!thing.archived;
-    thing.sticky = !!thing.sticky;
     thing.color = noteColors.normalizeNoteColor(thing.color);
 }
 
@@ -154,19 +107,15 @@ function createListCursor(userId, query, skip, limit) {
 }
 
 async function getAll(userId, query, skip, limit) {
-    var cursor = createListCursor(userId, query, skip, limit);
-    return cursor.toArray().then(function (result) {
-        (result || []).forEach(postProcess.bind(null, userId));
-        return result || [];
-    });
+    var result = await createListCursor(userId, query, skip, limit).toArray();
+    result.forEach(postProcess);
+    return result;
 }
 
-async function getAllLean(userId) {
-    var result = await getUnifiedCollection().find({ ownerId: userId, deletedAt: { $exists: false } })
-        .sort({ modifiedAt: -1, _id: -1 })
-        .toArray();
-    (result || []).forEach(postProcess.bind(null, userId));
-    return result || [];
+function getExportRows(userId) {
+    return getUnifiedCollection().find({ ownerId: userId, deletedAt: { $exists: false } }, {
+        projection: { _id: 0, createdAt: 1, modifiedAt: 1, revision: 1, content: 1, externalContent: 1, attachments: 1, color: 1 }
+    }).sort({ modifiedAt: -1, _id: -1 }).toArray();
 }
 
 function getSummaries(userId, query, skip, limit, includeContent) {
@@ -214,7 +163,7 @@ async function get(userId, thingId) {
     var id = new ObjectId(thingId);
     var result = await getUnifiedCollection().findOne({ _id: id, ownerId: userId, deletedAt: { $exists: false } });
     if (!result) throw notFoundError();
-    postProcess(userId, result);
+    postProcess(result);
     return result;
 }
 
@@ -222,13 +171,9 @@ async function getAttachmentTarget(userId, thingId) {
     if (!ObjectId.isValid(thingId)) throw notFoundError();
     var result = await getUnifiedCollection().findOne(
         { _id: new ObjectId(thingId), ownerId: userId, deletedAt: { $exists: false } },
-        { projection: { ownerId: 1, attachments: 1, public: 1, shared: 1 } }
+        { projection: { attachments: 1, public: 1, shared: 1 } }
     );
     if (!result) throw notFoundError();
-    result._id = String(result._id);
-    if (!result.ownerId) result.ownerId = userId;
-    result.public = !!result.public;
-    result.shared = !!result.shared;
     return result;
 }
 
@@ -247,12 +192,15 @@ async function getById(thingId) {
     var id = new ObjectId(thingId);
     var result = await getUnifiedCollection().findOne({ _id: id });
     if (!result) throw notFoundError();
-    postProcess(result.ownerId, result);
+    postProcess(result);
     return result;
 }
 
 async function add(userId, content, tags, attachments, externalContent, color = 'default', assistant) {
-    return insertFull(userId, content, tags, attachments, externalContent, Date.now(), Date.now(), color, assistant);
+    var doc = buildThingDoc(userId, content, tags, attachments, externalContent, Date.now(), Date.now(), color, assistant);
+    var result = await getUnifiedCollection().insertOne(doc);
+    doc._id = result.insertedId.toString();
+    return doc;
 }
 
 function buildThingDoc(userId, content, tags, attachments, externalContent, createdAt, modifiedAt, color = 'default', assistant) {
@@ -279,15 +227,6 @@ function buildThingDoc(userId, content, tags, attachments, externalContent, crea
     return doc;
 }
 
-async function insertFull(userId, content, tags, attachments, externalContent, createdAt, modifiedAt, color = 'default', assistant) {
-    var doc = buildThingDoc(userId, content, tags, attachments, externalContent, createdAt, modifiedAt, color, assistant);
-    var result = await getUnifiedCollection().insertOne(doc);
-    if (!result) throw new Error('no result returned');
-    doc._id = result.insertedId.toString();
-    postProcess(userId, doc);
-    return doc;
-}
-
 async function insertManyFull(userId, items, onPreparedDocs) {
     if (!items.length) return [];
     var docs = items.map(function (item) {
@@ -308,7 +247,6 @@ async function insertManyFull(userId, items, onPreparedDocs) {
     var result = await getUnifiedCollection().insertMany(docs, { ordered: true });
     docs.forEach(function (doc, index) {
         doc._id = String((result && result.insertedIds && result.insertedIds[index]) || doc._id);
-        postProcess(userId, doc);
     });
     return docs;
 }
@@ -350,7 +288,7 @@ async function put(userId, thingId, content, tags, attachments, externalContent,
         var existing = await collection.findOne({ _id: id, ownerId: userId }, { projection: { _id: 1 } });
         throw existing ? conflictError() : notFoundError();
     }
-    postProcess(userId, result);
+    postProcess(result);
     return result;
 }
 
@@ -398,21 +336,21 @@ async function restore(userId, thingId, expectedRevision) {
         var existing = await collection.findOne({ _id: id, ownerId: userId }, { projection: { _id: 1, deletedAt: 1 } });
         throw existing ? conflictError() : notFoundError();
     }
-    postProcess(userId, result);
+    postProcess(result);
     return result;
 }
 
-async function purge(userId, thingId, expectedRevision) {
-    if (!ObjectId.isValid(thingId)) throw notFoundError();
-
-    requireRevision(expectedRevision, false);
-    var result = await getUnifiedCollection().deleteOne({ _id: new ObjectId(thingId), ownerId: userId, revision: expectedRevision });
-    if (!result.deletedCount) throw notFoundError();
+async function purgeImported(userId, thingIds) {
+    await getUnifiedCollection().deleteMany({
+        _id: { $in: thingIds.map(function (id) { return new ObjectId(id); }) },
+        ownerId: userId,
+        revision: 1
+    });
 }
 
 module.exports = {
     getAll: getAll,
-    getAllLean: getAllLean,
+    getExportRows: getExportRows,
     getTagUsage: getTagUsage,
     getSummaries: getSummaries,
     getSnapshot: getSnapshot,
@@ -422,13 +360,11 @@ module.exports = {
     getDeleteTarget: getDeleteTarget,
     getById: getById,
     add: add,
-    insertFull: insertFull,
     insertManyFull: insertManyFull,
     put: put,
     del: del,
     restore: restore,
-    purge: purge,
+    purgeImported: purgeImported,
     ensureIndexes: ensureIndexes,
-    getUnifiedCollection: getUnifiedCollection,
-    queryHasText: queryHasText
+    getUnifiedCollection: getUnifiedCollection
 };

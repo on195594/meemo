@@ -292,18 +292,15 @@ kbd,
 /* Protective canvas overlay when a custom background wallpaper is active.
    NOTE: Do NOT use backdrop-filter on #meemo-app as it forms a containing block
    for position: fixed descendants (modals, floating batch action bar). */
-body.has-custom-bg #meemo-app,
 #meemo-app.has-custom-bg {
   background-color: rgba(246, 247, 249, 0.88);
 }
 
-:root[data-theme="dark"] body.has-custom-bg #meemo-app,
 :root[data-theme="dark"] #meemo-app.has-custom-bg {
   background-color: rgba(14, 17, 23, 0.88);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) body.has-custom-bg #meemo-app,
   :root:not([data-theme="light"]) #meemo-app.has-custom-bg {
     background-color: rgba(14, 17, 23, 0.88);
   }

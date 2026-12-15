@@ -1,5 +1,7 @@
 'use strict';
 
+var helpers = require('./helpers.js');
+
 /* global it:false */
 /* global describe:false */
 /* global before:false */
@@ -27,6 +29,7 @@ describe('Attachment Authorization (RF-104)', function () {
 
     var alicePrivateThingId;
     var alicePublicThingId;
+    var aliceUserId;
 
     var alicePrivateFile = 'alice_secret_doc.txt';
     var alicePublicFile = 'alice_public_banner.txt';
@@ -37,7 +40,7 @@ describe('Attachment Authorization (RF-104)', function () {
         config.attachmentDir = testAttachmentDir;
         fs.rmSync(testAttachmentDir, { recursive: true, force: true });
 
-        await config._clearDatabase();
+        await helpers.clearDatabase();
         dbClient = await require('mongodb').MongoClient.connect(config.databaseUrl);
         config.db = dbClient.db();
         app = createApp({ sessionMemory: true });
@@ -45,9 +48,10 @@ describe('Attachment Authorization (RF-104)', function () {
         // Create accounts for alice and bob
         await users.create('alice', 'alice@example.com', 'Alice', 'Password123!');
         await users.create('bob', 'bob@example.com', 'Bob', 'Password123!');
+        aliceUserId = (await users.resolveUser('alice')).id;
 
         // Create storage folder and files
-        var aliceDir = path.join(testAttachmentDir, 'alice');
+        var aliceDir = path.join(testAttachmentDir, aliceUserId);
         fs.mkdirSync(aliceDir, { recursive: true });
 
         fs.writeFileSync(path.join(aliceDir, alicePrivateFile), 'Alice Private Secret');
@@ -56,14 +60,14 @@ describe('Attachment Authorization (RF-104)', function () {
 
         // Create notes for Alice: one private, one public
         var privAttach = [{ identifier: alicePrivateFile, fileName: 'secret.txt', type: 'unknown' }];
-        var thing1 = await logic.add('alice', 'Alice private note', privAttach);
+        var thing1 = await logic.add(aliceUserId, 'Alice private note', privAttach);
         alicePrivateThingId = thing1._id.toString();
 
         var pubAttach = [{ identifier: alicePublicFile, fileName: 'banner.txt', type: 'unknown' }];
-        var thing2 = await logic.add('alice', 'Alice public note', pubAttach);
+        var thing2 = await logic.add(aliceUserId, 'Alice public note', pubAttach);
         var t2Id = thing2._id.toString();
         // Make it public
-        await logic.put('alice', t2Id, 'Alice public note', pubAttach, true, false, false, false, undefined, thing2.revision);
+        await logic.put(aliceUserId, t2Id, 'Alice public note', pubAttach, true, false, false, false, undefined, thing2.revision);
         alicePublicThingId = t2Id;
 
         // Set up authenticated agents
@@ -77,7 +81,7 @@ describe('Attachment Authorization (RF-104)', function () {
         try {
             config.attachmentDir = prevAttachmentDir;
             fs.rmSync(testAttachmentDir, { recursive: true, force: true });
-            await config._clearDatabase();
+            await helpers.clearDatabase();
         } finally {
             config.db = previousDb;
             if (dbClient) await dbClient.close();
@@ -135,7 +139,7 @@ describe('Attachment Authorization (RF-104)', function () {
 
         it('encodes spaces and special characters in download filenames', async function () {
             var fileName = 'report 100% #1.txt';
-            var note = await logic.add('alice', 'Encoded download', [{
+            var note = await logic.add(aliceUserId, 'Encoded download', [{
                 identifier: alicePrivateFile, fileName: fileName, type: 'unknown'
             }]);
             var response = await aliceAgent
@@ -146,10 +150,10 @@ describe('Attachment Authorization (RF-104)', function () {
 
         it('returns a clean 404 when an attached file disappears from disk', async function () {
             var identifier = 'missing-on-disk.txt';
-            var filePath = path.join(testAttachmentDir, 'alice', identifier);
+            var filePath = path.join(testAttachmentDir, aliceUserId, identifier);
             fs.writeFileSync(filePath, 'Temporary attachment');
             var attachment = { identifier: identifier, fileName: 'missing.txt', type: 'unknown' };
-            var note = await logic.add('alice', 'Missing file', [attachment]);
+            var note = await logic.add(aliceUserId, 'Missing file', [attachment]);
             var url = '/api/files/alice/' + note._id + '/' + identifier;
             await aliceAgent.get(url).expect(200);
             fs.unlinkSync(filePath);
@@ -159,7 +163,7 @@ describe('Attachment Authorization (RF-104)', function () {
                 status: 'Not Found', code: 'not_found', message: 'file not found'
             });
             expect(response.text).not.to.contain(testAttachmentDir);
-            expect((await logic.get('alice', note._id)).attachments).to.eql([attachment]);
+            expect((await logic.get(aliceUserId, note._id)).attachments).to.eql([attachment]);
         });
     });
 

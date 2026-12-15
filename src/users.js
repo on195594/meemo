@@ -3,7 +3,8 @@
 'use strict';
 
 var bcrypt = require('bcrypt'),
-    MongoUserRepository = require('./database/users-mongo.js');
+    ObjectId = require('mongodb').ObjectId,
+    config = require('./config.js');
 
 class UserError extends Error {
     constructor(code, messageOrError) {
@@ -17,112 +18,145 @@ UserError.NOT_FOUND = 'not found';
 UserError.NOT_AUTHORIZED = 'not authorized';
 UserError.INTERNAL_ERROR = 'internal error';
 
-var repository = null;
+var WITHOUT_PASSWORD = { projection: { passwordHash: 0 } };
 
-function getRepository() {
-    if (!repository) {
-        repository = new MongoUserRepository();
-    }
-    return repository;
+function getDb() {
+    if (!config.db) throw new Error('MongoDB database is not connected');
+    return config.db;
 }
 
-function setRepository(value) {
-    repository = value;
+function collection() {
+    return getDb().collection('users');
 }
 
-async function profile(userId, full) {
+function isDuplicateKey(error) {
+    return error.code === 11000 || (error.message && error.message.indexOf('E11000') !== -1);
+}
+
+async function internal(operation) {
     try {
-        var user = await getRepository().get(userId);
+        return await operation();
+    } catch (error) {
+        if (error instanceof UserError) throw error;
+        throw new UserError(UserError.INTERNAL_ERROR, error);
+    }
+}
+
+function mapUser(doc) {
+    if (!doc) return null;
+    return {
+        id: String(doc._id),
+        username: doc.username,
+        displayName: doc.displayName,
+        email: doc.email,
+        createdAt: doc.createdAt,
+        status: doc.status || 'active'
+    };
+}
+
+/** Finds a user by canonical ObjectId string or case-insensitive username, without the password hash. */
+async function get(identifier) {
+    if (ObjectId.isValid(identifier) && String(new ObjectId(identifier)) === identifier) {
+        var byId = await collection().findOne({ _id: new ObjectId(identifier) }, WITHOUT_PASSWORD);
+        if (byId) return mapUser(byId);
+    }
+    return mapUser(await collection().findOne({ usernameNorm: identifier.toLowerCase() }, WITHOUT_PASSWORD));
+}
+
+async function ensureIndexes() {
+    await collection().createIndex({ usernameNorm: 1 }, { unique: true });
+}
+
+async function claimFirstUserRegistration() {
+    try {
+        await getDb().collection('system_config').insertOne({ _id: 'registration-initialized' });
+        return true;
+    } catch (error) {
+        if (isDuplicateKey(error)) return false;
+        throw error;
+    }
+}
+
+async function releaseFirstUserRegistration() {
+    return getDb().collection('system_config').deleteOne({ _id: 'registration-initialized' });
+}
+
+async function profile(userId) {
+    return internal(async function () {
+        var user = await get(userId);
+        if (!user) throw new UserError(UserError.NOT_FOUND);
+        return { id: user.id, username: user.username, displayName: user.displayName, email: user.email };
+    });
+}
+
+async function resolveUser(identifier) {
+    return internal(async function () {
+        var user = await get(identifier);
         if (!user) throw new UserError(UserError.NOT_FOUND);
         return {
             id: user.id,
             username: user.username,
-            displayName: user.displayName,
-            email: user.email,
-            passwordHash: full ? user.passwordHash : undefined
-        };
-    } catch (error) {
-        if (error instanceof UserError) throw error;
-        throw new UserError(UserError.INTERNAL_ERROR, error);
-    }
-}
-
-async function resolveUser(identifier) {
-    try {
-        var user = await getRepository().get(identifier);
-        if (!user) throw new UserError(UserError.NOT_FOUND);
-        return {
-            id: user.id,
-            username: user.username || identifier,
             displayName: user.displayName || user.username,
             email: user.email
         };
-    } catch (error) {
-        if (error instanceof UserError) throw error;
-        throw new UserError(UserError.INTERNAL_ERROR, error);
-    }
+    });
 }
 
 async function create(username, email, displayName, password) {
-    var repo = getRepository();
-    try {
-        var existing = await repo.getByUsername(username);
-        if (existing) throw new UserError('user exists');
-        var passwordHash = await bcrypt.hash(password, 10);
-        await repo.create({
-            username: username,
-            displayName: displayName,
-            email: email,
-            passwordHash: passwordHash
-        });
-    } catch (error) {
-        if (error instanceof UserError) throw error;
-        if (error.message === 'user exists') throw new UserError('user exists');
-        throw new UserError(UserError.INTERNAL_ERROR, error);
-    }
+    return internal(async function () {
+        var usernameNorm = username.toLowerCase();
+        if (await collection().findOne({ usernameNorm: usernameNorm }, { projection: { _id: 1 } })) {
+            throw new UserError('user exists');
+        }
+        try {
+            await collection().insertOne({
+                username: username,
+                usernameNorm: usernameNorm,
+                displayName: displayName,
+                email: email,
+                passwordHash: await bcrypt.hash(password, 10),
+                createdAt: Date.now(),
+                status: 'active'
+            });
+        } catch (error) {
+            if (isDuplicateKey(error)) throw new UserError('user exists');
+            throw error;
+        }
+    });
 }
 
 async function verify(username, password) {
-    try {
-        var user = await getRepository().getByUsername(username);
-        if (!user) throw new UserError(UserError.NOT_FOUND);
-        var valid = await bcrypt.compare(password, user.passwordHash);
-        if (!valid) throw new UserError(UserError.NOT_AUTHORIZED);
-        return user;
-    } catch (error) {
-        if (error instanceof UserError) throw error;
-        throw new UserError(UserError.INTERNAL_ERROR, error);
-    }
+    return internal(async function () {
+        var doc = await collection().findOne({ usernameNorm: username.toLowerCase() });
+        if (!doc) throw new UserError(UserError.NOT_FOUND);
+        if (!await bcrypt.compare(password, doc.passwordHash)) throw new UserError(UserError.NOT_AUTHORIZED);
+        return mapUser(doc);
+    });
 }
 
 async function list() {
-    try {
-        var users = await getRepository().list();
-        return (users || []).map(function (user) {
-            return { username: user.username, displayName: user.displayName };
-        });
-    } catch (error) {
-        throw new UserError(UserError.INTERNAL_ERROR, error);
-    }
+    return internal(async function () {
+        return collection().find({ status: { $ne: 'disabled' } }, { projection: { _id: 0, username: 1, displayName: 1 } })
+            .sort({ username: 1 }).toArray();
+    });
 }
 
 async function count() {
-    try {
-        return await getRepository().count();
-    } catch (error) {
-        throw new UserError(UserError.INTERNAL_ERROR, error);
-    }
+    return internal(function () {
+        return collection().countDocuments({ status: { $ne: 'disabled' } });
+    });
 }
 
 module.exports = {
     UserError: UserError,
+    get: get,
     profile: profile,
     list: list,
     count: count,
     create: create,
     verify: verify,
     resolveUser: resolveUser,
-    MongoUserRepository: MongoUserRepository,
-    getRepository: getRepository,
-    setRepository: setRepository
+    ensureIndexes: ensureIndexes,
+    claimFirstUserRegistration: claimFirstUserRegistration,
+    releaseFirstUserRegistration: releaseFirstUserRegistration
 };

@@ -1,5 +1,7 @@
 'use strict';
 
+var helpers = require('./helpers.js');
+
 /* global it:false */
 /* global describe:false */
 /* global before:false */
@@ -19,7 +21,7 @@ describe('Thing revision CAS (M1)', function () {
 
     before(async function () {
         previousDb = config.db;
-        await config._clearDatabase();
+        await helpers.clearDatabase();
         client = await MongoClient.connect(config.databaseUrl);
         db = client.db();
         config.db = db;
@@ -27,7 +29,7 @@ describe('Thing revision CAS (M1)', function () {
 
     after(async function () {
         try {
-            await config._clearDatabase();
+            await helpers.clearDatabase();
             await client.close();
         } finally {
             config.db = previousDb;
@@ -35,7 +37,7 @@ describe('Thing revision CAS (M1)', function () {
     });
 
     it('allows exactly one concurrent update for the same expected revision', async function () {
-        var created = await things.insertFull(owner, 'initial', [], [], [], 1, 1);
+        var created = await helpers.insertThing(owner, 'initial', [], [], [], 1, 1);
         var results = await Promise.allSettled([
             things.put(owner, created._id, 'first', [], [], [], false, false, false, false, undefined, created.revision),
             things.put(owner, created._id, 'second', [], [], [], false, false, false, false, undefined, created.revision)
@@ -47,11 +49,11 @@ describe('Thing revision CAS (M1)', function () {
         var current = await things.get(owner, created._id);
         expect(current.revision).to.equal(2);
         await things.del(owner, created._id, current.revision);
-        await things.purge(owner, created._id, current.revision + 1);
+        await things.getUnifiedCollection().deleteOne({ _id: new ObjectId(created._id) });
     });
 
     it('moves deleted notes out of active reads and restores them with a new revision', async function () {
-        var created = await things.insertFull(owner, '#trash-me', ['trash-me'], [], [], 1, 1);
+        var created = await helpers.insertThing(owner, '#trash-me', ['trash-me'], [], [], 1, 1);
         var deleted = await things.put(owner, created._id, '#trash-me', ['trash-me'], [], [], true, true, false, false, undefined, created.revision);
         await things.del(owner, created._id, deleted.revision);
 
@@ -78,7 +80,7 @@ describe('HTTP revision CAS on PUT, DELETE, and restore', function () {
 
     before(async function () {
         previousDb = config.db;
-        await config._clearDatabase();
+        await helpers.clearDatabase();
         client = await MongoClient.connect(config.databaseUrl);
         db = client.db();
         config.db = db;
@@ -92,7 +94,7 @@ describe('HTTP revision CAS on PUT, DELETE, and restore', function () {
 
     after(async function () {
         try {
-            await config._clearDatabase();
+            await helpers.clearDatabase();
         } finally {
             if (client) await client.close();
             config.db = previousDb;
@@ -100,7 +102,7 @@ describe('HTTP revision CAS on PUT, DELETE, and restore', function () {
     });
 
     async function deletedNote(userId) {
-        var note = await things.insertFull(userId || owner, 'Restore this note', [], [], [], 1, 1);
+        var note = await helpers.insertThing(userId || owner, 'Restore this note', [], [], [], 1, 1);
         await things.del(userId || owner, note._id, note.revision);
         return db.collection('things').findOne({ _id: new ObjectId(note._id) });
     }

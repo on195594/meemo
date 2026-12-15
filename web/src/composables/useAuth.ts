@@ -271,7 +271,6 @@ export function useAuth() {
 
     // Actions
     init,
-    checkFirstUser,
     login,
     register,
     logout,

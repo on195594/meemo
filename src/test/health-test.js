@@ -1,5 +1,7 @@
 'use strict';
 
+var helpers = require('./helpers.js');
+
 /* global it:false */
 /* global describe:false */
 /* global before:false */
@@ -20,7 +22,7 @@ describe('Health & Runtime Contract', function () {
 
     before(async function () {
         previousDb = config.db;
-        await config._clearDatabase();
+        await helpers.clearDatabase();
         dbClient = await require('mongodb').MongoClient.connect(config.databaseUrl);
         config.db = dbClient.db();
         app = createApp({ sessionMemory: true });
@@ -28,7 +30,7 @@ describe('Health & Runtime Contract', function () {
 
     after(async function () {
         try {
-            await config._clearDatabase();
+            await helpers.clearDatabase();
         } finally {
             config.db = previousDb;
             if (dbClient) await dbClient.close();

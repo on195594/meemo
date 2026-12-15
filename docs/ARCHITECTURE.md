@@ -12,10 +12,10 @@ Meemo is a browser-based notes manager served by Express and backed by MongoDB a
 6. Server modules use CommonJS with Promise-first `async`/`await`.
 7. `src/database/` reads and writes unified MongoDB collections (`things` and `settings` partitioned by `ownerId`, plus `users`, `system_config`, and optional TTL-backed `mcp_*` collections; sessions use `connect-mongo`).
 8. `src/storage/local-storage.js` owns persistent attachment filesystem access, and `src/storage/mcp-bootstrap.js` handles short-lived setup callback capture.
-9. `src/users.js` delegates account persistence and bcrypt password verification to `MongoUserRepository`.
+9. `src/users.js` owns MongoDB account persistence and bcrypt password verification directly.
 10. `npm run build` compiles `web/` with Vite into `web/dist/` and copies it to `public/`, serving the Vue 3 SPA.
 
-`things` is the authoritative single source of truth for notes and tags (`/api/tags` aggregates `things.tags` by `ownerId` directly). Ordinary note mutations (`add`, `put`, `del`, `restore`, `purge`) write atomically to `things` with optimistic revision CAS (`expectedRevision`).
+`things` is the authoritative single source of truth for notes and tags (`/api/tags` aggregates `things.tags` by `ownerId` directly). Ordinary note mutations (`add`, `put`, `del`, `restore`) write atomically to `things` with optimistic revision CAS (`expectedRevision`).
 
 Keep HTTP concerns in `src/http/`, application behavior in `src/services/`, persistence in `src/database/`, and attachment filesystem access in `src/storage/`. HTTP routes must call services rather than database or storage modules directly.
 
@@ -24,14 +24,14 @@ Keep HTTP concerns in `src/http/`, application behavior in `src/services/`, pers
 | Data | Storage |
 | --- | --- |
 | Notes, tags, settings, sessions | MongoDB (`things` with `things.tags`, `settings`, `sessions`) |
-| Attachments | `ATTACHMENT_DIR` partitioned by stable `userId` (`<username>/` fallback kept for legacy reads/exports) |
+| Attachments | `ATTACHMENT_DIR` partitioned by stable `userId` |
 | Accounts | MongoDB `users` collection |
 
 Interactive login uses username/password authentication (bcrypt hashes) and creates a persistent rolling 30-day session cookie and MongoDB-backed session with a stable user ID (configurable via `SESSION_MAX_AGE_DAYS`). Optional MCP clients use separately consented, resource-bound OAuth tokens that cannot authenticate ordinary REST endpoints.
 
 ## Optional MCP assistant
 
-`src/http/app.js` mounts `src/http/mcp.js` protocol routes before static/SPA/session handling and cookie-authenticated connection APIs after session middleware. Enabled mode uses the official MCP v2 SDK (`@modelcontextprotocol/server`, `@modelcontextprotocol/node`, `@modelcontextprotocol/express`) for stateless Streamable HTTP and Bearer resource verification paired with Express OAuth 2.1 authorization-code/PKCE handlers in `src/http/mcp-oauth.js`. Configuration is fixed at startup and defaults off; reserved protocol/API paths return 404 when disabled.
+`src/http/app.js` serves static assets before request logging and mounts `src/http/mcp.js` protocol routes before session and ordinary API routing (cookie-authenticated MCP connection APIs mount after session middleware). Enabled mode uses the official MCP v2 SDK (`@modelcontextprotocol/server`, `@modelcontextprotocol/node`, `@modelcontextprotocol/express`) for stateless Streamable HTTP and Bearer resource verification paired with Express OAuth 2.1 authorization-code/PKCE handlers in `src/http/mcp-oauth.js`. Configuration is fixed at startup and defaults off; reserved protocol/API paths return 404 when disabled.
 
 A mutually exclusive setup window (`MCP_BOOTSTRAP_UNTIL`, max 30 minutes) publishes discovery and a rejection-only registration receiver via `src/storage/mcp-bootstrap.js`, capturing bounded Google callback URLs in private temporary storage for manual review before whitelist configuration.
 
@@ -70,15 +70,15 @@ HTTP DTO types for the Vue client live in `web/src/api/types.ts`. When changing 
 
 ## Performance and caching
 
-- **MongoDB ESR & text indexes (`src/database/things.js`)**: Compound indexes `{ ownerId: 1, modifiedAt: -1 }`, `{ ownerId: 1, deletedAt: 1, archived: 1, sticky: -1, modifiedAt: -1, _id: -1 }`, `{ ownerId: 1, deletedAt: 1, tags: 1, archived: 1, sticky: -1, modifiedAt: -1, _id: -1 }`, sparse `{ 'attachments.identifier': 1 }`, and weighted text index `owner_text_content_tags` (`{ ownerId: 1, content: 'text', tags: 'text' }`). One-time `things-archived-backfilled` in `system_config` lets queries use `{ archived: false }` equality instead of `$exists` disjunctions; `connect-mongo` shares `DatabaseManager`'s pool with `touchAfter: 86400`.
-- **Backend fast paths & streaming**: `thing-service.js` skips Markdown AST scans when content lacks URLs or `#`, skips re-enrichment on precomputed metadata updates, avoids read-after-write on `add()`, batches imports via `insertManyFull`, uses projected reads (`getAttachmentTarget`), and streams upload temp files for 12-byte magic-byte detection.
+- **MongoDB ESR & text indexes (`src/database/things.js`)**: Compound indexes `{ ownerId: 1, modifiedAt: -1 }`, `{ ownerId: 1, deletedAt: 1, archived: 1, sticky: -1, modifiedAt: -1, _id: -1 }`, `{ ownerId: 1, deletedAt: 1, tags: 1, archived: 1, sticky: -1, modifiedAt: -1, _id: -1 }`, sparse `{ 'attachments.identifier': 1 }`, and weighted text index `owner_text_content_tags` (`{ ownerId: 1, content: 'text', tags: 'text' }`). `connect-mongo` shares `DatabaseManager`'s pool with `touchAfter: 86400`.
+- **Backend fast paths & streaming**: `thing-service.js` skips Markdown AST scans when content lacks URLs or `#`, extracts URLs and tags via Markdown token parsing without HTML rendering, avoids read-after-write on `add()`, batches imports via `insertManyFull`, uses projected reads (`getAttachmentTarget`, `getExportRows`), and streams upload temp files for 12-byte magic-byte detection.
 - **Reverse proxy offload**: [`nginx-reverse-proxy.conf`](nginx-reverse-proxy.conf) handles TLS and Gzip/Brotli compression; Express serves `/assets/` with `max-age=31536000, immutable` and HTML/`sw.js` with `no-cache`.
 - **Frontend memoization**: `web/src/utils/markdown.ts` caches rendered HTML in a 500-entry LRU map (`<= 16,384` UTF-16 code units). `NoteCard.vue` caps list previews at 4,000 code units / 40 lines; `NotesView.vue` keeps cards mounted across column changes using `layoutMasonry` (`web/src/utils/masonry.ts`) and `ResizeObserver`; `NoteDetailModal` and `ImageLightbox` are lazy-loaded. Run `npm --prefix web exec -- vitest bench --run --root web` for ad-hoc list benchmarks.
 
 ## Architectural guardrails & change checklist
 
 - **Complexity budget**: Keep Meemo a clean modular monolith. Do not introduce microservices, Redis, Kafka, Elasticsearch, vector databases, Pinia, or extra test runners without measured necessity.
-- **Single source of truth**: Avoid dual-write projections or permanent internal compatibility shims. Persisted data/disk fallbacks (`ATTACHMENT_DIR/<username>/`, string attachment descriptors) remain only where existing user archives/files require them.
+- **Single source of truth**: Avoid dual-write projections or permanent internal compatibility shims.
 - **Thing-field change checklist**: When adding or altering a persisted Thing field, inspect `src/database/things.js`, `src/http/routes/things.js`, `src/services/import-export-service.js`, `src/services/mcp-note-service.js` / `src/http/mcp-tools.js`, and `web/src/`.
 
 ## Build and deployment

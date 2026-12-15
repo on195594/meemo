@@ -58,6 +58,5 @@ function createUploads() {
 }
 
 module.exports = {
-    createUploads: createUploads,
-    uploadLimits: uploadLimits
+    createUploads: createUploads
 };

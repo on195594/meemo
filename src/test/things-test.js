@@ -1,17 +1,27 @@
 'use strict';
 
+var helpers = require('./helpers.js');
+
 /* global it:false */
 /* global describe:false */
 
 var expect = require('expect.js'),
     logic = require('../services/thing-service.js');
 
+function extractURLs(content) {
+    return logic.deriveContentFields(content).externalContent.map(function (item) { return item.url; });
+}
+
+function extractTags(content) {
+    return logic.deriveContentFields(content).tags;
+}
+
 describe('Things', function () {
-    describe('extractURLs',  function () {
+    describe('link extraction',  function () {
         it('succeeds with one url', function () {
             var test = 'Some content with a url https://example.com/';
 
-            var urls = logic.extractURLs(test);
+            var urls = extractURLs(test);
             expect(urls.length).to.equal(1);
             expect(urls[0]).to.equal('https://example.com/');
         });
@@ -19,7 +29,7 @@ describe('Things', function () {
         it('succeeds with multiple urls on one line', function () {
             var test = 'Some content with a url https://example.com/ and https://example.com/timestwo with even more https://example.com/cheerio.html bar';
 
-            var urls = logic.extractURLs(test);
+            var urls = extractURLs(test);
             expect(urls.length).to.equal(3);
             expect(urls[0]).to.equal('https://example.com/');
             expect(urls[1]).to.equal('https://example.com/timestwo');
@@ -29,7 +39,7 @@ describe('Things', function () {
         it('succeeds with multiple urls on multiple lines', function () {
             var test = 'Some content with a url https://example.com/ and https://example.com/timestwo with \n even more https://example.com/cheerio.html bar';
 
-            var urls = logic.extractURLs(test);
+            var urls = extractURLs(test);
             expect(urls.length).to.equal(3);
             expect(urls[0]).to.equal('https://example.com/');
             expect(urls[1]).to.equal('https://example.com/timestwo');
@@ -39,7 +49,7 @@ describe('Things', function () {
         it('filters out duplicate links', function () {
             var test = 'Some content with a url https://example.com/cheerio.html and https://example.com/timestwo with \n even more https://example.com/cheerio.html bar';
 
-            var urls = logic.extractURLs(test);
+            var urls = extractURLs(test);
             expect(urls.length).to.equal(2);
             expect(urls[0]).to.equal('https://example.com/cheerio.html');
             expect(urls[1]).to.equal('https://example.com/timestwo');
@@ -48,7 +58,7 @@ describe('Things', function () {
         it('succeeds with multiple urls and #', function () {
             var test = 'Some content with a url https://example.com/#/ and https://example.com/time#stwo with even more https://example.com/cheerio.html#11 https://example.com/cheerio.html#11/give_me_more bar';
 
-            var urls = logic.extractURLs(test);
+            var urls = extractURLs(test);
             expect(urls.length).to.equal(4);
             expect(urls[0]).to.equal('https://example.com/#/');
             expect(urls[1]).to.equal('https://example.com/time#stwo');
@@ -59,30 +69,30 @@ describe('Things', function () {
         it('does not extract urls from inline code blocks', function () {
             var test = 'Some code `content with a url https://example.com/` end';
 
-            var urls = logic.extractURLs(test);
+            var urls = extractURLs(test);
             expect(urls.length).to.equal(0);
         });
 
         it('does not extract urls from code blocks', function () {
             var test = 'Some code \n ```content with a url https://example.com/``` \n end';
 
-            var urls = logic.extractURLs(test);
+            var urls = extractURLs(test);
             expect(urls.length).to.equal(0);
         });
 
         it('does not extract markdown links', function () {
             var test = 'Test https://example.com/#/ spacer [Emphasis](#Emphasis) foobar [some link](https://example.com/#/)';
 
-            var urls = logic.extractURLs(test);
+            var urls = extractURLs(test);
             expect(urls.length).to.equal(1);
         });
     });
 
-    describe('extractTags',  function () {
+    describe('tag extraction',  function () {
         it('succeeds with one tag', function () {
             var test = 'Hello #tag there!';
 
-            var tags = logic.extractTags(test);
+            var tags = extractTags(test);
             expect(tags.length).to.equal(1);
             expect(tags[0]).to.equal('tag');
         });
@@ -90,7 +100,7 @@ describe('Things', function () {
         it('succeeds with an umlaut tag', function () {
             var test = 'Kochen in der #küche!';
 
-            var tags = logic.extractTags(test);
+            var tags = extractTags(test);
             expect(tags.length).to.equal(1);
             expect(tags[0]).to.equal('küche');
         });
@@ -98,7 +108,7 @@ describe('Things', function () {
         it('succeeds with Chinese tags', function () {
             var test = '这是工作笔记 #工作 #学习_重点 #深度学习 结束';
 
-            var tags = logic.extractTags(test);
+            var tags = extractTags(test);
             expect(tags.length).to.equal(3);
             expect(tags[0]).to.equal('工作');
             expect(tags[1]).to.equal('学习_重点');
@@ -108,7 +118,7 @@ describe('Things', function () {
         it('succeeds with a tag starting with numbers', function () {
             var test = 'Hello #1337tag there!';
 
-            var tags = logic.extractTags(test);
+            var tags = extractTags(test);
             expect(tags.length).to.equal(1);
             expect(tags[0]).to.equal('1337tag');
         });
@@ -116,7 +126,7 @@ describe('Things', function () {
         it('succeeds with multiple tags', function () {
             var test = 'Hello #tag there! more #foobar #house tags';
 
-            var tags = logic.extractTags(test);
+            var tags = extractTags(test);
             expect(tags.length).to.equal(3);
             expect(tags[0]).to.equal('tag');
             expect(tags[1]).to.equal('foobar');
@@ -126,7 +136,7 @@ describe('Things', function () {
         it('succeeds with multiple tags on multiple lines', function () {
             var test = 'Hello #tag there! more #foobar #house tags \n #other tags in #second line';
 
-            var tags = logic.extractTags(test);
+            var tags = extractTags(test);
             expect(tags.length).to.equal(5);
             expect(tags[0]).to.equal('tag');
             expect(tags[1]).to.equal('foobar');
@@ -138,7 +148,7 @@ describe('Things', function () {
         it('succeeds with multiple tags together', function () {
             var test = 'Hello #tag there! more #foobar#house tags';
 
-            var tags = logic.extractTags(test);
+            var tags = extractTags(test);
             expect(tags.length).to.equal(3);
             expect(tags[0]).to.equal('tag');
             expect(tags[1]).to.equal('foobar');
@@ -148,7 +158,7 @@ describe('Things', function () {
         it('ignores # in urls', function () {
             var test = 'Hello #tag there! more https://example.com/#11/52.5194/13.3456 tags';
 
-            var tags = logic.extractTags(test);
+            var tags = extractTags(test);
             expect(tags.length).to.equal(1);
             expect(tags[0]).to.equal('tag');
         });
@@ -156,7 +166,7 @@ describe('Things', function () {
         it('extract tags from urls ending with a tag in multiple urls', function () {
             var test = 'Hello #tag there! more https://example.com/#11/52.5194/13.3456 tags foo  https://example.com/#11/52.5194/13.3456#bar';
 
-            var tags = logic.extractTags(test);
+            var tags = extractTags(test);
             expect(tags.length).to.equal(2);
             expect(tags[0]).to.equal('tag');
             expect(tags[1]).to.equal('bar');
@@ -165,7 +175,7 @@ describe('Things', function () {
         it('succeeds for tags at the beginning', function () {
             var test = '#nad #and #we #do #this #more #often #so #we #can #produce #a #hell #of #a #lot #schlagworte';
 
-            var tags = logic.extractTags(test);
+            var tags = extractTags(test);
             expect(tags.length).to.equal(17);
             expect(tags).to.eql(['nad', 'and', 'we', 'do', 'this', 'more', 'often', 'so', 'we', 'can', 'produce', 'a', 'hell', 'of', 'a', 'lot', 'schlagworte' ]);
         });
@@ -173,7 +183,7 @@ describe('Things', function () {
         it('succeeds for tags starting with other tags', function () {
             var test = '#nad #and #we #do #this#more #often #so #we #can #produce#a#hell #of #a #lot #schlagworte';
 
-            var tags = logic.extractTags(test);
+            var tags = extractTags(test);
             expect(tags.length).to.equal(17);
             expect(tags).to.eql(['nad', 'and', 'we', 'do', 'this', 'more', 'often', 'so', 'we', 'can', 'produce', 'a', 'hell', 'of', 'a', 'lot', 'schlagworte' ]);
         });
@@ -181,21 +191,21 @@ describe('Things', function () {
         it('does not extract tags from inline code blocks', function () {
             var test = 'Some code `content with a #toggly tag` end';
 
-            var tags = logic.extractTags(test);
+            var tags = extractTags(test);
             expect(tags.length).to.equal(0);
         });
 
         it('does not extract tags from code blocks', function () {
             var test = 'Some code \n ```content with a #taggly tag``` \n end';
 
-            var tags = logic.extractTags(test);
+            var tags = extractTags(test);
             expect(tags.length).to.equal(0);
         });
 
-        it('keeps tag extraction equivalent when URLs are precomputed', function () {
-            var content = 'See https://example.com/#fragment and #Work';
-            ['', '#中文 #Work', content, 'https://example.com/#anchor', '#one #one'].forEach(function (body) {
-                expect(logic.extractTags(body, logic.extractURLs(body))).to.eql(logic.extractTags(body));
+        it('persists extracted links as unknown external content without enrichment', function () {
+            expect(logic.deriveContentFields('See https://example.com/a.png and #Work')).to.eql({
+                tags: ['work'],
+                externalContent: [{ url: 'https://example.com/a.png', type: logic.TYPE_UNKNOWN }]
             });
         });
     });
@@ -207,7 +217,7 @@ describe('Things', function () {
             var longUrl = 'https://example.com/nebulade/status/761263459120115716/761263459120115716/761263459120115716/?bar=bazhashsometihg=foo#more=so';
             var content = 'Hello this is a too long url ' + longUrl + ' yeah';
             var thing = {
-                tags: logic.extractTags(content),
+                tags: extractTags(content),
                 externalContent: [{ type: logic.TYPE_UNKNOWN, url: longUrl }],
                 attachments: [],
                 content: content,
@@ -216,10 +226,21 @@ describe('Things', function () {
             expect(result).to.equal('Hello this is a too long url [example.com/nebulade/status/761263459120...](' + longUrl + ') yeah');
         });
 
+        it('renders persisted image external content inline', function () {
+            var url = 'https://example.com/a.png';
+            var result = logic.facelift(USER_ID, {
+                tags: [],
+                externalContent: [{ type: logic.TYPE_IMAGE, url: url }],
+                attachments: [],
+                content: 'pic ' + url
+            });
+            expect(result).to.equal('pic ![' + url + '](' + url + ')');
+        });
+
         it('succeeds for tags starting at the beginning', async function () {
             var content = '#nad #and #we #do #this #more #often #So #we #can #produce #a #hell #of #a #lot #schlagworte';
             var thing = {
-                tags: logic.extractTags(content),
+                tags: extractTags(content),
                 externalContent: [],
                 attachments: [],
                 content: content,
@@ -231,7 +252,7 @@ describe('Things', function () {
         it('succeeds for tags starting with other tags', async function () {
             var content = '#nad #more#often#so #we';
             var thing = {
-                tags: logic.extractTags(content),
+                tags: extractTags(content),
                 externalContent: [],
                 attachments: [],
                 content: content,
@@ -243,7 +264,7 @@ describe('Things', function () {
         it('deduplicates repeated and adjacent identical tags cleanly', async function () {
             var content = '#a#a #work #Work';
             var thing = {
-                tags: logic.extractTags(content),
+                tags: extractTags(content),
                 externalContent: [],
                 attachments: [],
                 content: content,
@@ -304,7 +325,7 @@ describe('Things', function () {
 
         before(async function () {
             previousDb = config.db;
-            await config._clearDatabase();
+            await helpers.clearDatabase();
             dbClient = await MongoClient.connect(config.databaseUrl);
             config.db = dbClient.db();
             await users.create('httpalice', 'httpalice@example.com', 'HTTP Alice', 'password123');
@@ -318,7 +339,7 @@ describe('Things', function () {
 
         after(async function () {
             try {
-                await config._clearDatabase();
+                await helpers.clearDatabase();
             } finally {
                 if (dbClient) await dbClient.close();
                 config.db = previousDb;

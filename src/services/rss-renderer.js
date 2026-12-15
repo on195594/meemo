@@ -1,7 +1,5 @@
 'use strict';
 
-var twemoji = require('twemoji');
-
 function markdownTargetBlank(md) {
     var defaultRender = md.renderer.rules.link_open || function (tokens, idx, options, env, self) {
         return self.renderToken(tokens, idx, options);
@@ -48,14 +46,8 @@ function wikilinks(md) {
 }
 
 var markdown = require('markdown-it')({ breaks: true, html: true, linkify: true })
-    .use(require('markdown-it-emoji').full)
     .use(wikilinks)
-    .use(require('markdown-it-checkbox'))
     .use(markdownTargetBlank);
-
-markdown.renderer.rules.emoji = function (token, idx) {
-    return twemoji.parse(token[idx].content);
-};
 
 function renderFeedHtml(source, webServer) {
     return markdown.render(source, { baseUrl: webServer })

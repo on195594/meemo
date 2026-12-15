@@ -22,9 +22,9 @@ function hash(value) { return crypto.createHash('sha256').update(value).digest('
 function expiry(seconds) { return new Date(Date.now() + seconds * 1000); }
 
 async function getActiveUser(userId) {
-    var user = await users.getRepository().get(userId);
+    var user = await users.get(userId);
     if (!user || user.status === 'disabled' || user.id !== userId) throw new Error('User unavailable');
-    return { id: user.id || user.username, username: user.username };
+    return { id: user.id, username: user.username };
 }
 
 function createProvider(settings) {

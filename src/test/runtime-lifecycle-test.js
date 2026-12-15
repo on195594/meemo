@@ -1,5 +1,7 @@
 'use strict';
 
+var helpers = require('./helpers.js');
+
 /* global it:false */
 /* global describe:false */
 /* global before:false */
@@ -21,7 +23,7 @@ describe('Runtime Dependency Injection and Graceful Shutdown (RF-301)', function
     var db;
 
     before(async function () {
-        await config._clearDatabase();
+        await helpers.clearDatabase();
         dbClient = await MongoClient.connect(config.databaseUrl);
         db = dbClient.db();
         config.db = db;
@@ -29,7 +31,7 @@ describe('Runtime Dependency Injection and Graceful Shutdown (RF-301)', function
 
     after(async function () {
         if (dbClient) {
-            await config._clearDatabase();
+            await helpers.clearDatabase();
             await dbClient.close();
         }
     });

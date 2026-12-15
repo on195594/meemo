@@ -78,7 +78,7 @@ describe('useNotes behavior', () => {
     expect(store.things.value.map((thing) => thing._id)).toEqual(['filtered']);
   });
 
-  it.each(['create', 'delete'] as const)('restarts pagination after a local %s without duplicate or missing notes', async (mutation) => {
+  it.each([['create', 16], ['delete', 14]] as const)('shifts the next page offset after a local %s without duplicate or missing notes', async (mutation, nextSkip) => {
     const remote = Array.from({ length: 31 }, (_, i) => note(String(i)));
     apiMock.list.mockImplementation(async ({ skip, limit }) => ({ things: remote.slice(skip, skip + limit) }));
     const store = useNotes();
@@ -95,24 +95,23 @@ describe('useNotes behavior', () => {
     }
 
     await store.fetchMore();
-    expect(apiMock.list).toHaveBeenLastCalledWith(expect.objectContaining({ skip: 0 }));
+    expect(apiMock.list).toHaveBeenLastCalledWith(expect.objectContaining({ skip: nextSkip, limit: 15 }));
+    expect(apiMock.list).toHaveBeenCalledTimes(2);
     for (let i = 0; i < 4 && store.hasMore.value; i++) await store.fetchMore();
     expect(store.things.value.map(t => t._id)).toEqual(remote.map(t => t._id));
   });
 
-  it('retries a failed pagination rebuild as a replacement, not an append', async () => {
+  it('retries a failed filter reset as a replacement, not an append', async () => {
     const initial = Array.from({ length: 15 }, (_, i) => note(String(i)));
     apiMock.list.mockResolvedValueOnce({ things: initial });
     const store = useNotes();
     await store.fetchNotes();
-    apiMock.create.mockResolvedValue({ thing: note('new', { modifiedAt: 2 }) });
-    await store.createNote('new');
     apiMock.list.mockRejectedValueOnce(new TypeError('Offline'));
-    await store.fetchMore();
-    apiMock.list.mockResolvedValueOnce({ things: [note('server-only')] });
+    await store.setFilters({ search: '', tag: null, archived: true });
+    apiMock.list.mockResolvedValueOnce({ things: [note('server-only', { archived: true })] });
     await store.fetchMore();
     expect(store.things.value.map(t => t._id)).toEqual(['server-only']);
-    expect(apiMock.list).toHaveBeenLastCalledWith(expect.objectContaining({ skip: 0 }));
+    expect(apiMock.list).toHaveBeenLastCalledWith(expect.objectContaining({ archived: true, skip: 0 }));
   });
 
   it('deduplicates overlapping pages but advances by the raw server page size', async () => {
@@ -202,7 +201,7 @@ describe('useNotes behavior', () => {
     const loading = store.fetchNotes();
     const mutation = store.createNote('created');
     await Promise.resolve();
-    store.reset();
+    resetNotesState();
     await mutation;
     await flushPromises();
     expect(apiMock.list).toHaveBeenCalledTimes(1);
@@ -236,7 +235,7 @@ describe('useNotes behavior', () => {
     const store = useNotes();
     await store.setFilters({ search: 'secret', tag: null, archived: true });
 
-    store.reset();
+    resetNotesState();
 
     expect(store.things.value).toEqual([]);
     expect(store.searchQuery.value).toBe('');
@@ -251,7 +250,7 @@ describe('useNotes behavior', () => {
     const store = useNotes();
 
     const request = store.fetchNotes();
-    store.reset();
+    resetNotesState();
     pending.resolve({ things: [note('user-a')] });
     await request;
 
@@ -320,10 +319,7 @@ describe('useNotes behavior', () => {
     pending.resolve({ thing: note('new') });
     expect((await saving).success).toBe(true);
     expect(store.things.value).toEqual([]);
-    if (filters.search) {
-      expect(apiMock.list).toHaveBeenLastCalledWith(expect.objectContaining({ filter: 'unmatched' }));
-      expect(apiMock.list).toHaveBeenCalledTimes(2);
-    }
+    expect(apiMock.list).toHaveBeenCalledTimes(1);
   });
 
   it('updates matching note in place during active search without refetching', async () => {
@@ -341,26 +337,41 @@ describe('useNotes behavior', () => {
     expect(store.things.value[0].content).toBe('important meeting notes updated');
   });
 
-  it('removes a note after its exact searched tag changes', async () => {
+  it('keeps a loaded search result in place after an edit stops matching, without refetching', async () => {
     const original = note('one', { content: '#work', tags: ['work'] });
-    apiMock.list.mockResolvedValueOnce({ things: [original] }).mockResolvedValue({ things: [] });
-    apiMock.update.mockResolvedValue({ thing: note('one', { content: '#workshop', tags: ['workshop'], revision: 2 }) });
+    const other = note('two', { content: '#work two', tags: ['work'] });
+    const edited = note('one', { content: '#workshop', tags: ['workshop'], revision: 2 });
+    apiMock.list.mockResolvedValueOnce({ things: [original, other] });
+    apiMock.update.mockResolvedValue({ thing: edited });
     const store = useNotes();
     await store.setFilters({ search: '#work', tag: null, archived: false });
     await store.updateNote('one', { content: '#workshop' });
-    expect(store.things.value).toEqual([]);
+    expect(store.things.value).toEqual([edited, other]);
+    expect(apiMock.list).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the dialog snapshot revision after an edit leaves the current search results', async () => {
-    const original = note('one');
-    apiMock.list.mockResolvedValueOnce({ things: [original] }).mockResolvedValue({ things: [] });
+  it('ignores saves of notes outside the loaded search results', async () => {
+    apiMock.list.mockResolvedValueOnce({ things: [note('one', { content: 'meeting' })] });
+    apiMock.update.mockResolvedValue({ thing: note('off-list', { content: 'meeting later', revision: 2 }) });
+    apiMock.create.mockResolvedValue({ thing: note('new', { content: 'meeting new' }) });
+    const store = useNotes();
+    await store.setFilters({ search: 'meeting', tag: null, archived: false });
+    expect((await store.updateNote('off-list', { content: 'meeting later' }, note('off-list'))).success).toBe(true);
+    expect((await store.createNote('meeting new')).success).toBe(true);
+    expect(store.things.value.map(t => t._id)).toEqual(['one']);
+    expect(apiMock.list).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the dialog snapshot revision for a note outside the current search results', async () => {
+    apiMock.list.mockResolvedValue({ things: [] });
     apiMock.update
       .mockResolvedValueOnce({ thing: note('one', { content: 'unmatched', revision: 2 }) })
       .mockResolvedValueOnce({ thing: note('one', { content: 'newer draft', revision: 3 }) });
     apiMock.delete.mockResolvedValue({});
     const store = useNotes();
     await store.setFilters({ search: 'one', tag: null, archived: false });
-    const first = await store.updateNote('one', { content: 'unmatched' });
+    const first = await store.updateNote('one', { content: 'unmatched' }, note('one'));
+    expect(apiMock.update).toHaveBeenLastCalledWith('one', expect.objectContaining({ expectedRevision: 1 }));
     expect(store.things.value).toEqual([]);
 
     const second = await store.updateNote('one', { content: 'newer draft' }, first.thing);
@@ -685,7 +696,7 @@ describe('useNotes behavior', () => {
     expect(store.things.value).toEqual([]);
   });
 
-  it('revalidates all loaded pages in chunks when fetchMore runs after a mutation beyond 50 notes', async () => {
+  it('requests only the next page at the shifted offset after a create beyond 100 loaded notes', async () => {
     const remote = Array.from({ length: 125 }, (_, i) => note(String(i)));
     apiMock.list.mockImplementation(async ({ skip, limit }) => ({ things: remote.slice(skip, skip + limit) }));
     const store = useNotes();
@@ -697,9 +708,13 @@ describe('useNotes behavior', () => {
     remote.unshift(created);
     apiMock.create.mockResolvedValue({ thing: created });
     await store.createNote(created.content);
+    apiMock.list.mockClear();
 
     await store.fetchMore();
+    expect(apiMock.list).toHaveBeenCalledTimes(1);
+    expect(apiMock.list).toHaveBeenCalledWith(expect.objectContaining({ skip: 106, limit: 15 }));
     expect(store.things.value).toHaveLength(121);
+    expect(new Set(store.things.value.map(t => t._id)).size).toBe(121);
     expect(store.things.value[0]._id).toBe('new');
     expect(store.hasMore.value).toBe(true);
   });

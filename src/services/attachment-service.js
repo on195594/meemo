@@ -9,8 +9,7 @@ var crypto = require('crypto'),
     storage = require('../storage/local-storage.js'),
     thingsDb = require('../database/things.js'),
     things = require('./thing-service.js'),
-    users = require('../users.js'),
-    UserError = users.UserError;
+    users = require('../users.js');
 
 var DEFAULT_GC_GRACE_MS = 24 * 60 * 60 * 1000;
 
@@ -69,47 +68,29 @@ async function authorize(rawUserId, thingId, identifier, session) {
     try {
         if (!ObjectId.isValid(thingId)) throw serviceError('not_found', 'not found');
 
-        var targetUserId, targetUsername;
+        var targetUserId;
         if (session && session.userId && (session.userId === rawUserId || session.username === rawUserId)) {
             targetUserId = session.userId;
-            targetUsername = session.username || rawUserId;
         } else {
-            var targetUser;
-            try {
-                targetUser = await users.resolveUser(rawUserId);
-            } catch (error) {
-                if (error.code !== UserError.NOT_FOUND) throw error;
-            }
-            targetUserId = targetUser ? targetUser.id : rawUserId;
-            targetUsername = targetUser ? targetUser.username : rawUserId;
+            targetUserId = (await users.resolveUser(rawUserId)).id;
         }
 
-        var thing;
-        try {
-            thing = await thingsDb.getAttachmentTarget(targetUserId, thingId);
-        } catch (error) {
-            if (error.message !== 'not found' || targetUsername === targetUserId) throw error;
-            thing = await thingsDb.getAttachmentTarget(targetUsername, thingId);
-        }
-
-        var attachment = (Array.isArray(thing.attachments) ? thing.attachments : []).find(function (candidate) {
-            return candidate && candidate.identifier === identifier;
+        var thing = await thingsDb.getAttachmentTarget(targetUserId, thingId);
+        var attachment = thing.attachments.find(function (candidate) {
+            return candidate.identifier === identifier;
         });
         if (!attachment) throw serviceError('not_found', 'attachment not found');
 
-        var isOwner = !!(session && session.userId && (
-            session.userId === targetUserId || session.userId === rawUserId ||
-            (session.username && (session.username === targetUsername || session.username === rawUserId))
-        ));
+        var isOwner = !!(session && session.userId === targetUserId);
         if (!isOwner && !thing.public && !thing.shared) throw serviceError('forbidden', 'not allowed');
 
         return {
             attachment: attachment,
             visible: !!(thing.public || thing.shared),
-            root: await storage.resolveAttachmentRoot(targetUserId, targetUsername, identifier)
+            root: storage.userDirectory(targetUserId)
         };
     } catch (error) {
-        if (error.message === 'not found' && !error.code) throw serviceError('not_found', 'not found');
+        if (error.message === 'not found' && error.code !== 'not_found') throw serviceError('not_found', 'not found');
         throw error;
     }
 }
@@ -134,8 +115,7 @@ async function scanReferences() {
             var root = (document.ownerId === undefined || document.ownerId === null) ? '' : String(document.ownerId);
             if (!root) throw new Error('Missing attachment owner in database collection: things');
             document.attachments.forEach(function (attachment) {
-                var identifier = typeof attachment === 'string' ? attachment : attachment && attachment.identifier;
-                addReference(references, root, identifier);
+                addReference(references, root, attachment && attachment.identifier);
             });
         }
     } finally {
@@ -144,12 +124,10 @@ async function scanReferences() {
     return references;
 }
 
-/** Check one candidate in `things`, including legacy string descriptors; DB failures abort GC. */
+/** Check one candidate in `things`; DB failures abort GC. */
 async function hasReference(identifier) {
     if (!config.db) throw new Error('MongoDB database is not connected');
-    var reference = await config.db.collection('things').findOne({
-        $or: [{ 'attachments.identifier': identifier }, { attachments: identifier }]
-    }, { projection: { _id: 1 } });
+    var reference = await config.db.collection('things').findOne({ 'attachments.identifier': identifier }, { projection: { _id: 1 } });
     return !!reference;
 }
 
@@ -198,6 +176,5 @@ module.exports = {
     save: save,
     authorize: authorize,
     garbageCollect: garbageCollect,
-    detectImageType: detectImageType,
     TYPE_IMAGE: things.TYPE_IMAGE
 };

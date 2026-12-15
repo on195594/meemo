@@ -1,5 +1,7 @@
 'use strict';
 
+var helpers = require('./helpers.js');
+
 /* global describe, it, before, after */
 var assert = require('assert'),
     crypto = require('crypto'),
@@ -79,7 +81,7 @@ describe('MCP read/write tools and OAuth isolation', function () {
     }
 
     before(async function () {
-        await config._clearDatabase();
+        await helpers.clearDatabase();
         dbClient = await MongoClient.connect(config.databaseUrl, { monitorCommands: true });
         db = dbClient.db();
         config.db = db;
@@ -95,19 +97,19 @@ describe('MCP read/write tools and OAuth isolation', function () {
         await bob.post('/api/login').send({ username: 'mcp_bob', password: 'SyntheticPassword123!' }).expect(200);
         aliceId = (await alice.get('/api/profile').expect(200)).body.user.id;
         bobId = (await bob.get('/api/profile').expect(200)).body.user.id;
-        var note = await things.insertFull(aliceId, 'private marker #alpha #beta', ['alpha', 'beta'], [{ identifier: 'private-attachment' }], [], 1, 1);
+        var note = await helpers.insertThing(aliceId, 'private marker #alpha #beta', ['alpha', 'beta'], [{ identifier: 'private-attachment' }], [], 1, 1);
         noteId = note._id;
-        var archived = await things.insertFull(aliceId, 'archived marker #gamma', ['gamma'], [], [], 2, 2);
+        var archived = await helpers.insertThing(aliceId, 'archived marker #gamma', ['gamma'], [], [], 2, 2);
         archivedId = archived._id;
         await things.put(aliceId, archivedId, archived.content, archived.tags, [], [], false, false, true, false, 'default', archived.revision);
-        var other = await things.insertFull(bobId, 'other user secret #other', ['other'], [], [], 3, 3);
+        var other = await helpers.insertThing(bobId, 'other user secret #other', ['other'], [], [], 3, 3);
         otherId = other._id;
         client = await register(app);
         aliceToken = await connect(app, alice, client);
         bobToken = await connect(app, bob, client);
     });
     after(async function () {
-        if (dbClient) { await config._clearDatabase(); await dbClient.close(); }
+        if (dbClient) { await helpers.clearDatabase(); await dbClient.close(); }
     });
 
     it('defaults to closed, validates configuration, and advertises resource-bound read/write OAuth', async function () {
@@ -374,7 +376,7 @@ describe('MCP read/write tools and OAuth isolation', function () {
         assert.equal(tags.hasMore, true);
         assert(!tags.tags.some(function (tag) { return tag.name === 'other'; }));
         assert.equal((await things.getTagUsage(aliceId)).length, 3);
-        var deleted = await things.insertFull(aliceId, 'deleted secret', ['deleted'], [], [], 4, 4);
+        var deleted = await helpers.insertThing(aliceId, 'deleted secret', ['deleted'], [], [], 4, 4);
         await things.del(aliceId, deleted._id, deleted.revision);
         assert.equal(toolBody(await rpc(app, aliceToken, 'tools/call', { name: 'get_note', arguments: { id: deleted._id } })).code, 'not_found');
     });
@@ -383,8 +385,8 @@ describe('MCP read/write tools and OAuth isolation', function () {
         var isolated = createApp({ sessionMemory: true, sessionSecret: 'synthetic-search-content', logger: logger.createLogger({ enabled: false }),
             mcp: { enabled: true, publicUrl: origin, redirectUris: [callback] } });
         var content = '# bulkmarkdown\n\n' + '正文😀 **bold**\n'.repeat(50);
-        var first = await things.insertFull(aliceId, content, [], [], [], 10, 10);
-        var second = await things.insertFull(aliceId, content + 'second', [], [], [], 11, 11);
+        var first = await helpers.insertThing(aliceId, content, [], [], [], 10, 10);
+        var second = await helpers.insertThing(aliceId, content + 'second', [], [], [], 11, 11);
         var finds = [];
         function record(event) { if (event.commandName === 'find' && event.command.find === 'things') finds.push(event.command); }
         dbClient.on('commandStarted', record);
@@ -411,7 +413,7 @@ describe('MCP read/write tools and OAuth isolation', function () {
             var scoped = toolBody(await rpc(isolated, aliceToken, 'tools/call', { name: 'search_notes', arguments: { query: 'marker', include_content: true } }));
             assert.deepEqual(scoped.notes.map(function (note) { return note.id; }), [noteId]);
             assert.equal(scoped.notes[0].content, 'private marker #alpha #beta');
-            var oversized = await things.insertFull(aliceId, 'oversizebody '.repeat(12000), [], [], [], 12, 12);
+            var oversized = await helpers.insertThing(aliceId, 'oversizebody '.repeat(12000), [], [], [], 12, 12);
             for (var name of ['search_notes', 'batch_get_notes']) {
                 var args = name === 'search_notes' ? { query: 'oversizebody', include_content: true } : { ids: [oversized._id] };
                 var response = await rpc(isolated, aliceToken, 'tools/call', { name: name, arguments: args });
@@ -429,7 +431,7 @@ describe('MCP read/write tools and OAuth isolation', function () {
     it('batch reads owner-scoped snapshots including archived notes in one IN query', async function () {
         var isolated = createApp({ sessionMemory: true, sessionSecret: 'synthetic-batch-read', logger: logger.createLogger({ enabled: false }),
             mcp: { enabled: true, publicUrl: origin, redirectUris: [callback] } });
-        var deleted = await things.insertFull(aliceId, 'batch read deleted', [], [], [], 12, 12);
+        var deleted = await helpers.insertThing(aliceId, 'batch read deleted', [], [], [], 12, 12);
         await things.del(aliceId, deleted._id, deleted.revision);
         var ids = [noteId.toUpperCase(), archivedId, otherId, new ObjectId().toHexString(), deleted._id];
         var finds = [];
@@ -455,11 +457,11 @@ describe('MCP read/write tools and OAuth isolation', function () {
         var isolated = createApp({ sessionMemory: true, sessionSecret: 'synthetic-batch-delete',
             logger: logger.createLogger({ enabled: true, stream: function (entry) { logs.push(JSON.stringify(entry)); } }),
             mcp: { enabled: true, publicUrl: origin, redirectUris: [callback] } });
-        var first = await things.insertFull(aliceId, 'batch delete first', [], [], [], 13, 13);
-        var second = await things.insertFull(aliceId, 'batch delete second', [], [], [], 14, 14);
-        var stale = await things.insertFull(aliceId, 'batch delete stale', [], [], [], 15, 15);
-        var publicNote = await things.insertFull(aliceId, 'batch delete public', [], [], [], 16, 16);
-        var sharedNote = await things.insertFull(aliceId, 'batch delete shared', [], [], [], 17, 17);
+        var first = await helpers.insertThing(aliceId, 'batch delete first', [], [], [], 13, 13);
+        var second = await helpers.insertThing(aliceId, 'batch delete second', [], [], [], 14, 14);
+        var stale = await helpers.insertThing(aliceId, 'batch delete stale', [], [], [], 15, 15);
+        var publicNote = await helpers.insertThing(aliceId, 'batch delete public', [], [], [], 16, 16);
+        var sharedNote = await helpers.insertThing(aliceId, 'batch delete shared', [], [], [], 17, 17);
         await db.collection('things').updateOne({ _id: new ObjectId(publicNote._id) }, { $set: { public: true } });
         await db.collection('things').updateOne({ _id: new ObjectId(sharedNote._id) }, { $set: { shared: true } });
         var missingId = new ObjectId().toHexString();
@@ -495,7 +497,7 @@ describe('MCP read/write tools and OAuth isolation', function () {
     it('validates batch inputs before writes and enforces read-only and revoked grants', async function () {
         var isolated = createApp({ sessionMemory: true, sessionSecret: 'synthetic-batch-validation', logger: logger.createLogger({ enabled: false }),
             mcp: { enabled: true, publicUrl: origin, redirectUris: [callback] } });
-        var note = await things.insertFull(aliceId, 'batch validation note', [], [], [], 18, 18);
+        var note = await helpers.insertThing(aliceId, 'batch validation note', [], [], [], 18, 18);
         var item = { id: note._id, expectedRevision: 1 };
         var cases = [
             ['search_notes', { include_content: 'true' }],
@@ -814,7 +816,7 @@ describe('MCP read/write tools and OAuth isolation', function () {
     });
 
     it('bounds summaries, full responses, input and page depth without silently truncating notes', async function () {
-        var large = await things.insertFull(aliceId, 'large'.repeat(40000), [], [], [], 5, 5);
+        var large = await helpers.insertThing(aliceId, 'large'.repeat(40000), [], [], [], 5, 5);
         var response = await rpc(app, aliceToken, 'tools/call', { name: 'get_note', arguments: { id: large._id } });
         assert.equal(response.body.result.isError, true);
         assert.equal(toolBody(response).code, 'result_too_large');
@@ -835,8 +837,8 @@ describe('MCP read/write tools and OAuth isolation', function () {
     });
 
     it('does not leak concurrency slots when clients disconnect during authentication', async function () {
-        var repository = require('../users.js').getRepository();
-        var originalGet = repository.get;
+        var usersModule = require('../users.js');
+        var originalGet = usersModule.get;
         var entered, closed, release, pending;
         var isolated = createApp({ sessionMemory: true, sessionSecret: 'synthetic-disconnects', logger: logger.createLogger({ enabled: false }),
             mcp: { enabled: true, publicUrl: origin, redirectUris: [callback] } });
@@ -846,7 +848,7 @@ describe('MCP read/write tools and OAuth isolation', function () {
         var server = await new Promise(function (resolve) {
             var listening = harness.listen(0, '127.0.0.1', function () { resolve(listening); });
         });
-        repository.get = async function (id) {
+        usersModule.get = async function (id) {
             var user = await originalGet.apply(this, arguments);
             if (id !== aliceId) return user;
             return new Promise(function (resolve) { release = function () { resolve(user); }; entered(); });
@@ -866,10 +868,10 @@ describe('MCP read/write tools and OAuth isolation', function () {
                 release();
                 await new Promise(setImmediate);
             }
-            repository.get = originalGet;
+            usersModule.get = originalGet;
             assert.equal((await rpc(isolated, aliceToken, 'tools/list')).status, 200);
         } finally {
-            repository.get = originalGet;
+            usersModule.get = originalGet;
             if (release) release();
             if (pending) pending.destroy();
             await new Promise(function (resolve) { server.close(resolve); });
@@ -888,7 +890,7 @@ describe('MCP read/write tools and OAuth isolation', function () {
             assert.equal(rejected.body.id, null);
         }
         assert.equal(logs.filter(function (line) { return line.includes('"event":"mcp_tool"'); }).length, beforeCount);
-        var large = await things.insertFull(aliceId, 'x'.repeat(125 * 1024), [], [], [], 6, 6);
+        var large = await helpers.insertThing(aliceId, 'x'.repeat(125 * 1024), [], [], [], 6, 6);
         var accepted = await protocol(app, 'post', '/mcp').set('Authorization', 'Bearer ' + aliceToken).set('Accept', 'application/json, text/event-stream')
             .send(Object.assign({}, message, { id: '"'.repeat(127), params: { name: 'get_note', arguments: { id: large._id } } })).expect(200);
         assert.equal(accepted.body.result.isError, undefined);

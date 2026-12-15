@@ -40,12 +40,10 @@ var loginBody = z.object({
 });
 
 async function login(req, res) {
-    var clientIp = req.ip || 'unknown';
     var user;
     try {
-        user = await authService.authenticate(req.body.username, req.body.password, clientIp);
+        user = await authService.authenticate(req.body.username, req.body.password);
     } catch (error) {
-        if (error.code === 'rate_limit') throw new HttpError(429, error.message);
         if (error.code === UserError.NOT_FOUND || error.code === UserError.NOT_AUTHORIZED) {
             throw new HttpError(401, 'Invalid username or password', 'invalid_credentials');
         }
@@ -90,8 +88,19 @@ async function profile(req, res) {
 }
 
 function registerRoutes(router, auth) {
+    var loginRateLimit = rateLimit({
+        windowMs: parseInt(process.env.LOGIN_RATE_LIMIT_WINDOW_MS, 10) || 60000,
+        limit: parseInt(process.env.LOGIN_RATE_LIMIT_MAX, 10) || 10,
+        skipSuccessfulRequests: true,
+        standardHeaders: 'draft-7',
+        legacyHeaders: false,
+        handler: function (req, res, next) {
+            next(new HttpError(429, 'Too many login attempts. Please try again later.'));
+        }
+    });
+
     router.post('/api/register', registerRateLimit, validate({ body: registerBody }), asyncHandler(register));
-    router.post('/api/login', validate({ body: loginBody }), asyncHandler(login));
+    router.post('/api/login', validate({ body: loginBody }), loginRateLimit, asyncHandler(login));
     router.post('/api/logout', asyncHandler(logout));
     router.get('/api/profile', auth, asyncHandler(profile));
 }

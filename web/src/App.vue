@@ -171,6 +171,7 @@
 
     <!-- Modals -->
     <LoginModal
+      v-if="showAuthModal"
       v-model="showAuthModal"
       :initial-tab="authModalTab"
       @success="onAuthSuccess"
@@ -199,7 +200,6 @@ import { ref, computed, onMounted, onUnmounted, provide, watch, defineAsyncCompo
 import { useRouter, useRoute } from 'vue-router';
 import { useAuth, hasSessionHint } from './composables/useAuth';
 import { useSettings, type ThemeMode, getStoredTheme, setStoredTheme } from './composables/useSettings';
-import LoginModal from './components/LoginModal.vue';
 import UiIcon from './components/UiIcon.vue';
 import ActionMenu from './components/ActionMenu.vue';
 import AppSidebar from './components/AppSidebar.vue';
@@ -311,6 +311,7 @@ function handleGlobalKeydown(e: KeyboardEvent) {
   }
 }
 
+const LoginModal = defineAsyncComponent(() => import('./components/LoginModal.vue'));
 const SettingsModal = defineAsyncComponent(() => import('./components/SettingsModal.vue'));
 const ImportModal = defineAsyncComponent(() => import('./components/ImportModal.vue'));
 const CheatsheetModal = defineAsyncComponent(() => import('./components/CheatsheetModal.vue'));

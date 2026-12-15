@@ -161,21 +161,8 @@ export function renderMarkdown(content: string): string {
   }
 
   const rawHtml = md.render(content);
-  const sanitized = DOMPurify.sanitize(rawHtml, {
-    ADD_TAGS: ['input'],
-    ADD_ATTR: [
-      'target',
-      'rel',
-      'loading',
-      'decoding',
-      'data-wikilink',
-      'type',
-      'checked',
-      'data-task-index',
-      'aria-label',
-      'class',
-    ],
-  });
+  // DOMPurify already keeps input, class, rel, loading, decoding, data-* and aria-*; only target needs opting in.
+  const sanitized = DOMPurify.sanitize(rawHtml, { ADD_ATTR: ['target'] });
 
   if (shouldCache) {
     lruSet(markdownCache, MAX_MARKDOWN_CACHE_SIZE, content, sanitized);

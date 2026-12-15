@@ -199,9 +199,10 @@ describe('App authenticated note flows', () => {
     expect(wrapper.text()).not.toContain('A private note');
 
     await wrapper.get('.login-btn').trigger('click');
-    await wrapper.get('#login-username').setValue('bob');
-    await wrapper.get('#login-password').setValue('password');
-    await wrapper.get('.auth-form').trigger('submit');
+    await vi.waitFor(() => wrapper!.get('#login-username')); // LoginModal is lazy-loaded
+    await wrapper!.get('#login-username').setValue('bob');
+    await wrapper!.get('#login-password').setValue('password');
+    await wrapper!.get('.auth-form').trigger('submit');
     await settle();
 
     expect(useAuth().user.value?.id).toBe('user-b');
@@ -284,7 +285,6 @@ describe('App authenticated note flows', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(wrapper.get('.theme-toggle-btn').attributes('aria-label')).toContain('Dark');
     expect(wrapper.get('#meemo-app').classes()).toContain('has-custom-bg');
-    expect(document.body.classList.contains('has-custom-bg')).toBe(true);
     expect(document.body.style.backgroundImage).toContain(WALLPAPER);
 
     await wrapper.get('.user-profile-btn').trigger('click');
@@ -293,7 +293,6 @@ describe('App authenticated note flows', () => {
     await settle();
 
     expect(wrapper.get('#meemo-app').classes()).not.toContain('has-custom-bg');
-    expect(document.body.classList.contains('has-custom-bg')).toBe(false);
     expect(document.body.style.backgroundImage).toBe('');
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
@@ -333,7 +332,7 @@ describe('App authenticated note flows', () => {
     expect(calledUrls().filter((u) => u === '/api/settings')).toHaveLength(1);
     expect(calledUrls().filter((u) => u.startsWith('/api/things?'))).toHaveLength(1);
     expect(wrapper.text()).toContain('A private note');
-    expect(document.body.classList.contains('has-custom-bg')).toBe(true);
+    expect(wrapper.get('#meemo-app').classes()).toContain('has-custom-bg');
   });
 
   it('recovers cleanly when parallel boot hits an expired session and user logs in again', async () => {
@@ -355,9 +354,10 @@ describe('App authenticated note flows', () => {
     expect(useNotes().things.value).toEqual([]);
 
     await wrapper.get('.login-btn').trigger('click');
-    await wrapper.get('#login-username').setValue('bob');
-    await wrapper.get('#login-password').setValue('password');
-    await wrapper.get('.auth-form').trigger('submit');
+    await vi.waitFor(() => wrapper!.get('#login-username')); // LoginModal is lazy-loaded
+    await wrapper!.get('#login-username').setValue('bob');
+    await wrapper!.get('#login-password').setValue('password');
+    await wrapper!.get('.auth-form').trigger('submit');
     await settle();
 
     expect(useAuth().user.value?.id).toBe('user-b');

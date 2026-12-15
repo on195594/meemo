@@ -9,14 +9,11 @@ var things = require('../../services/thing-service.js'),
     validate = validation.validate,
     z = validation.z;
 
-var attachment = z.union([
-    validation.safePathSegment,
-    z.object({
-        identifier: validation.safePathSegment,
-        fileName: z.string().min(1).max(255).optional(),
-        type: z.string().min(1).max(64).optional()
-    }).passthrough()
-]);
+var attachment = z.object({
+    identifier: validation.safePathSegment,
+    fileName: z.string().min(1).max(255).optional(),
+    type: z.string().min(1).max(64).optional()
+}).passthrough();
 
 var createBody = z.object({
     content: z.string({ error: 'content must be a string' })

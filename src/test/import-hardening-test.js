@@ -1,5 +1,7 @@
 'use strict';
 
+var helpers = require('./helpers.js');
+
 /* global it:false */
 /* global describe:false */
 /* global before:false */
@@ -71,7 +73,7 @@ describe('Import Safety and Consistency (RF-106)', function () {
 
         fs.rmSync(testAttachmentDir, { recursive: true, force: true });
 
-        await config._clearDatabase();
+        await helpers.clearDatabase();
         var client = await require('mongodb').MongoClient.connect(config.databaseUrl);
         config.db = client.db();
         app = createApp({ sessionMemory: true });
@@ -91,7 +93,7 @@ describe('Import Safety and Consistency (RF-106)', function () {
         config.attachmentDir = prevAttachmentDir;
 
         fs.rmSync(testAttachmentDir, { recursive: true, force: true });
-        config._clearDatabase().then(function () { done(); }, done);
+        helpers.clearDatabase().then(function () { done(); }, done);
     });
 
     describe('Schema validation (validateThingsData)', function () {
@@ -133,14 +135,11 @@ describe('Import Safety and Consistency (RF-106)', function () {
             expect(logic.validateThingsData(data)).to.contain('invalid color');
 
             var before = await config.db.collection('things').countDocuments({ ownerId: testUserId });
-            var error;
-            try {
-                await logic.importData(testUserId, data);
-            } catch (importError) {
-                error = importError;
-            }
-            expect(error).to.be.ok();
-            expect(error.message).to.contain('invalid color');
+            var outcome = await importEntries(testUserId, [
+                { header: { name: 'things.json' }, content: JSON.stringify(data) }
+            ]);
+            expect(outcome.error).to.be.ok();
+            expect(outcome.error.message).to.contain('invalid color');
             expect(await config.db.collection('things').countDocuments({ ownerId: testUserId })).to.equal(before);
         });
 
@@ -326,8 +325,8 @@ describe('Import Safety and Consistency (RF-106)', function () {
             fs.mkdirSync(sourceFolder, { recursive: true });
             fs.writeFileSync(path.join(sourceFolder, sharedFile), 'shared content');
             fs.writeFileSync(path.join(sourceFolder, orphanFile), 'must not be exported');
-            await things.insertFull(testUserId, 'shared one', [], attachment, [], 1, 1);
-            await things.insertFull(testUserId, 'shared two', [], attachment, [], 2, 2);
+            await helpers.insertThing(testUserId, 'shared one', [], attachment, [], 1, 1);
+            await helpers.insertThing(testUserId, 'shared two', [], attachment, [], 2, 2);
 
             try {
                 var stream = await logic.createExport(testUserId, testUserId);
@@ -352,7 +351,7 @@ describe('Import Safety and Consistency (RF-106)', function () {
 
         it('fails before returning an export stream when referenced attachment is missing', async function () {
             var missingFile = 'missing-export.txt';
-            await things.insertFull(testUserId, 'stale attachment metadata', [], [{ identifier: missingFile }], [], 1, 1);
+            await helpers.insertThing(testUserId, 'stale attachment metadata', [], [{ identifier: missingFile }], [], 1, 1);
 
             var error;
             try {
@@ -500,17 +499,16 @@ describe('Import Safety and Consistency (RF-106)', function () {
             };
             var outcome;
             try {
-                outcome = await logic.importData(testUserId, {
-                    things: [
-                        { content: 'prefix committed' },
-                        { content: 'mid-batch duplicate id failure' },
-                        { content: 'tail never inserted' }
-                    ]
-                }).then(function (result) {
-                    return { error: null, result: result };
-                }, function (error) {
-                    return { error: error, result: undefined };
-                });
+                outcome = await importEntries(testUserId, [{
+                    header: { name: 'things.json' },
+                    content: JSON.stringify({
+                        things: [
+                            { content: 'prefix committed' },
+                            { content: 'mid-batch duplicate id failure' },
+                            { content: 'tail never inserted' }
+                        ]
+                    })
+                }]);
             } finally {
                 things.insertManyFull = originalInsertManyFull;
                 await thingsCol.deleteOne({ _id: preId });
@@ -539,7 +537,7 @@ describe('Import Safety and Consistency (RF-106)', function () {
             var fileRollbackError = new Error('forced file rollback failure');
             var tempCleanupError = new Error('forced temporary cleanup failure');
             var originalCopyAttachment = storage.copyAttachment;
-            var originalDelete = things.purge;
+            var originalPurgeImported = things.purgeImported;
             var promiseFs = fs.promises;
             var originalRm = promiseFs.rm;
             var copiedIdentifiers = [];
@@ -551,10 +549,9 @@ describe('Import Safety and Consistency (RF-106)', function () {
                 if (identifier === existingFile) return Promise.reject(primaryError);
                 return originalCopyAttachment(userId, sourcePath, identifier);
             };
-            things.purge = function (userId, thingId, expectedRevision) {
-                deletedIds.push(thingId);
-                if (deletedIds.length === 1) return Promise.reject(rollbackError);
-                return originalDelete(userId, thingId, expectedRevision);
+            things.purgeImported = function (userId, thingIds) {
+                deletedIds = thingIds.slice();
+                return Promise.reject(rollbackError);
             };
             promiseFs.rm = function (target) {
                 if (target === firstTarget) return Promise.reject(fileRollbackError);
@@ -587,7 +584,7 @@ describe('Import Safety and Consistency (RF-106)', function () {
                 ]);
             } finally {
                 storage.copyAttachment = originalCopyAttachment;
-                things.purge = originalDelete;
+                things.purgeImported = originalPurgeImported;
                 promiseFs.rm = originalRm;
                 if (tempTarget) fs.rmSync(tempTarget, { recursive: true, force: true });
             }
@@ -605,7 +602,7 @@ describe('Import Safety and Consistency (RF-106)', function () {
             expect(fs.existsSync(firstTarget)).to.be(true);
             expect(fs.existsSync(secondTarget)).to.be(false);
             expect(fs.readFileSync(existingTarget, 'utf8')).to.equal('preserve primary file');
-            expect(await things.getUnifiedCollection().countDocuments({ ownerId: testUserId })).to.equal(1);
+            expect(await things.getUnifiedCollection().countDocuments({ ownerId: testUserId })).to.equal(2);
 
             await things.getUnifiedCollection().deleteMany({ ownerId: testUserId });
             fs.rmSync(firstTarget, { force: true });

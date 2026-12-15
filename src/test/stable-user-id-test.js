@@ -1,5 +1,7 @@
 'use strict';
 
+var helpers = require('./helpers.js');
+
 /* global it:false */
 /* global describe:false */
 /* global before:false */
@@ -62,7 +64,7 @@ describe('Stable User ID and Decoupling (RF-203)', function () {
         fs.rmSync(testAttachmentDir, { recursive: true, force: true });
 
         if (dbClient) {
-            await config._clearDatabase();
+            await helpers.clearDatabase();
             await dbClient.close();
         }
     });
@@ -385,48 +387,6 @@ describe('Stable User ID and Decoupling (RF-203)', function () {
             request(app)
                 .get('/api/users/nonexistentuser')
                 .expect(404, done);
-        });
-    });
-
-    describe('Legacy attachment fallback compatibility', function () {
-        var legacyThingId;
-        var legacyFileId = 'legacy-file-identifier.txt';
-
-        before(function (done) {
-            // Simulate an older attachment stored directly under username folder
-            var legacyUserDir = path.join(testAttachmentDir, 'alice203');
-            fs.mkdirSync(legacyUserDir, { recursive: true });
-            fs.writeFileSync(path.join(legacyUserDir, legacyFileId), 'fake-legacy-content');
-
-            // Add thing referencing this legacy file
-            aliceAgent
-                .post('/api/things')
-                .send({
-                    content: 'Legacy note [legacy.txt]',
-                    attachments: [{
-                        identifier: legacyFileId,
-                        fileName: 'legacy.txt',
-                        type: 'unknown'
-                    }]
-                })
-                .expect(201)
-                .end(function (err, res) {
-                    if (err) return done(err);
-                    legacyThingId = res.body.thing._id;
-                    done();
-                });
-        });
-
-        it('falls back to legacy <username>/ folder when file is not yet in <userId>/ folder', function (done) {
-            aliceAgent
-                .get('/api/files/' + aliceUser.id + '/' + legacyThingId + '/' + legacyFileId)
-                .expect(200)
-                .end(function (err, res) {
-                    expect(err).to.be(null);
-                    var content = res.text || (res.body && res.body.toString());
-                    expect(content).to.equal('fake-legacy-content');
-                    done();
-                });
         });
     });
 });

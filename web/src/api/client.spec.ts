@@ -124,16 +124,14 @@ describe('API unauthorized generation', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it.each(['changed filter', 'abortable request'])('discards the unused boot list on the first %s', async (reason) => {
+  it('discards the unused boot list on the first changed filter', async () => {
     const win = window as Window & { __meemoPrefetch?: unknown };
     win.__meemoPrefetch = {
       '/api/things': { url: '/api/things?archived=false', response: Promise.resolve(Response.json({ things: ['stale'] })) },
     };
     fetchMock.mockImplementation(async () => Response.json({ things: [] }));
-    const signal = reason === 'abortable request' ? new AbortController().signal : undefined;
-    expect(await api.things.list({ archived: !signal }, signal)).toEqual({ things: [] });
+    expect(await api.things.list({ archived: true })).toEqual({ things: [] });
     expect(win.__meemoPrefetch).toBeUndefined();
-    if (signal) expect(fetchMock.mock.calls[0][1]?.signal).toBe(signal);
     expect(await api.things.list({ archived: false })).toEqual({ things: [] });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });

@@ -1,58 +1,55 @@
 'use strict';
 
 var search = require('./search-service.js'),
-    ssrf = require('../ssrf.js'),
     things = require('../database/things.js');
 
 var TYPE_IMAGE = 'image';
 var TYPE_UNKNOWN = 'unknown';
 var PRETTY_URL_LENGTH = 40;
 var markdown = require('markdown-it')({ breaks: true, html: true, linkify: true });
-markdown.renderer.rules.link_open = function (tokens, idx, options, env) {
-    if (tokens[idx].markup !== 'linkify') return '';
-    var href = tokens[idx].attrs[tokens[idx].attrIndex('href')][1];
-    if (href && env && env.urls) env.urls.push(href);
-    return '';
-};
-
 var tagMarkdown = require('markdown-it')().use(require('markdown-it-hashtag'), {
     hashtagRegExp: '[\\u00C0-\\u017Fa-zA-Z0-9\\u4e00-\\u9fa5\\u3040-\\u309f\\u30a0-\\u30ff\\uac00-\\ud7af_]+',
     preceding: ''
 });
-tagMarkdown.renderer.rules.hashtag_open = function (tokens, idx, options, env) {
-    if (env && env.tags) env.tags.push(tokens[idx].content.toLowerCase());
-    return '';
-};
 
 var escapeRegExp = search.escapeRegExp;
 var URL_FEATURE_PATTERN = /([a-z][a-z0-9+.-]*:\/\/|mailto:)/i;
 
+function inlineTokens(md, content) {
+    return md.parse(content, {}).reduce(function (all, token) {
+        return token.type === 'inline' && token.children ? all.concat(token.children) : all;
+    }, []);
+}
+
 function extractURLs(content) {
-    if (!content || typeof content !== 'string') return [];
-    if (!URL_FEATURE_PATTERN.test(content)) {
-        return [];
-    }
-    var env = { urls: [] };
-    markdown.render(content, env);
-    return Array.from(new Set(env.urls));
+    if (!URL_FEATURE_PATTERN.test(content)) return [];
+    var urls = inlineTokens(markdown, content).filter(function (token) {
+        return token.type === 'link_open' && token.markup === 'linkify' && token.attrGet('href');
+    }).map(function (token) { return token.attrGet('href'); });
+    return Array.from(new Set(urls));
 }
 
 function extractTags(content, urls) {
-    if (!content || typeof content !== 'string' || content.indexOf('#') === -1) return [];
-
-    urls = urls || extractURLs(content);
-    if (urls.length) {
-        for (var u = 0; u < urls.length; u++) {
-            content = content.replace(new RegExp(escapeRegExp(urls[u]), 'gmi'), ' --URL_PLACEHOLDER-- ');
-        }
+    if (content.indexOf('#') === -1) return [];
+    for (var u = 0; u < urls.length; u++) {
+        content = content.replace(new RegExp(escapeRegExp(urls[u]), 'gmi'), ' --URL_PLACEHOLDER-- ');
     }
-
-    var env = { tags: [] };
-    tagMarkdown.render(content, env);
-    return env.tags;
+    return inlineTokens(tagMarkdown, content).filter(function (token) {
+        return token.type === 'hashtag_open';
+    }).map(function (token) { return token.content.toLowerCase(); });
 }
 
-function faceliftSync(userId, thing) {
+/** Derives the persisted tags and link list from note content. */
+function deriveContentFields(content) {
+    if (!content || typeof content !== 'string') return { tags: [], externalContent: [] };
+    var urls = extractURLs(content);
+    return {
+        tags: extractTags(content, urls),
+        externalContent: urls.map(function (url) { return { url: url, type: TYPE_UNKNOWN }; })
+    };
+}
+
+function facelift(userId, thing) {
     if (!thing || !thing.content) return '';
     var data = thing.content;
     var tagObjects = thing.tags || [];
@@ -125,12 +122,8 @@ function faceliftSync(userId, thing) {
     return data;
 }
 
-function facelift(userId, thing) {
-    return faceliftSync(userId, thing);
-}
-
 function attachRichContent(userId, thing) {
-    thing.richContent = faceliftSync(userId, thing);
+    thing.richContent = facelift(userId, thing);
     thing.attachments = thing.attachments || [];
     return thing;
 }
@@ -156,42 +149,35 @@ async function get(userId, thingId) {
     return attachRichContent(userId, await things.get(userId, thingId));
 }
 
-async function getPublic(userId, thingId) {
-    var result = await get(userId, thingId);
-    if (!result.public && !result.shared) {
+function requireVisible(thing) {
+    if (!thing.public && !thing.shared) {
         var error = new Error('not allowed');
         error.code = 'forbidden';
         throw error;
     }
-    return result;
+    return thing;
+}
+
+async function getPublic(userId, thingId) {
+    return requireVisible(await get(userId, thingId));
 }
 
 async function getPublicShared(thingId) {
     var doc = await things.getById(thingId);
-    return getPublic(doc.ownerId, thingId);
+    if (doc.deletedAt) throw new Error('not found');
+    return attachRichContent(doc.ownerId, requireVisible(doc));
 }
 
 async function add(userId, content, attachments, color = 'default', assistant) {
-    var urls = extractURLs(content);
-    var externalContent = await ssrf.enrichUrls(urls);
-    var tagObjects = extractTags(content, urls);
-    var result = await things.add(userId, content, tagObjects, attachments, externalContent, color, assistant);
+    var fields = deriveContentFields(content);
+    var result = await things.add(userId, content, fields.tags, attachments, fields.externalContent, color, assistant);
     return attachRichContent(userId, result);
 }
 
-async function put(userId, thingId, content, attachments, isPublic, isShared, isArchived, isSticky, color, expectedRevision, assistant, precomputed) {
-    var tagObjects, externalContent;
-    if (precomputed && Array.isArray(precomputed.tags) && Array.isArray(precomputed.externalContent)) {
-        tagObjects = precomputed.tags;
-        externalContent = precomputed.externalContent;
-    } else {
-        var urls = extractURLs(content);
-        tagObjects = extractTags(content, urls);
-        externalContent = await ssrf.enrichUrls(urls);
-    }
-
+async function put(userId, thingId, content, attachments, isPublic, isShared, isArchived, isSticky, color, expectedRevision, assistant) {
+    var fields = deriveContentFields(content);
     // The repository still checks owner, deletion state and expectedRevision atomically.
-    var updated = await things.put(userId, thingId, content, tagObjects, attachments, externalContent,
+    var updated = await things.put(userId, thingId, content, fields.tags, attachments, fields.externalContent,
         isPublic, isShared, isArchived, isSticky, color, expectedRevision, assistant);
     return attachRichContent(userId, updated);
 }
@@ -219,8 +205,7 @@ module.exports = {
     del: del,
     restore: restore,
     getTags: getTags,
-    extractURLs: extractURLs,
-    extractTags: extractTags,
+    deriveContentFields: deriveContentFields,
     facelift: facelift,
     buildSearchFilter: search.buildSearchFilter,
     TYPE_IMAGE: TYPE_IMAGE,
