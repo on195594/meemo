@@ -42,11 +42,41 @@ function createIndex(collection, spec, options) {
     });
 }
 
-function ensureTextIndex(collection) {
-    return collection.createIndex({ ownerId: 1, content: 'text', tags: 'text' }, {
-        name: 'owner_text_content_tags',
-        weights: { tags: 10, content: 5 }
+async function ensureTextIndex(collection) {
+    var TARGET_NAME = 'owner_text_content_tags';
+    var TARGET_SPEC = { ownerId: 1, content: 'text', tags: 'text' };
+    var TARGET_OPTIONS = { name: TARGET_NAME, weights: { tags: 10, content: 5 } };
+
+    function isTargetTextIndex(idx) {
+        return idx.name === TARGET_NAME &&
+            idx.key && idx.key.ownerId === 1 &&
+            idx.weights && idx.weights.tags === 10 && idx.weights.content === 5;
+    }
+
+    var indexes = await collection.indexes().catch(function () { return []; });
+    var existingTextIndex = indexes.find(function (idx) {
+        return idx.key && Object.values(idx.key).some(function (val) { return val === 'text'; });
     });
+
+    if (existingTextIndex) {
+        if (isTargetTextIndex(existingTextIndex)) return;
+        await collection.dropIndex(existingTextIndex.name).catch(function (err) {
+            if (err && (err.codeName === 'IndexNotFound' || err.code === 27 || /index not found/i.test(err.message))) {
+                return;
+            }
+            throw err;
+        });
+    }
+
+    try {
+        await collection.createIndex(TARGET_SPEC, TARGET_OPTIONS);
+    } catch (err) {
+        if (err && (err.codeName === 'IndexOptionsConflict' || err.code === 85 || err.codeName === 'IndexKeySpecsConflict')) {
+            var refreshed = await collection.indexes().catch(function () { return []; });
+            if (refreshed.some(isTargetTextIndex)) return;
+        }
+        throw err;
+    }
 }
 
 async function ensureIndexes() {
@@ -81,6 +111,13 @@ function queryHasDeleted(query) {
 function postProcess(thing) {
     if (!thing) return;
     thing._id = String(thing._id);
+    thing.public = !!thing.public;
+    thing.shared = !!thing.shared;
+    thing.archived = !!thing.archived;
+    thing.sticky = !!thing.sticky;
+    thing.attachments = Array.isArray(thing.attachments) ? thing.attachments : [];
+    thing.tags = Array.isArray(thing.tags) ? thing.tags : [];
+    thing.externalContent = Array.isArray(thing.externalContent) ? thing.externalContent : [];
     thing.color = noteColors.normalizeNoteColor(thing.color);
 }
 

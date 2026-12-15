@@ -9,9 +9,14 @@ var rateLimit = require('express-rate-limit').rateLimit,
     validate = validation.validate,
     z = validation.z;
 
+function positiveInt(value, fallback) {
+    var parsed = parseInt(value, 10);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
 var registerRateLimit = rateLimit({
     windowMs: 60000,
-    limit: function () { return parseInt(process.env.REGISTER_RATE_LIMIT_MAX, 10) || 60; },
+    limit: function () { return positiveInt(process.env.REGISTER_RATE_LIMIT_MAX, 60); },
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     handler: function (req, res, next) {
@@ -89,8 +94,8 @@ async function profile(req, res) {
 
 function registerRoutes(router, auth) {
     var loginRateLimit = rateLimit({
-        windowMs: parseInt(process.env.LOGIN_RATE_LIMIT_WINDOW_MS, 10) || 60000,
-        limit: parseInt(process.env.LOGIN_RATE_LIMIT_MAX, 10) || 10,
+        windowMs: positiveInt(process.env.LOGIN_RATE_LIMIT_WINDOW_MS, 60000),
+        limit: positiveInt(process.env.LOGIN_RATE_LIMIT_MAX, 10),
         skipSuccessfulRequests: true,
         standardHeaders: 'draft-7',
         legacyHeaders: false,
@@ -100,7 +105,7 @@ function registerRoutes(router, auth) {
     });
 
     router.post('/api/register', registerRateLimit, validate({ body: registerBody }), asyncHandler(register));
-    router.post('/api/login', validate({ body: loginBody }), loginRateLimit, asyncHandler(login));
+    router.post('/api/login', loginRateLimit, validate({ body: loginBody }), asyncHandler(login));
     router.post('/api/logout', asyncHandler(logout));
     router.get('/api/profile', auth, asyncHandler(profile));
 }

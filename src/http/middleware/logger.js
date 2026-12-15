@@ -40,6 +40,7 @@ function createLogger(options) {
     }
 
     function middleware(req, res, next) {
+        if (req.id) return next();
         var incomingId = req.headers['x-request-id'];
         var requestId = (typeof incomingId === 'string' && incomingId.trim() && incomingId.length <= 128)
             ? incomingId.trim()

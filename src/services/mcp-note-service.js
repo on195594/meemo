@@ -67,23 +67,27 @@ async function updateNote(userId, params, client) {
     }
     var newContent = params.content !== undefined ? params.content : existing.content;
     var newColor = params.color !== undefined ? params.color : existing.color;
-    var isArchived = params.archived !== undefined ? params.archived : existing.archived;
-    var isSticky = params.sticky !== undefined ? params.sticky : existing.sticky;
+    var isArchived = params.archived !== undefined ? params.archived : !!existing.archived;
+    var isSticky = params.sticky !== undefined ? params.sticky : !!existing.sticky;
+    var attachments = Array.isArray(existing.attachments) ? existing.attachments : [];
     var previous = {};
     if (newContent !== existing.content) previous.content = existing.content;
     if (newColor !== existing.color) previous.color = existing.color;
-    if (isArchived !== existing.archived) previous.archived = existing.archived;
-    if (isSticky !== existing.sticky) previous.sticky = existing.sticky;
+    if (isArchived !== !!existing.archived) previous.archived = !!existing.archived;
+    if (isSticky !== !!existing.sticky) previous.sticky = !!existing.sticky;
 
     // Unchanged content keeps its persisted tags and link types.
-    var fields = newContent === existing.content ? existing : thingService.deriveContentFields(newContent);
+    var fields = newContent === existing.content ? {
+        tags: Array.isArray(existing.tags) ? existing.tags : [],
+        externalContent: Array.isArray(existing.externalContent) ? existing.externalContent : []
+    } : thingService.deriveContentFields(newContent);
 
     var result = await things.put(
         userId,
         params.id,
         newContent,
         fields.tags,
-        existing.attachments,
+        attachments,
         fields.externalContent,
         false,
         false,

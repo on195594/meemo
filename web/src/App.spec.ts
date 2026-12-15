@@ -199,10 +199,9 @@ describe('App authenticated note flows', () => {
     expect(wrapper.text()).not.toContain('A private note');
 
     await wrapper.get('.login-btn').trigger('click');
-    await vi.waitFor(() => wrapper!.get('#login-username')); // LoginModal is lazy-loaded
-    await wrapper!.get('#login-username').setValue('bob');
-    await wrapper!.get('#login-password').setValue('password');
-    await wrapper!.get('.auth-form').trigger('submit');
+    await wrapper.get('#login-username').setValue('bob');
+    await wrapper.get('#login-password').setValue('password');
+    await wrapper.get('.auth-form').trigger('submit');
     await settle();
 
     expect(useAuth().user.value?.id).toBe('user-b');
@@ -354,10 +353,9 @@ describe('App authenticated note flows', () => {
     expect(useNotes().things.value).toEqual([]);
 
     await wrapper.get('.login-btn').trigger('click');
-    await vi.waitFor(() => wrapper!.get('#login-username')); // LoginModal is lazy-loaded
-    await wrapper!.get('#login-username').setValue('bob');
-    await wrapper!.get('#login-password').setValue('password');
-    await wrapper!.get('.auth-form').trigger('submit');
+    await wrapper.get('#login-username').setValue('bob');
+    await wrapper.get('#login-password').setValue('password');
+    await wrapper.get('.auth-form').trigger('submit');
     await settle();
 
     expect(useAuth().user.value?.id).toBe('user-b');

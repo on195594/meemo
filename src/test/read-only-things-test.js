@@ -97,4 +97,35 @@ describe('Read-only thing presentation (VR-203)', function () {
         expect(error.code).to.equal('ERR_INVALID_NOTE_COLOR');
         expect((await db.collection('things').findOne({ _id: invalidId })).color).to.equal('red');
     });
+
+    it('preserves list visibility and array fields when MCP updates a legacy note missing optional fields', async function () {
+        var mcpNotes = require('../services/mcp-note-service.js');
+        var search = require('../services/search-service.js');
+        var legacyId = new ObjectId();
+        await db.collection('things').insertOne({
+            _id: legacyId,
+            ownerId: ownerId,
+            content: 'Legacy note without defaults',
+            revision: 1,
+            createdAt: 3,
+            modifiedAt: 3
+        });
+
+        var updated = await mcpNotes.updateNote(ownerId, {
+            id: String(legacyId),
+            expectedRevision: 1,
+            color: 'mint'
+        }, 'test-client');
+        expect(updated.revision).to.equal(2);
+
+        var stored = await db.collection('things').findOne({ _id: legacyId });
+        expect(stored.archived).to.be(false);
+        expect(stored.sticky).to.be(false);
+        expect(stored.attachments).to.eql([]);
+        expect(stored.tags).to.eql([]);
+        expect(stored.externalContent).to.eql([]);
+
+        var active = await service.getAll(ownerId, search.buildQuery({ archived: false }), 0, 10);
+        expect(active.some(function (n) { return n._id === String(legacyId); })).to.be(true);
+    });
 });

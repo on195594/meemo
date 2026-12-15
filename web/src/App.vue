@@ -203,6 +203,7 @@ import { useSettings, type ThemeMode, getStoredTheme, setStoredTheme } from './c
 import UiIcon from './components/UiIcon.vue';
 import ActionMenu from './components/ActionMenu.vue';
 import AppSidebar from './components/AppSidebar.vue';
+import LoginModal from './components/LoginModal.vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -311,7 +312,6 @@ function handleGlobalKeydown(e: KeyboardEvent) {
   }
 }
 
-const LoginModal = defineAsyncComponent(() => import('./components/LoginModal.vue'));
 const SettingsModal = defineAsyncComponent(() => import('./components/SettingsModal.vue'));
 const ImportModal = defineAsyncComponent(() => import('./components/ImportModal.vue'));
 const CheatsheetModal = defineAsyncComponent(() => import('./components/CheatsheetModal.vue'));

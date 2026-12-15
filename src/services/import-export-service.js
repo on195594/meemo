@@ -98,8 +98,8 @@ async function exportData(userId) {
                 modifiedAt: thing.modifiedAt,
                 revision: thing.revision,
                 content: thing.content,
-                externalContent: thing.externalContent,
-                attachments: thing.attachments,
+                externalContent: Array.isArray(thing.externalContent) ? thing.externalContent : [],
+                attachments: Array.isArray(thing.attachments) ? thing.attachments : [],
                 color: noteColors.normalizeNoteColor(thing.color)
             };
         })

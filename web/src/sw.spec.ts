@@ -29,11 +29,16 @@ function load(fetchImpl: (request: unknown) => Promise<Response>, caches = fakeC
   sw.respond = (request: unknown) => {
     let response: Promise<Response> | undefined;
     const work: Promise<unknown>[] = [];
+    let dispatched = false;
     listeners.get('fetch')!({
       request,
       respondWith: (value: Promise<Response>) => { response = value; },
-      waitUntil: (value: Promise<unknown>) => { work.push(value); },
+      waitUntil: (value: Promise<unknown>) => {
+        if (dispatched) throw new DOMException('Event already finished', 'InvalidStateError');
+        work.push(value);
+      },
     });
+    dispatched = true;
     return { response: response || fetchImpl(request), work };
   };
   // Like a browser keeping the worker alive: resolve once the response and its background work finish.

@@ -749,7 +749,12 @@ describe('Authentication & Registration Policy (RF-101)', function () {
             expect(profile.body.user.username).to.equal('validuser');
         });
 
-        it('limits repeated failed login attempts with 429', async function () {
+        it('limits repeated failed login attempts with 429 and falls back safely on invalid env limits', async function () {
+            process.env.LOGIN_RATE_LIMIT_MAX = '-1';
+            process.env.LOGIN_RATE_LIMIT_WINDOW_MS = '-1';
+            var fallbackApp = createApp({ sessionMemory: true });
+            await request(fallbackApp).post('/api/login').send({ username: 'validuser', password: 'password123' }).expect(200);
+
             process.env.LOGIN_RATE_LIMIT_MAX = '3';
             process.env.LOGIN_RATE_LIMIT_WINDOW_MS = '5000';
             var limitedApp = createApp({ sessionMemory: true });

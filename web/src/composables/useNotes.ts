@@ -17,6 +17,8 @@ const skip = ref(0);
 const limit = ref(15);
 let userGeneration = 0;
 let notesRequestGeneration = 0;
+let hasLoadedPage = false;
+let loadedAllPinned = false;
 const noteMutationQueues = new Map<string, Promise<unknown>>();
 
 type NoteMutationResult = {
@@ -34,6 +36,8 @@ export function getNotesGeneration(): number {
 export function resetNotesState(): void {
   userGeneration++;
   notesRequestGeneration++;
+  hasLoadedPage = false;
+  loadedAllPinned = false;
   noteMutationQueues.clear();
   things.value = [];
   isLoading.value = false;
@@ -95,16 +99,17 @@ export function useNotes() {
     }
   }
 
-  // Offsets count server rows: each note entering or leaving the loaded view shifts the next page by one.
-  function setVisibleThings(next: Thing[]): void {
-    skip.value = Math.max(0, skip.value + next.length - things.value.length);
-    things.value = next;
+  // Offsets count server rows inside the loaded prefix [0, skip).
+  function adjustSkip(wasInServerPrefix: boolean, nowInServerPrefix: boolean): void {
+    skip.value = Math.max(0, skip.value + (nowInServerPrefix ? 1 : 0) - (wasInServerPrefix ? 1 : 0));
   }
 
   async function fetchNotes(reset = true): Promise<void> {
     const generation = userGeneration;
     const requestGeneration = reset ? ++notesRequestGeneration : notesRequestGeneration;
     if (reset) {
+      hasLoadedPage = false;
+      loadedAllPinned = false;
       skip.value = 0;
       hasMore.value = true;
       isLoading.value = true;
@@ -126,8 +131,15 @@ export function useNotes() {
       if (generation !== userGeneration || requestGeneration !== notesRequestGeneration) return;
 
       const fetchedThings = res.things || [];
+      hasLoadedPage = true;
+      if (fetchedThings.length < limit.value || fetchedThings.some((t) => !t.sticky)) {
+        loadedAllPinned = true;
+      }
       const merged = new Map((reset ? [] : things.value).map(thing => [thing._id, thing]));
-      for (const thing of fetchedThings) merged.set(thing._id, thing);
+      for (const thing of fetchedThings) {
+        merged.delete(thing._id);
+        merged.set(thing._id, thing);
+      }
       things.value = [...merged.values()];
 
       // Offsets count server rows, not deduplicated client entries.
@@ -150,7 +162,7 @@ export function useNotes() {
   async function fetchMore(): Promise<void> {
     if (isLoading.value || isLoadingMore.value || !hasMore.value) return;
     // Nothing loaded for this view (e.g. its reset failed): load the first page as a replacement.
-    await fetchNotes(skip.value === 0);
+    await fetchNotes(!hasLoadedPage || skip.value === 0);
   }
 
   async function setFilters(filters: { search: string; tag: string | null; archived: boolean; deleted?: boolean }): Promise<void> {
@@ -187,7 +199,7 @@ export function useNotes() {
       }
       const res = await api.things.create(payload);
       if (generation !== userGeneration) return { success: false, error: 'Session changed' };
-      placeNoteInCurrentView(res.thing);
+      placeNoteInCurrentView(res.thing, { refreshSearch: true });
       return { success: true, thing: res.thing };
     } catch (err: any) {
       if (generation !== userGeneration) return { success: false, error: 'Session changed' };
@@ -294,7 +306,9 @@ export function useNotes() {
         const res = await api.things.restore(id, existing.revision);
         if (generation !== userGeneration) return { success: false, error: 'Session changed' };
         supersedeListRequests();
-        setVisibleThings(things.value.filter((t) => t._id !== id));
+        const loaded = things.value.find((t) => t._id === id);
+        things.value = things.value.filter((t) => t._id !== id);
+        if (loaded) adjustSkip(loadedAllPinned || !!loaded.sticky, false);
         return { success: true, thing: res.thing };
       } catch (err: any) {
         if (generation !== userGeneration) return { success: false, error: 'Session changed' };
@@ -315,7 +329,9 @@ export function useNotes() {
         await api.things.delete(id, existing.revision);
         if (generation !== userGeneration) return { success: false, error: 'Session changed' };
         supersedeListRequests();
-        setVisibleThings(things.value.filter((t) => t._id !== id));
+        const loaded = things.value.find((t) => t._id === id);
+        things.value = things.value.filter((t) => t._id !== id);
+        if (loaded) adjustSkip(loadedAllPinned || !!loaded.sticky, false);
         // Return the exact snapshot that was deleted so Undo can use its revision.
         return { success: true, thing: existing };
       } catch (err: any) {
@@ -342,24 +358,35 @@ export function useNotes() {
     };
   }
 
-  // Search matching and relevance order belong to the server: while searching, only refresh loaded notes.
-  function placeNoteInCurrentView(thing: Thing) {
+  // Search matching and relevance order belong to the server: edits refresh in place,
+  // while additions/restores missing from the loaded search list trigger a fresh search.
+  function placeNoteInCurrentView(thing: Thing, options?: { refreshSearch?: boolean }) {
     supersedeListRequests();
+    const prev = things.value.find((t) => t._id === thing._id);
+    const wasInPrefix = Boolean(prev) && (loadedAllPinned || !!prev!.sticky);
     const others = things.value.filter((t) => t._id !== thing._id);
     const tag = selectedTag.value?.toLowerCase();
     if (thing.archived !== isArchived.value || isDeleted.value
       || (tag && !(thing.tags || []).some((t) => t.toLowerCase() === tag))) {
-      setVisibleThings(others);
+      things.value = others;
+      adjustSkip(wasInPrefix, false);
       return;
     }
     if (searchQuery.value.trim() && !tag) {
-      things.value = things.value.map((t) => (t._id === thing._id ? thing : t));
+      if (prev) {
+        things.value = things.value.map((t) => (t._id === thing._id ? thing : t));
+      } else if (options?.refreshSearch) {
+        void fetchNotes(true);
+      }
       return;
     }
-    setVisibleThings([...others, thing].sort((a, b) => {
+    things.value = [...others, thing].sort((a, b) => {
       if (a.sticky !== b.sticky) return a.sticky ? -1 : 1;
-      return (b.modifiedAt || 0) - (a.modifiedAt || 0);
-    }));
+      const timeDiff = (b.modifiedAt || 0) - (a.modifiedAt || 0);
+      if (timeDiff !== 0) return timeDiff;
+      return b._id > a._id ? 1 : b._id < a._id ? -1 : 0;
+    });
+    adjustSkip(wasInPrefix, loadedAllPinned || !!thing.sticky);
   }
 
   // `deleted` must be the snapshot deleteNote actually deleted (see its result.thing).
@@ -375,7 +402,7 @@ export function useNotes() {
         if (generation !== userGeneration) return { success: false, error: 'Session changed' };
         restored = pinned.thing;
       }
-      placeNoteInCurrentView(restored);
+      placeNoteInCurrentView(restored, { refreshSearch: true });
       return { success: true, thing: restored };
     });
   }
@@ -386,7 +413,7 @@ export function useNotes() {
     return enqueueNoteMutation(changed._id, generation, 'Failed to undo', async () => {
       const res = await api.things.update(changed._id, snapshotPayload(changed, { archived: !changed.archived }));
       if (generation !== userGeneration) return { success: false, error: 'Session changed' };
-      placeNoteInCurrentView(res.thing);
+      placeNoteInCurrentView(res.thing, { refreshSearch: true });
       return { success: true, thing: res.thing };
     });
   }

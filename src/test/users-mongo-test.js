@@ -68,6 +68,7 @@ describe('MongoDB User Repository (RF-202)', function () {
             await col.createIndex({ usernameNorm: 1 });
             try {
                 await assert.rejects(users.ensureIndexes());
+                await assert.rejects(users.create('conflict_user', 'c@example.com', 'Conflict', 'password123'));
             } finally {
                 await col.dropIndex('usernameNorm_1').catch(function () {});
                 await users.ensureIndexes();

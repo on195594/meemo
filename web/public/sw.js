@@ -117,10 +117,16 @@ async function api(request, cacheable = true, waitUntil = () => {}) {
     // Answer the page now; the cache write and trimming finish in the background under the same fences.
     const copy = response.clone();
     waitUntil(withData(async () => {
-      if (!isCurrent(generation)) return;
+      if (!isCurrent(generation)) {
+        copy.body?.cancel?.().catch(() => {});
+        return;
+      }
       cacheDirty = true;
       const cache = await caches.open(DATA);
-      if (!isCurrent(generation)) return;
+      if (!isCurrent(generation)) {
+        copy.body?.cancel?.().catch(() => {});
+        return;
+      }
       await cache.put(request, copy);
       const keys = await cache.keys();
       const excess = keys.length - MAX_DATA_CACHE_ENTRIES;
@@ -174,8 +180,11 @@ self.addEventListener('fetch', (event) => {
     if (request.method === 'POST' && /^\/api\/(login|logout)$/.test(url.pathname)) {
       event.respondWith(changeSession(request));
     } else if (!/^\/api\/(login|register)(\/|$)/.test(url.pathname)) {
-      // Observe expiry on writes/XHR too, without caching their responses.
-      event.respondWith(api(request, strategy === 'api', (work) => event.waitUntil(work)));
+      // Register waitUntil synchronously during dispatch so browsers never reject with InvalidStateError.
+      const background = [];
+      const response = api(request, strategy === 'api', (work) => background.push(work));
+      event.respondWith(response);
+      event.waitUntil(response.catch(() => {}).then(() => Promise.all(background)));
     }
   } else if (strategy) event.respondWith(handlers[strategy](request));
 });

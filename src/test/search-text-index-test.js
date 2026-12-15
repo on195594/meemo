@@ -227,9 +227,47 @@ describe('MongoDB $text Full-Text Index and Search (Task 3)', function () {
             expect(quotedTextResults[0]._id).to.be(noteBoth._id);
         });
 
-        it('creates owner_text_content_tags text index idempotently across concurrent ensureIndexes calls', async function () {
+        it('auto-upgrades legacy text index to compound owner_text_content_tags index', async function () {
             var collection = db.collection('things');
             await collection.dropIndex('owner_text_content_tags');
+            await collection.createIndex({ content: 'text' }, { name: 'content_text', default_language: 'none' });
+
+            var beforeIdxs = await collection.indexes();
+            expect(beforeIdxs.some(function (i) { return i.name === 'content_text'; })).to.be(true);
+            expect(beforeIdxs.some(function (i) { return i.name === 'owner_text_content_tags'; })).to.be(false);
+
+            await databaseThings.ensureIndexes();
+
+            var afterIdxs = await collection.indexes();
+            expect(afterIdxs.some(function (i) { return i.name === 'content_text'; })).to.be(false);
+            var targetIdx = afterIdxs.find(function (i) { return i.name === 'owner_text_content_tags'; });
+            expect(targetIdx).to.be.ok();
+            expect(targetIdx.name).to.be('owner_text_content_tags');
+            expect(targetIdx.key.ownerId).to.be(1);
+            expect(targetIdx.weights).to.eql({ tags: 10, content: 5 });
+        });
+
+        it('auto-upgrades text index when existing index has wrong weights', async function () {
+            var collection = db.collection('things');
+            await collection.dropIndex('owner_text_content_tags');
+            await collection.createIndex({ ownerId: 1, content: 'text', tags: 'text' }, {
+                name: 'owner_text_content_tags',
+                weights: { tags: 1, content: 1 }
+            });
+
+            var beforeIdx = (await collection.indexes()).find(function (i) { return i.name === 'owner_text_content_tags'; });
+            expect(beforeIdx.weights).to.eql({ tags: 1, content: 1 });
+
+            await databaseThings.ensureIndexes();
+
+            var afterIdx = (await collection.indexes()).find(function (i) { return i.name === 'owner_text_content_tags'; });
+            expect(afterIdx.weights).to.eql({ tags: 10, content: 5 });
+        });
+
+        it('handles concurrent ensureIndexes invocations idempotently without IndexNotFound error', async function () {
+            var collection = db.collection('things');
+            await collection.dropIndex('owner_text_content_tags');
+            await collection.createIndex({ content: 'text' }, { name: 'content_text' });
 
             await Promise.all([
                 databaseThings.ensureIndexes(),
@@ -237,9 +275,9 @@ describe('MongoDB $text Full-Text Index and Search (Task 3)', function () {
             ]);
 
             var afterIdxs = await collection.indexes();
+            expect(afterIdxs.some(function (i) { return i.name === 'content_text'; })).to.be(false);
             var targetIdx = afterIdxs.find(function (i) { return i.name === 'owner_text_content_tags'; });
             expect(targetIdx).to.be.ok();
-            expect(targetIdx.key.ownerId).to.be(1);
             expect(targetIdx.weights).to.eql({ tags: 10, content: 5 });
         });
     });

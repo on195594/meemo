@@ -76,8 +76,9 @@ async function authorize(rawUserId, thingId, identifier, session) {
         }
 
         var thing = await thingsDb.getAttachmentTarget(targetUserId, thingId);
-        var attachment = thing.attachments.find(function (candidate) {
-            return candidate.identifier === identifier;
+        var attachmentList = Array.isArray(thing.attachments) ? thing.attachments : [];
+        var attachment = attachmentList.find(function (candidate) {
+            return candidate && candidate.identifier === identifier;
         });
         if (!attachment) throw serviceError('not_found', 'attachment not found');
 
@@ -90,7 +91,9 @@ async function authorize(rawUserId, thingId, identifier, session) {
             root: storage.userDirectory(targetUserId)
         };
     } catch (error) {
-        if (error.message === 'not found' && error.code !== 'not_found') throw serviceError('not_found', 'not found');
+        if (error.code === users.UserError.NOT_FOUND || (error.message === 'not found' && error.code !== 'not_found')) {
+            throw serviceError('not_found', 'not found');
+        }
         throw error;
     }
 }

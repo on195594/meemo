@@ -31,7 +31,7 @@ Interactive login uses username/password authentication (bcrypt hashes) and crea
 
 ## Optional MCP assistant
 
-`src/http/app.js` serves static assets before request logging and mounts `src/http/mcp.js` protocol routes before session and ordinary API routing (cookie-authenticated MCP connection APIs mount after session middleware). Enabled mode uses the official MCP v2 SDK (`@modelcontextprotocol/server`, `@modelcontextprotocol/node`, `@modelcontextprotocol/express`) for stateless Streamable HTTP and Bearer resource verification paired with Express OAuth 2.1 authorization-code/PKCE handlers in `src/http/mcp-oauth.js`. Configuration is fixed at startup and defaults off; reserved protocol/API paths return 404 when disabled.
+`src/http/app.js` mounts `src/http/mcp.js` protocol routes before static/SPA/session handling (with static assets served before general request logging, and cookie-authenticated MCP connection APIs mounted after session middleware). Enabled mode uses the official MCP v2 SDK (`@modelcontextprotocol/server`, `@modelcontextprotocol/node`, `@modelcontextprotocol/express`) for stateless Streamable HTTP and Bearer resource verification paired with Express OAuth 2.1 authorization-code/PKCE handlers in `src/http/mcp-oauth.js`. Configuration is fixed at startup and defaults off; reserved protocol/API paths return 404 when disabled.
 
 A mutually exclusive setup window (`MCP_BOOTSTRAP_UNTIL`, max 30 minutes) publishes discovery and a rejection-only registration receiver via `src/storage/mcp-bootstrap.js`, capturing bounded Google callback URLs in private temporary storage for manual review before whitelist configuration.
 

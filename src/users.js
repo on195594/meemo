@@ -19,6 +19,8 @@ UserError.NOT_AUTHORIZED = 'not authorized';
 UserError.INTERNAL_ERROR = 'internal error';
 
 var WITHOUT_PASSWORD = { projection: { passwordHash: 0 } };
+var indexedDb = null;
+var indexPromise = null;
 
 function getDb() {
     if (!config.db) throw new Error('MongoDB database is not connected');
@@ -64,7 +66,18 @@ async function get(identifier) {
 }
 
 async function ensureIndexes() {
-    await collection().createIndex({ usernameNorm: 1 }, { unique: true });
+    var db = getDb();
+    if (!indexPromise) {
+        indexPromise = db.collection('users').createIndex({ usernameNorm: 1 }, { unique: true }).then(function () {
+            indexedDb = db;
+            indexPromise = null;
+        }, function (error) {
+            if (indexedDb === db) indexedDb = null;
+            indexPromise = null;
+            throw error;
+        });
+    }
+    return indexPromise;
 }
 
 async function claimFirstUserRegistration() {
@@ -104,6 +117,7 @@ async function resolveUser(identifier) {
 
 async function create(username, email, displayName, password) {
     return internal(async function () {
+        if (indexedDb !== getDb()) await ensureIndexes();
         var usernameNorm = username.toLowerCase();
         if (await collection().findOne({ usernameNorm: usernameNorm }, { projection: { _id: 1 } })) {
             throw new UserError('user exists');

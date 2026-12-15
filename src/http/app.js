@@ -30,6 +30,11 @@ function createApp(options) {
         app.set('trust proxy', ['loopback', 'uniquelocal']);
     }
 
+    // Log MCP/OAuth routes before protocol handling without logging static assets.
+    app.use(['/mcp', '/oauth', '/.well-known', '/api/mcp'], structuredLogger.middleware);
+    var mcp = require('./mcp.js').createMcp(options, structuredLogger);
+    app.use(mcp.protocol);
+
     app.use('/assistant', function (req, res, next) {
         res.set('Referrer-Policy', 'no-referrer').set('Cache-Control', 'no-store');
         next();
@@ -50,10 +55,8 @@ function createApp(options) {
         }
     }));
 
-    // Static assets are served before request logging so only dynamic routes are logged.
+    // Static assets are served before general request logging so only dynamic routes are logged.
     app.use(structuredLogger.middleware);
-    var mcp = require('./mcp.js').createMcp(options, structuredLogger);
-    app.use(mcp.protocol);
 
     if (process.env.CORS_ORIGIN) {
         var allowedOrigins = process.env.CORS_ORIGIN.split(',').map(function (origin) { return origin.trim(); });
