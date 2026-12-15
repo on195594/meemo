@@ -135,7 +135,7 @@ describe('App authenticated note flows', () => {
 
     expect(rendered.router.currentRoute.value.query.q).toBe('needle');
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/things?filter=needle&archived=false&skip=0&limit=15',
+      '/api/things?filter=needle&archived=false&limit=15',
       expect.objectContaining({ credentials: 'same-origin' }),
     );
   });
@@ -322,7 +322,7 @@ describe('App authenticated note flows', () => {
     const calledUrls = () => fetchMock.mock.calls.map(([input]) => String(input));
     expect(calledUrls()).toContain('/api/profile');
     expect(calledUrls()).toContain('/api/settings');
-    expect(calledUrls()).toContain('/api/things?archived=false&skip=0&limit=15');
+    expect(calledUrls()).toContain('/api/things?archived=false&limit=15');
 
     // Resolving /api/profile must preserve boot-prefetched settings and notes without refetching.
     resolveProfile(json({ user: accounts.a }));

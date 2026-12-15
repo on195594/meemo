@@ -36,6 +36,10 @@ var updateBody = createBody.extend({
 
 var deleteBody = z.object({ expectedRevision: revision.optional() });
 
+var listCursor = z.string().refine(function (value) {
+    return things.isValidCursor(value);
+}, 'invalid cursor');
+
 var listQuery = z.object({
     filter: z.string().max(1000).optional(),
     mode: z.enum(['regex', 'text']).optional().default('regex'),
@@ -43,7 +47,23 @@ var listQuery = z.object({
     archived: validation.queryBoolean.optional().default(false),
     deleted: validation.queryBoolean.optional().default(false),
     skip: validation.pagination.skip,
-    limit: validation.pagination.limit
+    limit: validation.pagination.limit,
+    cursor: listCursor.optional()
+}).superRefine(function (data, ctx) {
+    if (data.cursor && data.mode === 'text') {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['cursor'],
+            message: 'cursor is not supported with text mode'
+        });
+    }
+    if (data.cursor && data.skip > 0) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['cursor'],
+            message: 'cursor and skip cannot be combined'
+        });
+    }
 });
 
 var idParams = z.object({ id: validation.objectId });
@@ -63,8 +83,16 @@ function handleThingError(error) {
 
 async function getAll(req, res) {
     var query = search.buildQuery(req.query);
-    var result = await things.getAll(req.user.id, query, req.query.skip, req.query.limit);
-    res.status(200).json({ things: result });
+    if (req.query.mode === 'text') {
+        var textResult = await things.getAll(req.user.id, query, req.query.skip, req.query.limit);
+        res.status(200).json({ things: textResult, nextCursor: null });
+        return;
+    }
+    var rows = await things.getAll(req.user.id, query, req.query.skip, req.query.limit + 1, req.query.cursor);
+    var hasMore = rows.length > req.query.limit;
+    var page = hasMore ? rows.slice(0, req.query.limit) : rows;
+    var nextCursor = hasMore ? things.encodeCursor(page[page.length - 1]) : null;
+    res.status(200).json({ things: page, nextCursor: nextCursor });
 }
 
 async function get(req, res) {

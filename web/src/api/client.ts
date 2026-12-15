@@ -190,6 +190,7 @@ export const api = {
       if (params?.filter) query.set('filter', params.filter);
       if (params?.archived !== undefined) query.set('archived', String(params.archived));
       if (params?.deleted !== undefined) query.set('deleted', String(params.deleted));
+      if (params?.cursor) query.set('cursor', params.cursor);
       if (params?.skip !== undefined) query.set('skip', String(params.skip));
       if (params?.limit !== undefined) query.set('limit', String(params.limit));
       const qs = query.toString();

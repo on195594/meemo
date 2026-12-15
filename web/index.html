@@ -25,7 +25,7 @@
           if (location.pathname === '/' && localStorage.getItem('meemo_has_session') === '1' && localStorage.getItem('meemo_logout_pending') !== '1' && typeof fetch === 'function') {
             var urls = ['/api/profile', '/api/settings'];
             // Let the router interpret filtered links; only speculate on the plain home page.
-            if (!location.search) urls.push('/api/things?archived=false&skip=0&limit=15');
+            if (!location.search) urls.push('/api/things?archived=false&limit=15');
             var prefetch = {};
             for (var i = 0; i < urls.length; i++) {
               var p = fetch(urls[i], { credentials: 'same-origin' });

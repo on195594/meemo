@@ -21,7 +21,7 @@ describe('Attachment path segment boundaries', function () {
     });
 
     ['file.bin', 'uuid-key.png', '报告.pdf'].forEach(function (segment) {
-        it('accepts safe object identifiers in HTTP/import and legacy bare strings only in import: ' + segment, function () {
+        it('accepts safe object identifiers in HTTP and import and rejects bare strings: ' + segment, function () {
             assert.strictEqual(validation.safePathSegment.safeParse(segment).success, true);
             var objectBody = { content: 'note', attachments: [{ identifier: segment }] };
             assert.strictEqual(thingSchemas.create.safeParse(objectBody).success, true);
@@ -31,7 +31,7 @@ describe('Attachment path segment boundaries', function () {
             var stringBody = { content: 'note', attachments: [segment] };
             assert.strictEqual(thingSchemas.create.safeParse(stringBody).success, false);
             assert.strictEqual(thingSchemas.update.safeParse({ ...stringBody, expectedRevision: 1 }).success, false);
-            assert.strictEqual(validateImport({ things: [stringBody] }), null);
+            assert.strictEqual(typeof validateImport({ things: [stringBody] }), 'string');
         });
     });
 });

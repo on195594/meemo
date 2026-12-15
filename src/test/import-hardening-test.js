@@ -329,7 +329,7 @@ describe('Import Safety and Consistency (RF-106)', function () {
             await helpers.insertThing(testUserId, 'shared two', [], attachment, [], 2, 2);
 
             try {
-                var stream = await logic.createExport(testUserId, testUserId);
+                var stream = await logic.createExport(testUserId);
                 fs.writeFileSync(archivePath, await streamToBuffer(stream));
                 var result = await logic.importArchive(targetUserId, archivePath);
 
@@ -355,7 +355,7 @@ describe('Import Safety and Consistency (RF-106)', function () {
 
             var error;
             try {
-                await logic.createExport(testUserId, testUserId);
+                await logic.createExport(testUserId);
             } catch (caught) {
                 error = caught;
             } finally {
@@ -658,65 +658,6 @@ describe('Import Safety and Consistency (RF-106)', function () {
                         }).catch(done);
                     });
             });
-        });
-
-        it('exports mixed userId/username attachment dirs and legacy string descriptors, and normalizes legacy archives on import', async function () {
-            var legacyTargetUserId = 'legacy-roundtrip-target';
-            var primaryFile = 'primary-mixed.txt';
-            var legacyFile = 'legacy-str.txt';
-            var primaryFolder = path.join(testAttachmentDir, testUserId);
-            var legacyFolder = path.join(testAttachmentDir, 'importer');
-            var targetFolder = path.join(testAttachmentDir, legacyTargetUserId);
-            var archivePath = '/tmp/meemo-legacy-mixed-' + process.pid + '.tar';
-
-            await things.getUnifiedCollection().deleteMany({ ownerId: testUserId });
-            fs.rmSync(primaryFolder, { recursive: true, force: true });
-            fs.rmSync(legacyFolder, { recursive: true, force: true });
-            fs.mkdirSync(primaryFolder, { recursive: true });
-            fs.mkdirSync(legacyFolder, { recursive: true });
-            fs.writeFileSync(path.join(primaryFolder, primaryFile), 'primary bytes');
-            fs.writeFileSync(path.join(legacyFolder, legacyFile), 'legacy bytes');
-
-            await helpers.insertThing(testUserId, 'primary note', [], [{ identifier: primaryFile, fileName: primaryFile, type: 'unknown' }], [], 1, 1);
-            await helpers.insertThing(testUserId, 'legacy string note', [], [legacyFile], [], 2, 2);
-
-            try {
-                var stream = await logic.createExport(testUserId, 'importer');
-                fs.writeFileSync(archivePath, await streamToBuffer(stream));
-                var result = await logic.importArchive(legacyTargetUserId, archivePath);
-                expect(result.imported).to.equal(2);
-                expect(fs.readFileSync(path.join(targetFolder, primaryFile), 'utf8')).to.equal('primary bytes');
-                expect(fs.readFileSync(path.join(targetFolder, legacyFile), 'utf8')).to.equal('legacy bytes');
-
-                var directImportArchive = '/tmp/meemo-legacy-raw-' + process.pid + '.tar';
-                await new Promise(function (resolve, reject) {
-                    makeTarBuffer([
-                        { header: { name: 'attachments/' + legacyFile }, content: 'raw legacy' },
-                        { header: { name: 'things.json' }, content: JSON.stringify({ things: [{ content: 'legacy archive note', attachments: [legacyFile] }] }) }
-                    ], function (err, buf) {
-                        if (err) return reject(err);
-                        fs.writeFileSync(directImportArchive, buf);
-                        resolve();
-                    });
-                });
-                var rawTarget = 'legacy-raw-target';
-                try {
-                    await logic.importArchive(rawTarget, directImportArchive);
-                    var rawStored = await things.getUnifiedCollection().find({ ownerId: rawTarget }).toArray();
-                    expect(rawStored.length).to.equal(1);
-                    expect(rawStored[0].attachments).to.eql([{ identifier: legacyFile, fileName: legacyFile, type: 'unknown' }]);
-                } finally {
-                    fs.rmSync(directImportArchive, { force: true });
-                    fs.rmSync(path.join(testAttachmentDir, rawTarget), { recursive: true, force: true });
-                    await things.getUnifiedCollection().deleteMany({ ownerId: rawTarget });
-                }
-            } finally {
-                fs.rmSync(archivePath, { force: true });
-                fs.rmSync(primaryFolder, { recursive: true, force: true });
-                fs.rmSync(legacyFolder, { recursive: true, force: true });
-                fs.rmSync(targetFolder, { recursive: true, force: true });
-                await things.getUnifiedCollection().deleteMany({ ownerId: { $in: [testUserId, legacyTargetUserId] } });
-            }
         });
 
         it('rolls back >500 imported notes in bounded batches and continues cleaning subsequent chunks on failure', async function () {

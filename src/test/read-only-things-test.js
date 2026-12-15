@@ -130,30 +130,6 @@ describe('Read-only thing presentation (VR-203)', function () {
         expect(active.some(function (n) { return n._id === String(legacyId); })).to.be(true);
     });
 
-    it('backfills missing archived fields in ensureIndexes so legacy notes remain listable', async function () {
-        var thingsDb = require('../database/things.js');
-        var search = require('../services/search-service.js');
-        var legacyId = new ObjectId();
-        await db.collection('things').insertOne({
-            _id: legacyId,
-            ownerId: ownerId,
-            content: 'Legacy note without archived field',
-            revision: 1,
-            createdAt: 4,
-            modifiedAt: 4
-        });
-        await db.collection('system_config').deleteOne({ _id: 'things-archived-backfilled' });
-
-        await thingsDb.ensureIndexes();
-
-        var stored = await db.collection('things').findOne({ _id: legacyId });
-        expect(stored.archived).to.be(false);
-        var active = await service.getAll(ownerId, search.buildQuery({ archived: false }), 0, 10);
-        expect(active.some(function (n) { return n._id === String(legacyId); })).to.be(true);
-        await db.collection('things').deleteOne({ _id: legacyId });
-        await db.collection('system_config').deleteOne({ _id: 'things-archived-backfilled' });
-    });
-
     it('excludes public/shared notes with deletedAt 0 or null from getPublicShared', async function () {
         var falsyDeletedValues = [0, null];
         for (var i = 0; i < falsyDeletedValues.length; i++) {

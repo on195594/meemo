@@ -13,13 +13,11 @@ const selectedTag = ref<string | null>(null);
 const isArchived = ref(false);
 const isDeleted = ref(false);
 
-const skip = ref(0);
 const limit = ref(15);
 let userGeneration = 0;
 let notesRequestGeneration = 0;
 let hasLoadedPage = false;
-let lastServerBoundary: Thing | null = null;
-const localTailIds = new Set<string>();
+let nextCursor: string | null = null;
 const noteMutationQueues = new Map<string, Promise<unknown>>();
 
 type NoteMutationResult = {
@@ -38,8 +36,7 @@ export function resetNotesState(): void {
   userGeneration++;
   notesRequestGeneration++;
   hasLoadedPage = false;
-  lastServerBoundary = null;
-  localTailIds.clear();
+  nextCursor = null;
   noteMutationQueues.clear();
   things.value = [];
   isLoading.value = false;
@@ -50,7 +47,6 @@ export function resetNotesState(): void {
   selectedTag.value = null;
   isArchived.value = false;
   isDeleted.value = false;
-  skip.value = 0;
 }
 
 const activeFilter = computed(() => {
@@ -86,8 +82,6 @@ function mergeUpdate(base: Thing, mine: Record<string, any>, theirs: Thing): Rec
   return merged;
 }
 
-const WORD_CHAR_PATTERN = /[a-z0-9_\u4e00-\u9fa5\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]/;
-
 function compareNotes(a: Thing, b: Thing): number {
   if (!!a.sticky !== !!b.sticky) return a.sticky ? -1 : 1;
   const timeDiff = (b.modifiedAt || 0) - (a.modifiedAt || 0);
@@ -95,33 +89,9 @@ function compareNotes(a: Thing, b: Thing): number {
   return b._id > a._id ? 1 : b._id < a._id ? -1 : 0;
 }
 
-function isWithinLoadedPrefix(thing: Thing): boolean {
-  if (!hasLoadedPage) return false;
-  if (!hasMore.value) return true;
-  return lastServerBoundary !== null && compareNotes(thing, lastServerBoundary) <= 0;
-}
-
-function searchMatchesLocally(query: string, thing: Thing): boolean | null {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  if (!WORD_CHAR_PATTERN.test(q)) return null;
-  if (q.startsWith('#') && !/[\s,，、；;"'\[\]]/.test(q)) {
-    const searchedTag = q.replace(/^#+/, '');
-    if (searchedTag && WORD_CHAR_PATTERN.test(searchedTag)) {
-      return (thing.tags || []).some((t) => t.toLowerCase() === searchedTag);
-    }
-    return null;
-  }
-  if (!/[\s,，、；;"'\-\[\]#]/.test(q)) {
-    return (thing.content || '').toLowerCase().includes(q)
-      || (thing.tags || []).some((t) => t.toLowerCase() === q);
-  }
-  return null;
-}
-
 export function useNotes() {
 
-  // A local mutation shifts later server offsets: drop pending page reads and restart a pending reset.
+  // Drop in-flight page reads that could return stale copies and restart a pending reset.
   function supersedeListRequests(): void {
     const restartReset = isLoading.value;
     const requestGeneration = ++notesRequestGeneration;
@@ -134,24 +104,17 @@ export function useNotes() {
     }
   }
 
-  // Offsets count server rows inside the loaded prefix [0, skip).
-  function adjustSkip(wasInServerPrefix: boolean, nowInServerPrefix: boolean): void {
-    skip.value = Math.max(0, skip.value + (nowInServerPrefix ? 1 : 0) - (wasInServerPrefix ? 1 : 0));
-  }
-
   async function fetchNotes(reset = true): Promise<void> {
     const generation = userGeneration;
     const requestGeneration = reset ? ++notesRequestGeneration : notesRequestGeneration;
     if (reset) {
       hasLoadedPage = false;
-      lastServerBoundary = null;
-      localTailIds.clear();
-      skip.value = 0;
+      nextCursor = null;
       hasMore.value = true;
       isLoading.value = true;
       error.value = null;
     } else {
-      if (isLoadingMore.value || !hasMore.value) return;
+      if (isLoadingMore.value || !hasMore.value || !nextCursor) return;
       isLoadingMore.value = true;
     }
 
@@ -160,7 +123,7 @@ export function useNotes() {
         filter: activeFilter.value || undefined,
         archived: isArchived.value,
         ...(isDeleted.value ? { deleted: true } : {}),
-        skip: skip.value,
+        ...(!reset && nextCursor ? { cursor: nextCursor } : {}),
         limit: limit.value,
       });
 
@@ -168,35 +131,16 @@ export function useNotes() {
 
       const fetchedThings = res.things || [];
       hasLoadedPage = true;
-      if (fetchedThings.length > 0) {
-        const pageLast = fetchedThings[fetchedThings.length - 1];
-        if (reset || !lastServerBoundary || compareNotes(pageLast, lastServerBoundary) > 0) {
-          lastServerBoundary = pageLast;
-        }
+      nextCursor = res.nextCursor ?? null;
+      hasMore.value = Boolean(nextCursor);
+      if (reset) {
+        things.value = fetchedThings;
+      } else {
+        const merged = new Map<string, Thing>();
+        for (const thing of things.value) merged.set(thing._id, thing);
+        for (const thing of fetchedThings) merged.set(thing._id, thing);
+        things.value = [...merged.values()].sort(compareNotes);
       }
-      const existing = reset ? [] : things.value;
-      const merged = new Map<string, Thing>();
-      const trailing: Thing[] = [];
-      for (const thing of existing) {
-        if (localTailIds.has(thing._id)) trailing.push(thing);
-        else merged.set(thing._id, thing);
-      }
-      for (const thing of fetchedThings) {
-        localTailIds.delete(thing._id);
-        merged.delete(thing._id);
-        merged.set(thing._id, thing);
-      }
-
-      // Offsets count server rows, not deduplicated client entries.
-      skip.value += fetchedThings.length;
-      if (fetchedThings.length < limit.value) {
-        hasMore.value = false;
-      }
-
-      for (const thing of trailing) {
-        if (!merged.has(thing._id)) merged.set(thing._id, thing);
-      }
-      things.value = [...merged.values()];
     } catch (err: any) {
       if (generation !== userGeneration || requestGeneration !== notesRequestGeneration) return;
       if (err.status !== 401) {
@@ -212,7 +156,7 @@ export function useNotes() {
   async function fetchMore(): Promise<void> {
     if (isLoading.value || isLoadingMore.value || !hasMore.value) return;
     // Nothing loaded for this view (e.g. its reset failed): load the first page as a replacement.
-    await fetchNotes(!hasLoadedPage || skip.value === 0);
+    await fetchNotes(!hasLoadedPage || !nextCursor);
   }
 
   async function setFilters(filters: { search: string; tag: string | null; archived: boolean; deleted?: boolean }): Promise<void> {
@@ -356,11 +300,7 @@ export function useNotes() {
         const res = await api.things.restore(id, existing.revision);
         if (generation !== userGeneration) return { success: false, error: 'Session changed' };
         supersedeListRequests();
-        const loaded = things.value.find((t) => t._id === id);
-        const wasInPrefix = Boolean(loaded) && hasLoadedPage && !localTailIds.has(id);
-        localTailIds.delete(id);
         things.value = things.value.filter((t) => t._id !== id);
-        if (loaded) adjustSkip(wasInPrefix, false);
         return { success: true, thing: res.thing };
       } catch (err: any) {
         if (generation !== userGeneration) return { success: false, error: 'Session changed' };
@@ -381,11 +321,7 @@ export function useNotes() {
         await api.things.delete(id, existing.revision);
         if (generation !== userGeneration) return { success: false, error: 'Session changed' };
         supersedeListRequests();
-        const loaded = things.value.find((t) => t._id === id);
-        const wasInPrefix = Boolean(loaded) && hasLoadedPage && !localTailIds.has(id);
-        localTailIds.delete(id);
         things.value = things.value.filter((t) => t._id !== id);
-        if (loaded) adjustSkip(wasInPrefix, false);
         // Return the exact snapshot that was deleted so Undo can use its revision.
         return { success: true, thing: existing };
       } catch (err: any) {
@@ -412,49 +348,29 @@ export function useNotes() {
     };
   }
 
-  // Search matching and relevance order belong to the server; verify simple search membership
-  // locally when unambiguous and refresh search results when membership or order may shift.
+  // Search matching and ordering belong to the server: update loaded metadata edits in place
+  // and refresh search results when content changes or an off-list note may join.
   function placeNoteInCurrentView(thing: Thing) {
-    supersedeListRequests();
     const prev = things.value.find((t) => t._id === thing._id);
-    const wasInPrefix = Boolean(prev) && hasLoadedPage && !localTailIds.has(thing._id);
     const others = things.value.filter((t) => t._id !== thing._id);
     const tag = selectedTag.value?.toLowerCase();
     if (thing.archived !== isArchived.value || isDeleted.value
       || (tag && !(thing.tags || []).some((t) => t.toLowerCase() === tag))) {
-      localTailIds.delete(thing._id);
+      supersedeListRequests();
       things.value = others;
-      adjustSkip(wasInPrefix, false);
       return;
     }
     if (searchQuery.value.trim() && !tag) {
-      const match = searchMatchesLocally(searchQuery.value, thing);
-      if (match === false) {
-        localTailIds.delete(thing._id);
-        things.value = others;
-        adjustSkip(wasInPrefix, false);
-        return;
-      }
-      if (prev) {
-        const stickyChanged = !!prev.sticky !== !!thing.sticky;
-        const leftPrefix = hasMore.value && !isWithinLoadedPrefix(thing);
-        const contentChanged = prev.content !== thing.content;
-        if ((match === true && !stickyChanged && !leftPrefix)
-          || (match === null && !contentChanged && !stickyChanged && !leftPrefix)) {
-          things.value = things.value.map((t) => (t._id === thing._id ? thing : t));
-          return;
-        }
-        void fetchNotes(true);
+      if (prev && prev.content === thing.content) {
+        supersedeListRequests();
+        things.value = [...others, thing].sort(compareNotes);
         return;
       }
       void fetchNotes(true);
       return;
     }
-    const nowInPrefix = isWithinLoadedPrefix(thing);
-    if (nowInPrefix) localTailIds.delete(thing._id);
-    else localTailIds.add(thing._id);
+    supersedeListRequests();
     things.value = [...others, thing].sort(compareNotes);
-    adjustSkip(wasInPrefix, nowInPrefix);
   }
 
   // `deleted` must be the snapshot deleteNote actually deleted (see its result.thing).

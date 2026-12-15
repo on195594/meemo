@@ -411,6 +411,131 @@ describe('Things', function () {
             await logic.del('tag-owner-a', first._id, updatedFirst.revision);
             expect(await logic.getTags('tag-owner-a')).to.eql([]);
         });
+
+        it('paginates with keyset cursor across pinned boundary and equal-modifiedAt ties cleanly', async function () {
+            var thingsDb = require('../database/things.js');
+            var ObjectId = require('mongodb').ObjectId;
+            var owner = 'cursor-boundary-owner';
+            var docs = [1, 2, 3, 4, 5, 6].map(function (suffix) {
+                return {
+                    _id: new ObjectId('00000000000000000000010' + suffix),
+                    ownerId: owner,
+                    content: 'tie-' + suffix,
+                    tags: [],
+                    attachments: [],
+                    externalContent: [],
+                    createdAt: 500,
+                    modifiedAt: 500,
+                    public: false,
+                    shared: false,
+                    archived: false,
+                    sticky: suffix === 2 || suffix === 5,
+                    revision: 1
+                };
+            });
+            await thingsDb.getUnifiedCollection().insertMany(docs);
+            await users.create(owner, owner + '@example.com', 'Cursor Owner', 'password123');
+            var resolvedOwner = await users.resolveUser(owner);
+            await thingsDb.getUnifiedCollection().updateMany(
+                { ownerId: owner },
+                { $set: { ownerId: resolvedOwner.id } }
+            );
+            var cursorAgent = request.agent(app);
+            await cursorAgent.post('/api/login').send({ username: owner, password: 'password123' }).expect(200);
+
+            try {
+                var p1 = await cursorAgent.get('/api/things?limit=2').expect(200);
+                expect(p1.body.things.map(function (t) { return t._id; })).to.eql([
+                    '000000000000000000000105',
+                    '000000000000000000000102'
+                ]);
+                expect(p1.body.nextCursor).to.be.a('string');
+
+                var p2 = await cursorAgent.get('/api/things').query({ limit: 2, cursor: p1.body.nextCursor }).expect(200);
+                expect(p2.body.things.map(function (t) { return t._id; })).to.eql([
+                    '000000000000000000000106',
+                    '000000000000000000000104'
+                ]);
+                expect(p2.body.nextCursor).to.be.a('string');
+
+                // Exact multiple of limit on the final page yields nextCursor: null.
+                var p3 = await cursorAgent.get('/api/things').query({ limit: 2, cursor: p2.body.nextCursor }).expect(200);
+                expect(p3.body.things.map(function (t) { return t._id; })).to.eql([
+                    '000000000000000000000103',
+                    '000000000000000000000101'
+                ]);
+                expect(p3.body.nextCursor).to.be(null);
+            } finally {
+                await thingsDb.getUnifiedCollection().deleteMany({ ownerId: resolvedOwner.id });
+                await config.db.collection('users').deleteOne({ _id: new ObjectId(resolvedOwner.id) });
+            }
+        });
+
+        it('keeps keyset cursor pagination drift-free across create and delete mutations (including boundary deletion)', async function () {
+            var thingsDb = require('../database/things.js');
+            var ObjectId = require('mongodb').ObjectId;
+            var owner = 'cursor-drift-owner';
+            await users.create(owner, owner + '@example.com', 'Drift Owner', 'password123');
+            var resolved = await users.resolveUser(owner);
+            var driftAgent = request.agent(app);
+            await driftAgent.post('/api/login').send({ username: owner, password: 'password123' }).expect(200);
+
+            try {
+                var docs = Array.from({ length: 6 }, function (_, i) {
+                    return {
+                        _id: new ObjectId('00000000000000000000020' + (i + 1)),
+                        ownerId: resolved.id,
+                        content: 'item-' + (i + 1),
+                        tags: [],
+                        attachments: [],
+                        externalContent: [],
+                        createdAt: 1000 + (i + 1) * 10,
+                        modifiedAt: 1000 + (i + 1) * 10,
+                        public: false,
+                        shared: false,
+                        archived: false,
+                        sticky: false,
+                        revision: 1
+                    };
+                });
+                await thingsDb.getUnifiedCollection().insertMany(docs);
+
+                var page1 = await driftAgent.get('/api/things?limit=3').expect(200);
+                expect(page1.body.things.map(function (t) { return t.content; })).to.eql(['item-6', 'item-5', 'item-4']);
+
+                // Create a new note, delete a page-1 note, and delete the cursor boundary item itself.
+                var created = await driftAgent.post('/api/things').send({ content: 'item-new' }).expect(201);
+                await driftAgent.delete('/api/things/' + page1.body.things[0]._id).send({ expectedRevision: 1 }).expect(200);
+                await driftAgent.delete('/api/things/' + page1.body.things[2]._id).send({ expectedRevision: 1 }).expect(200);
+
+                var page2 = await driftAgent.get('/api/things').query({ limit: 3, cursor: page1.body.nextCursor }).expect(200);
+                expect(page2.body.things.map(function (t) { return t.content; })).to.eql(['item-3', 'item-2', 'item-1']);
+                expect(page2.body.nextCursor).to.be(null);
+                expect(page2.body.things.some(function (t) { return t._id === created.body.thing._id; })).to.be(false);
+            } finally {
+                await thingsDb.getUnifiedCollection().deleteMany({ ownerId: resolved.id });
+                await config.db.collection('users').deleteOne({ _id: new ObjectId(resolved.id) });
+            }
+        });
+
+        it('rejects malformed cursors and unsupported cursor combinations while preserving legacy skip', async function () {
+            await aliceAgent.get('/api/things?cursor=not-a-cursor').expect(400)
+                .then(function (res) { expect(res.body.code).to.equal('invalid_request'); });
+
+            var firstPage = await aliceAgent.get('/api/things?limit=1').expect(200);
+            var validCursor = firstPage.body.nextCursor;
+            expect(validCursor).to.be.a('string');
+
+            await aliceAgent.get('/api/things').query({ cursor: validCursor, mode: 'text', filter: 'alice' }).expect(400)
+                .then(function (res) { expect(res.body.code).to.equal('invalid_request'); });
+
+            await aliceAgent.get('/api/things').query({ cursor: validCursor, skip: 1 }).expect(400)
+                .then(function (res) { expect(res.body.code).to.equal('invalid_request'); });
+
+            // Backwards-compatible offset skip without cursor still works.
+            var legacySkipped = await aliceAgent.get('/api/things?skip=1&limit=10').expect(200);
+            expect(legacySkipped.body.things.length).to.be.greaterThan(0);
+        });
     });
 
     describe('facelift', function () {

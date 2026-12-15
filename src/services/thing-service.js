@@ -148,8 +148,8 @@ function addRichContent(userId, result) {
     return result;
 }
 
-async function getAll(userId, query, skip, limit) {
-    return addRichContent(userId, await things.getAll(userId, query, skip, limit));
+async function getAll(userId, query, skip, limit, cursor) {
+    return addRichContent(userId, await things.getAll(userId, query, skip, limit, cursor));
 }
 
 async function getAllPublic(userId, query, skip, limit) {
@@ -219,6 +219,8 @@ module.exports = {
     deriveContentFields: deriveContentFields,
     facelift: facelift,
     buildSearchFilter: search.buildSearchFilter,
+    encodeCursor: things.encodeCursor,
+    isValidCursor: things.isValidCursor,
     TYPE_IMAGE: TYPE_IMAGE,
     TYPE_UNKNOWN: TYPE_UNKNOWN
 };

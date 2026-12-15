@@ -275,7 +275,7 @@ const bodyDraft = ref('');
 const editDraft = computed(() => joinTitle(titleDraft.value, bodyDraft.value));
 // Field values as last loaded from the server; any difference from them is an unsaved edit.
 const baseline = reactive({ title: '', body: '' });
-const draftSnapshot = ref<Thing | null>({ ...currentNote.value });
+const draftSnapshot = ref<Thing>({ ...currentNote.value });
 function setDraft(content: string) {
   draftSnapshot.value = { ...currentNote.value };
   const parts = splitTitle(content);
@@ -331,9 +331,10 @@ watch([editDraft, hasUnsavedChanges, draftSnapshot], () => {
   if (!props.open) return;
   draftScheduler.schedule(noteDraftKey.value, hasUnsavedChanges.value && editDraft.value.trim() ? {
     content: editDraft.value,
-    baseline: draftSnapshot.value ? {
-      content: draftSnapshot.value.content, revision: draftSnapshot.value.revision,
-    } : undefined,
+    baseline: {
+      content: draftSnapshot.value.content,
+      revision: draftSnapshot.value.revision,
+    },
   } : null);
 });
 
@@ -463,7 +464,7 @@ async function saveContent(manual = true): Promise<boolean> {
 
     try {
       if (!props.onSaveEdit) return true;
-      const result = await props.onSaveEdit(currentNote.value._id, { content: trimmed }, draftSnapshot.value || undefined);
+      const result = await props.onSaveEdit(currentNote.value._id, { content: trimmed }, draftSnapshot.value);
       if (result.success) {
         autoSaveRetryCount = 0;
         if (result.thing) currentNote.value = { ...result.thing };
@@ -671,17 +672,19 @@ watch(
         const saved = props.canEdit ? loadDraft<{
           content?: unknown; baseline?: { content?: unknown; revision?: unknown };
         }>(noteDraftKey.value) : null;
-        restoredDraft.value = typeof saved?.content === 'string' && !!saved.content && saved.content !== props.thing.content;
-        if (saved && restoredDraft.value && typeof saved.content === 'string') {
-          const base = saved.baseline;
-          if (base && typeof base.content === 'string' && typeof base.revision === 'number' &&
-              Number.isSafeInteger(base.revision) && base.revision >= 1) {
-            draftSnapshot.value = { ...currentNote.value, content: base.content, revision: base.revision };
-          } else {
-            // Keep legacy baselines unknown across persistence/reload until an explicit owner save or discard.
-            draftSnapshot.value = null;
-            autoSavePaused = true;
-          }
+        const base = saved?.baseline;
+        const hasValidBaseline = Boolean(
+          base && typeof base.content === 'string' && typeof base.revision === 'number' &&
+          Number.isSafeInteger(base.revision) && base.revision >= 1
+        );
+        restoredDraft.value = typeof saved?.content === 'string' && !!saved.content
+          && saved.content !== props.thing.content && hasValidBaseline;
+        if (saved && restoredDraft.value && typeof saved.content === 'string' && hasValidBaseline) {
+          draftSnapshot.value = {
+            ...currentNote.value,
+            content: base!.content as string,
+            revision: base!.revision as number,
+          };
           const parts = splitTitle(saved.content);
           titleDraft.value = parts.title;
           bodyDraft.value = parts.body;

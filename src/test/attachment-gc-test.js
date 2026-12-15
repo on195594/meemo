@@ -36,10 +36,10 @@ function fakeDb(collections, failure, stats) {
                 findOne: async function (query) {
                     stats.probes.push({ collection: name, query: query });
                     if (failure === 'lookup') throw new Error('reference lookup failed');
-                    var identifier = query.$or[0]['attachments.identifier'];
+                    var identifier = query['attachments.identifier'];
                     return (collections[name] || []).find(function (document) {
                         return (document.attachments || []).some(function (attachment) {
-                            return attachment === identifier || (attachment && attachment.identifier === identifier);
+                            return attachment && attachment.identifier === identifier;
                         });
                     }) || null;
                 }
@@ -81,7 +81,7 @@ describe('Attachment orphan GC (RF-711)', function () {
         fs.rmSync(tempDir, { recursive: true, force: true });
     });
 
-    it('detects per-user current and legacy orphans, honors grace, and deletes only eligible orphans', async function () {
+    it('detects per-user orphans, honors grace, and deletes only eligible orphans', async function () {
         config.db = fakeDb({
             things: [
                 {
@@ -90,7 +90,7 @@ describe('Attachment orphan GC (RF-711)', function () {
                 },
                 {
                     ownerId: 'alice-id',
-                    attachments: ['legacy-reference.bin']
+                    attachments: [{ identifier: 'second-reference.bin' }]
                 }
             ]
         });
@@ -98,8 +98,8 @@ describe('Attachment orphan GC (RF-711)', function () {
         var currentReference = writeFile(tempDir, 'alice-id', 'current-reference.bin', old);
         var currentOrphan = writeFile(tempDir, 'alice-id', 'current-orphan.bin', old);
         var recentOrphan = writeFile(tempDir, 'alice-id', 'recent-orphan.bin', recent);
-        var legacyReference = writeFile(tempDir, 'alice', 'legacy-reference.bin', old);
-        var legacyOrphan = writeFile(tempDir, 'alice', 'legacy-orphan.bin', old);
+        var secondReference = writeFile(tempDir, 'alice', 'second-reference.bin', old);
+        var otherOrphan = writeFile(tempDir, 'alice', 'other-orphan.bin', old);
         var otherUserSameName = writeFile(tempDir, 'bob', 'current-reference.bin', old);
 
         var dryRun = await attachments.garbageCollect({ now: now });
@@ -114,10 +114,10 @@ describe('Attachment orphan GC (RF-711)', function () {
         expect(applied.mode).to.equal('apply');
         expect(applied.deleted).to.equal(2);
         expect(fs.existsSync(currentReference)).to.be(true);
-        expect(fs.existsSync(legacyReference)).to.be(true);
+        expect(fs.existsSync(secondReference)).to.be(true);
         expect(fs.existsSync(recentOrphan)).to.be(true);
         expect(fs.existsSync(currentOrphan)).to.be(false);
-        expect(fs.existsSync(legacyOrphan)).to.be(false);
+        expect(fs.existsSync(otherOrphan)).to.be(false);
         expect(fs.existsSync(otherUserSameName)).to.be(true);
     });
 
@@ -135,8 +135,8 @@ describe('Attachment orphan GC (RF-711)', function () {
         expect(stats.scans).to.equal(1);
         expect(stats.closed).to.equal(1);
         expect(stats.probes.map(function (probe) { return probe.query; })).to.eql([
-            { $or: [{ 'attachments.identifier': 'orphan-1.bin' }, { attachments: 'orphan-1.bin' }] },
-            { $or: [{ 'attachments.identifier': 'orphan-2.bin' }, { attachments: 'orphan-2.bin' }] }
+            { 'attachments.identifier': 'orphan-1.bin' },
+            { 'attachments.identifier': 'orphan-2.bin' }
         ]);
         expect(fs.existsSync(live)).to.be(true);
     });
@@ -204,25 +204,23 @@ describe('Attachment orphan GC (RF-711)', function () {
         expect(fs.existsSync(referenced)).to.be(true);
     });
 
-    ['object', 'legacy string'].forEach(function (descriptorType) {
-        it('protects a late ' + descriptorType + ' reference added during enumeration', async function () {
-            var collections = { things: [] };
-            config.db = fakeDb(collections);
-            var referenced = writeFile(tempDir, 'alice-id', 'late-reference.bin', old);
-            require('../storage/local-storage.js').listAttachments = async function () {
-                var files = await originalListAttachments();
-                collections.things.push({
-                    ownerId: 'bob-id',
-                    attachments: [descriptorType === 'object' ? { identifier: 'late-reference.bin' } : 'late-reference.bin']
-                });
-                return files;
-            };
+    it('protects a late reference added during enumeration', async function () {
+        var collections = { things: [] };
+        config.db = fakeDb(collections);
+        var referenced = writeFile(tempDir, 'alice-id', 'late-reference.bin', old);
+        require('../storage/local-storage.js').listAttachments = async function () {
+            var files = await originalListAttachments();
+            collections.things.push({
+                ownerId: 'bob-id',
+                attachments: [{ identifier: 'late-reference.bin' }]
+            });
+            return files;
+        };
 
-            var result = await attachments.garbageCollect({ apply: true, now: now });
+        var result = await attachments.garbageCollect({ apply: true, now: now });
 
-            expect(result.deleted).to.equal(0);
-            expect(fs.existsSync(referenced)).to.be(true);
-        });
+        expect(result.deleted).to.equal(0);
+        expect(fs.existsSync(referenced)).to.be(true);
     });
 
     it('fails closed on database scan errors without deleting files', async function () {

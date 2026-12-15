@@ -147,6 +147,7 @@ export interface ListPublicThingsQuery {
 export interface ListThingsQuery extends ListPublicThingsQuery {
   archived?: boolean;
   deleted?: boolean;
+  cursor?: string;
 }
 
 export interface LoginResponse {
@@ -159,6 +160,7 @@ export interface ProfileResponse {
 
 export interface ListThingsResponse {
   things: Thing[];
+  nextCursor?: string | null;
 }
 
 export interface ThingResponse {

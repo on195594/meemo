@@ -91,87 +91,31 @@ describe('NoteDetailModal', () => {
     second.unmount();
   });
 
-  it.each([
-    ['missing', undefined],
-    ['null', null],
-    ['invalid revision', { content: 'old server content', revision: 0 }],
-    ['invalid content', { content: 7, revision: 1 }],
-  ])('keeps legacy drafts untrusted across edits and reloads (%s baseline)', async (_label, baseline) => {
-    vi.useFakeTimers();
-    const key = 'meemo_draft:note:legacy-review:note-1';
-    localStorage.setItem(key, JSON.stringify({ content: 'legacy draft', baseline }));
-    const onSaveEdit = vi.fn();
-    const props = { open: true, thing: note({ content: 'newer remote content', revision: 2 }), draftScope: 'legacy-review', onSaveEdit };
-    const first = mount(NoteDetailModal, { props });
-    await flushPromises();
-    const body = document.querySelector('.modal-textarea') as HTMLTextAreaElement;
-    expect(body.value).toBe('legacy draft');
-    body.value = 'updated legacy draft';
-    body.dispatchEvent(new Event('input'));
-    body.dispatchEvent(new Event('blur'));
-    await flushPromises();
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(onSaveEdit).not.toHaveBeenCalled();
-    expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ content: 'updated legacy draft' });
-    first.unmount();
-    document.body.innerHTML = '';
-
-    const second = mount(NoteDetailModal, { props });
-    await flushPromises();
-    const restored = document.querySelector('.modal-textarea') as HTMLTextAreaElement;
-    expect(restored.value).toBe('updated legacy draft');
-    restored.dispatchEvent(new Event('blur'));
-    await flushPromises();
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(onSaveEdit).not.toHaveBeenCalled();
-    expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ content: 'updated legacy draft' });
-    second.unmount();
-    localStorage.removeItem(key);
-    vi.useRealTimers();
-  });
-
-  it('establishes a legacy draft baseline only after a successful explicit save', async () => {
-    vi.useFakeTimers();
-    const key = 'meemo_draft:note:legacy-confirm:note-1';
-    localStorage.setItem(key, JSON.stringify({ content: 'legacy draft' }));
-    const onSaveEdit = vi.fn()
-      .mockResolvedValueOnce({ success: true, thing: note({ content: 'legacy draft', revision: 3 }) })
-      .mockResolvedValueOnce({ success: true, thing: note({ content: 'next edit', revision: 4 }) });
+  it('ignores persisted drafts missing a valid baseline instead of restoring them', async () => {
+    const key = 'meemo_draft:note:invalid-baseline:note-1';
+    localStorage.setItem(key, JSON.stringify({ content: 'stale legacy draft' }));
     const wrapper = mount(NoteDetailModal, { props: {
-      open: true, thing: note({ content: 'remote edit', revision: 2 }), draftScope: 'legacy-confirm', onSaveEdit,
+      open: true, thing: note({ content: 'server content', revision: 2 }), draftScope: 'invalid-baseline', onSaveEdit: vi.fn(),
     } });
     await flushPromises();
-    const body = document.querySelector('.modal-textarea') as HTMLTextAreaElement;
-    body.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
-    await flushPromises();
-    expect(onSaveEdit).toHaveBeenNthCalledWith(1, 'note-1', { content: 'legacy draft' }, undefined);
-    expect(localStorage.getItem(key)).toBeNull();
-
-    body.value = 'next edit';
-    body.dispatchEvent(new Event('input'));
-    await flushPromises();
-    expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({
-      content: 'next edit', baseline: { content: 'legacy draft', revision: 3 },
-    });
-    await vi.advanceTimersByTimeAsync(1000);
-    await flushPromises();
-    expect(onSaveEdit).toHaveBeenNthCalledWith(2, 'note-1', { content: 'next edit' }, expect.objectContaining({
-      content: 'legacy draft', revision: 3,
-    }));
+    expect((document.querySelector('.modal-textarea') as HTMLTextAreaElement).value).toBe('server content');
+    expect(document.querySelector('.discard-draft-btn')).toBeNull();
     wrapper.unmount();
     localStorage.removeItem(key);
-    vi.useRealTimers();
   });
 
   it('allows discarding a restored draft explicitly without saving it', async () => {
-    const key = 'meemo_draft:note:legacy-discard:note-1';
-    localStorage.setItem(key, JSON.stringify({ content: 'legacy draft' }));
+    const key = 'meemo_draft:note:discard-user:note-1';
+    localStorage.setItem(key, JSON.stringify({
+      content: 'restored draft',
+      baseline: { content: 'server content', revision: 2 },
+    }));
     const onSaveEdit = vi.fn();
     const wrapper = mount(NoteDetailModal, { props: {
-      open: true, thing: note({ content: 'server content', revision: 2 }), draftScope: 'legacy-discard', onSaveEdit,
+      open: true, thing: note({ content: 'server content', revision: 2 }), draftScope: 'discard-user', onSaveEdit,
     } });
     await flushPromises();
-    expect((document.querySelector('.modal-textarea') as HTMLTextAreaElement).value).toBe('legacy draft');
+    expect((document.querySelector('.modal-textarea') as HTMLTextAreaElement).value).toBe('restored draft');
 
     (document.querySelector('.discard-draft-btn') as HTMLButtonElement).click();
     await flushPromises();

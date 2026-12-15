@@ -82,16 +82,6 @@ async function ensureTextIndex(collection) {
 
 async function ensureIndexes() {
     var collection = getUnifiedCollection();
-    var configCol = config.db.collection('system_config');
-    var backfilled = await configCol.findOne({ _id: 'things-archived-backfilled' }).catch(function () { return null; });
-    if (!backfilled) {
-        await collection.updateMany({ archived: { $exists: false } }, { $set: { archived: false } });
-        await configCol.updateOne(
-            { _id: 'things-archived-backfilled' },
-            { $setOnInsert: { completedAt: Date.now() } },
-            { upsert: true }
-        ).catch(function () {});
-    }
     await Promise.all([
         createIndex(collection, { ownerId: 1, modifiedAt: -1 }),
         createIndex(collection, { ownerId: 1, deletedAt: 1, archived: 1, sticky: -1, modifiedAt: -1, _id: -1 }),
@@ -126,42 +116,95 @@ function postProcess(thing) {
     thing.shared = !!thing.shared;
     thing.archived = !!thing.archived;
     thing.sticky = !!thing.sticky;
-    thing.attachments = Array.isArray(thing.attachments)
-        ? thing.attachments.map(function (attachment) {
-            return typeof attachment === 'string'
-                ? { identifier: attachment, fileName: attachment, type: 'unknown' }
-                : attachment;
-        })
-        : [];
+    thing.attachments = Array.isArray(thing.attachments) ? thing.attachments : [];
     thing.tags = Array.isArray(thing.tags) ? thing.tags : [];
     thing.externalContent = Array.isArray(thing.externalContent) ? thing.externalContent : [];
     thing.color = noteColors.normalizeNoteColor(thing.color);
 }
 
-function createListCursor(userId, query, skip, limit) {
+var CURSOR_PATTERN = /^([01]):(-?\d+):([0-9a-f]{24})$/i;
+
+function encodeCursor(thing) {
+    if (!thing || !thing._id || !Number.isSafeInteger(thing.modifiedAt)) return null;
+    return (thing.sticky ? '1' : '0') + ':' + thing.modifiedAt + ':' + String(thing._id);
+}
+
+function decodeCursor(raw) {
+    if (typeof raw !== 'string') return null;
+    var match = CURSOR_PATTERN.exec(raw);
+    if (!match) return null;
+    var modifiedAt = Number(match[2]);
+    if (!Number.isSafeInteger(modifiedAt)) return null;
+    return {
+        sticky: match[1] === '1',
+        modifiedAt: modifiedAt,
+        id: new ObjectId(match[3])
+    };
+}
+
+function isValidCursor(raw) {
+    return decodeCursor(raw) !== null;
+}
+
+function buildCursorCondition(decoded) {
+    if (decoded.sticky) {
+        return {
+            $or: [
+                { sticky: false },
+                { sticky: true, modifiedAt: { $lt: decoded.modifiedAt } },
+                { sticky: true, modifiedAt: decoded.modifiedAt, _id: { $lt: decoded.id } }
+            ]
+        };
+    }
+    return {
+        sticky: false,
+        $or: [
+            { modifiedAt: { $lt: decoded.modifiedAt } },
+            { modifiedAt: decoded.modifiedAt, _id: { $lt: decoded.id } }
+        ]
+    };
+}
+
+function createListCursor(userId, query, skip, limit, cursor) {
     var ownerCondition = { ownerId: userId };
     var activeCondition = queryHasDeleted(query) ? {} : { deletedAt: { $exists: false } };
     var conditions = [ownerCondition];
     if (Object.keys(activeCondition).length) conditions.push(activeCondition);
     if (query && Object.keys(query).length) conditions.push(query);
-    var unifiedQuery = conditions.length === 1 ? conditions[0] : { $and: conditions };
-    var hasText = queryHasText(unifiedQuery);
-    var cursor = getUnifiedCollection().find(unifiedQuery);
+    var hasText = queryHasText(conditions.length === 1 ? conditions[0] : { $and: conditions });
 
-    if (hasText) {
-        cursor = cursor.project({ score: { $meta: 'textScore' } })
-            .sort({ sticky: -1, score: { $meta: 'textScore' }, modifiedAt: -1, _id: -1 });
-    } else {
-        cursor = cursor.sort({ sticky: -1, modifiedAt: -1, _id: -1 });
+    if (cursor) {
+        if (hasText) {
+            var textErr = new Error('cursor cannot be used with text search');
+            textErr.code = 'invalid_cursor';
+            throw textErr;
+        }
+        var decoded = typeof cursor === 'string' ? decodeCursor(cursor) : cursor;
+        if (!decoded) {
+            var invalidErr = new Error('invalid cursor');
+            invalidErr.code = 'invalid_cursor';
+            throw invalidErr;
+        }
+        conditions.push(buildCursorCondition(decoded));
     }
 
-    if (skip) cursor = cursor.skip(skip);
-    if (limit) cursor = cursor.limit(limit);
-    return cursor;
+    var unifiedQuery = conditions.length === 1 ? conditions[0] : { $and: conditions };
+    var dbCursor = getUnifiedCollection().find(unifiedQuery);
+
+    if (hasText) {
+        dbCursor = dbCursor.project({ score: { $meta: 'textScore' } })
+            .sort({ sticky: -1, score: { $meta: 'textScore' }, modifiedAt: -1, _id: -1 });
+    } else {
+        dbCursor = dbCursor.sort({ sticky: -1, modifiedAt: -1, _id: -1 });
+    }
+
+    if (skip) dbCursor = dbCursor.skip(skip);
+    if (limit) dbCursor = dbCursor.limit(limit);
+    return dbCursor;
 }
 
-async function getAll(userId, query, skip, limit) {
-    var result = await createListCursor(userId, query, skip, limit).toArray();
+async function getAll(userId, query, skip, limit, cursor) {
+    var result = await createListCursor(userId, query, skip, limit, cursor).toArray();
     result.forEach(postProcess);
     return result;
 }
@@ -409,6 +452,8 @@ async function purgeImported(userId, thingIds) {
 
 module.exports = {
     getAll: getAll,
+    encodeCursor: encodeCursor,
+    isValidCursor: isValidCursor,
     getExportRows: getExportRows,
     getTagUsage: getTagUsage,
     getSummaries: getSummaries,

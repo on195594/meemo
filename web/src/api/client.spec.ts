@@ -136,6 +136,16 @@ describe('API unauthorized generation', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('forwards cursor query parameter for api.things.list without forcing skip', async () => {
+    fetchMock.mockImplementation(async () => Response.json({ things: [], nextCursor: null }));
+    await api.things.list({ archived: false, limit: 15 });
+    await api.things.list({ archived: false, cursor: '0:1700000000000:507f1f77bcf86cd799439011', limit: 15 });
+    expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
+      '/api/things?archived=false&limit=15',
+      '/api/things?archived=false&cursor=0%3A1700000000000%3A507f1f77bcf86cd799439011&limit=15',
+    ]);
+  });
+
   it('preserves login/logout request options and successful response shapes', async () => {
     const loginBody = { user: { id: 'alice' } };
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(loginBody)))

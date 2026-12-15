@@ -61,7 +61,7 @@ Production builds register `web/public/sw.js` and a web app manifest so the app 
 Ordinary routes are registered by `src/http/router.js` from `src/http/app.js`; optional `/mcp`, `/oauth/*`, `/.well-known/*`, and `/api/mcp/*` are mounted by `src/http/mcp.js` (`/assistant/*` are SPA views):
 
 - `/api/register`, `/api/login`, `/api/logout`, `/api/profile`: account creation (returning profile on login), session auth, and profile lookup.
-- `/api/things`, `/api/things/:id/restore`, `/api/files`, `/api/tags`, `/api/settings`: authenticated API with revision CAS and reversible trash. Owner-only files send `Cache-Control: private, no-cache`; public/shared files send `public, max-age=0`.
+- `/api/things`, `/api/things/:id/restore`, `/api/files`, `/api/tags`, `/api/settings`: authenticated API with revision CAS and reversible trash (`GET /api/things` supports keyset `cursor` pagination returning `nextCursor`, retaining `skip` for backwards compatibility). Owner-only files send `Cache-Control: private, no-cache`; public/shared files send `public, max-age=0`.
 - `/api/import`, `/api/export`: `.tar` archive transfer with size limits, rollback, and path-traversal checks.
 - `/api/public/*`, `/api/rss/*`, `/public/*`, `/shared/*`, `/note/:thingId`: public feeds, RSS, shared views, and private note links.
 - `/api/health/live`, `/api/health/ready`: liveness and readiness probes.
