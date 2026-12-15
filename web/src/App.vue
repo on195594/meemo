@@ -17,6 +17,19 @@
       </div>
     </div>
 
+    <!-- Pending Remote Logout Alert Banner -->
+    <div v-else-if="logoutPending" class="session-expired-banner" role="alert">
+      <div class="banner-content">
+        <UiIcon name="alert" class="banner-icon" />
+        <span class="banner-text">Could not reach the server to finish signing out. Retry once you are back online.</span>
+      </div>
+      <div class="banner-actions">
+        <button type="button" class="banner-btn primary" @click="handleLogout">
+          Retry Sign Out
+        </button>
+      </div>
+    </div>
+
     <!-- Main Navigation Header -->
     <header class="app-nav" :class="{ 'is-scrolled': isScrolled, 'is-guest': !isAuthenticated && route.path === '/' }">
       <div class="nav-container">
@@ -306,6 +319,7 @@ const {
   user,
   isAuthenticated,
   sessionExpired,
+  logoutPending,
   isFirstUser,
   init,
   logout,

@@ -10,6 +10,7 @@ var expect = require('expect.js'),
     request = require('supertest'),
     config = require('../config.js'),
     users = require('../users.js'),
+    createSession = require('../http/session.js'),
     appModule = require('../../app.js'),
     createApp = appModule.createApp;
 
@@ -337,12 +338,14 @@ describe('Authentication & Registration Policy (RF-101)', function () {
 
     describe('MongoDB sessions and production cookies', function () {
         var stores;
+        var capturedStoreOptions;
 
         function createMongoApp(options) {
             var MongoStore = require('connect-mongo').MongoStore;
             var originalCreate = MongoStore.create;
             // Capture the real stores created by createSession so each client can be closed.
             MongoStore.create = function (storeOptions) {
+                capturedStoreOptions.push(storeOptions);
                 var store = originalCreate.call(MongoStore, storeOptions);
                 stores.push(store);
                 return store;
@@ -359,6 +362,7 @@ describe('Authentication & Registration Policy (RF-101)', function () {
 
         beforeEach(function () {
             stores = [];
+            capturedStoreOptions = [];
         });
 
         afterEach(async function () {
@@ -422,6 +426,258 @@ describe('Authentication & Registration Policy (RF-101)', function () {
             } finally {
                 if (previousOrigin === undefined) delete process.env.APP_ORIGIN;
                 else process.env.APP_ORIGIN = previousOrigin;
+            }
+        });
+
+        it('resolves SESSION_MAX_AGE_DAYS with 30-day default and bounded fallback', function () {
+            var previousDays = process.env.SESSION_MAX_AGE_DAYS;
+            var dayMs = 24 * 3600 * 1000;
+            try {
+                delete process.env.SESSION_MAX_AGE_DAYS;
+                expect(createSession.resolveSessionMaxAgeMs()).to.equal(30 * dayMs);
+
+                process.env.SESSION_MAX_AGE_DAYS = '90';
+                expect(createSession.resolveSessionMaxAgeMs()).to.equal(90 * dayMs);
+
+                ['0', '-5', 'abc', '1.5', '400'].forEach(function (invalid) {
+                    process.env.SESSION_MAX_AGE_DAYS = invalid;
+                    expect(createSession.resolveSessionMaxAgeMs()).to.equal(30 * dayMs);
+                });
+            } finally {
+                if (previousDays === undefined) delete process.env.SESSION_MAX_AGE_DAYS;
+                else process.env.SESSION_MAX_AGE_DAYS = previousDays;
+            }
+        });
+
+        it('issues a persistent 30-day rolling cookie and refreshes MongoDB expiration after touchAfter', async function () {
+            var previousDays = process.env.SESSION_MAX_AGE_DAYS;
+            var dayMs = 24 * 3600 * 1000;
+            var thirtyDaysMs = 30 * dayMs;
+            try {
+                delete process.env.SESSION_MAX_AGE_DAYS;
+                await users.create('slidinguser', 'sliding@example.com', 'Sliding User', 'password123');
+                var slidingApp = createMongoApp({ isProduction: false });
+
+                var anonRes = await request(slidingApp).get('/api/users').expect(200);
+                expect(anonRes.headers['set-cookie']).to.be(undefined);
+
+                var loginTime = Date.now();
+                var loginRes = await request(slidingApp).post('/api/login')
+                    .send({ username: 'slidinguser', password: 'password123' }).expect(200);
+                var cookie = loginRes.headers['set-cookie'].find(function (value) {
+                    return value.startsWith('connect.sid=');
+                });
+                expect(cookie).to.be.ok();
+                expect(cookie).to.contain('HttpOnly');
+                expect(cookie).to.contain('SameSite=Strict');
+
+                var expiresMatch = cookie.match(/;\s*Expires=([^;]+)/i);
+                expect(expiresMatch).to.be.ok();
+                var cookieExpiresMs = Date.parse(expiresMatch[1]);
+                expect(Math.abs(cookieExpiresMs - (loginTime + thirtyDaysMs))).to.be.below(60000);
+
+                var cookiePair = cookie.split(';')[0];
+                var rawSid = decodeURIComponent(cookiePair.slice('connect.sid='.length));
+                var sid = rawSid.slice(2).split('.')[0];
+                var sessionDoc = await config.db.collection('sessions').findOne({ _id: sid });
+                expect(sessionDoc).to.be.ok();
+                expect(Math.abs(sessionDoc.expires.getTime() - (loginTime + thirtyDaysMs))).to.be.below(60000);
+
+                // Backdate expires to +25 days while keeping lastModified recent (< 24h):
+                // rolling cookie should refresh, while touchAfter skips the MongoDB write.
+                var twentyFiveDaysFromNow = new Date(Date.now() + 25 * dayMs);
+                await config.db.collection('sessions').updateOne(
+                    { _id: sid },
+                    { $set: { expires: twentyFiveDaysFromNow } }
+                );
+                var recentReqTime = Date.now();
+                var recentRes = await request(slidingApp).get('/api/profile')
+                    .set('Cookie', cookiePair).expect(200);
+                var recentCookie = recentRes.headers['set-cookie'].find(function (value) {
+                    return value.startsWith('connect.sid=');
+                });
+                expect(recentCookie).to.be.ok();
+                var recentExpiresMatch = recentCookie.match(/;\s*Expires=([^;]+)/i);
+                expect(recentExpiresMatch).to.be.ok();
+                expect(Math.abs(Date.parse(recentExpiresMatch[1]) - (recentReqTime + thirtyDaysMs))).to.be.below(60000);
+
+                var afterRecentDoc = await config.db.collection('sessions').findOne({ _id: sid });
+                expect(Math.abs(afterRecentDoc.expires.getTime() - twentyFiveDaysFromNow.getTime())).to.be.below(1000);
+
+                // Backdate lastModified beyond 24h: next request refreshes both cookie and MongoDB expiration.
+                await config.db.collection('sessions').updateOne(
+                    { _id: sid },
+                    { $set: { lastModified: new Date(Date.now() - 25 * 3600 * 1000) } }
+                );
+                var staleReqTime = Date.now();
+                var staleRes = await request(slidingApp).get('/api/profile')
+                    .set('Cookie', cookiePair).expect(200);
+                var staleCookie = staleRes.headers['set-cookie'].find(function (value) {
+                    return value.startsWith('connect.sid=');
+                });
+                expect(staleCookie).to.be.ok();
+                var staleExpiresMatch = staleCookie.match(/;\s*Expires=([^;]+)/i);
+                expect(staleExpiresMatch).to.be.ok();
+                expect(Math.abs(Date.parse(staleExpiresMatch[1]) - (staleReqTime + thirtyDaysMs))).to.be.below(60000);
+
+                var afterStaleDoc = await config.db.collection('sessions').findOne({ _id: sid });
+                expect(Math.abs(afterStaleDoc.expires.getTime() - (staleReqTime + thirtyDaysMs))).to.be.below(60000);
+            } finally {
+                if (previousDays === undefined) delete process.env.SESSION_MAX_AGE_DAYS;
+                else process.env.SESSION_MAX_AGE_DAYS = previousDays;
+            }
+        });
+
+        it('caps touchAfter below TTL when SESSION_MAX_AGE_DAYS=1', async function () {
+            var previousDays = process.env.SESSION_MAX_AGE_DAYS;
+            var dayMs = 24 * 3600 * 1000;
+            try {
+                process.env.SESSION_MAX_AGE_DAYS = '1';
+                await users.create('shortttluser', 'shortttl@example.com', 'Short TTL User', 'password123');
+                var shortApp = createMongoApp({ isProduction: false });
+
+                expect(capturedStoreOptions.length).to.equal(1);
+                expect(capturedStoreOptions[0].ttl).to.equal(86400);
+                expect(capturedStoreOptions[0].touchAfter).to.equal(43200);
+
+                var loginTime = Date.now();
+                var loginRes = await request(shortApp).post('/api/login')
+                    .send({ username: 'shortttluser', password: 'password123' }).expect(200);
+                var cookie = loginRes.headers['set-cookie'].find(function (value) {
+                    return value.startsWith('connect.sid=');
+                });
+                expect(cookie).to.be.ok();
+                var expiresMatch = cookie.match(/;\s*Expires=([^;]+)/i);
+                expect(expiresMatch).to.be.ok();
+                expect(Math.abs(Date.parse(expiresMatch[1]) - (loginTime + dayMs))).to.be.below(60000);
+            } finally {
+                if (previousDays === undefined) delete process.env.SESSION_MAX_AGE_DAYS;
+                else process.env.SESSION_MAX_AGE_DAYS = previousDays;
+            }
+        });
+
+        it('applies shortened SESSION_MAX_AGE_DAYS to existing MongoDB and MemoryStore sessions', async function () {
+            var previousDays = process.env.SESSION_MAX_AGE_DAYS;
+            var dayMs = 24 * 3600 * 1000;
+            try {
+                await users.create('shorteneduser', 'shortened@example.com', 'Shortened User', 'password123');
+                process.env.SESSION_MAX_AGE_DAYS = '30';
+                var thirtyDayApp = createMongoApp({ isProduction: false });
+                var loginTime = Date.now();
+                var loginRes = await request(thirtyDayApp).post('/api/login')
+                    .send({ username: 'shorteneduser', password: 'password123' }).expect(200);
+                var cookiePair = loginRes.headers['set-cookie'].find(function (value) {
+                    return value.startsWith('connect.sid=');
+                }).split(';')[0];
+                var sid = decodeURIComponent(cookiePair.slice('connect.sid='.length)).slice(2).split('.')[0];
+                var initialDoc = await config.db.collection('sessions').findOne({ _id: sid });
+                expect(Math.abs(initialDoc.expires.getTime() - (loginTime + 30 * dayMs))).to.be.below(60000);
+
+                // Restart with shortened policy (1 day): existing session must shrink immediately.
+                process.env.SESSION_MAX_AGE_DAYS = '1';
+                var oneDayApp = createMongoApp({ isProduction: false });
+                var reqTime = Date.now();
+                var profileRes = await request(oneDayApp).get('/api/profile')
+                    .set('Cookie', cookiePair).expect(200);
+                var refreshedCookie = profileRes.headers['set-cookie'].find(function (value) {
+                    return value.startsWith('connect.sid=');
+                });
+                expect(refreshedCookie).to.be.ok();
+                var refreshedExpires = Date.parse(refreshedCookie.match(/;\s*Expires=([^;]+)/i)[1]);
+                expect(Math.abs(refreshedExpires - (reqTime + dayMs))).to.be.below(60000);
+
+                var syncedDoc = await config.db.collection('sessions').findOne({ _id: sid });
+                expect(Math.abs(syncedDoc.expires.getTime() - (reqTime + dayMs))).to.be.below(60000);
+                expect(JSON.parse(syncedDoc.session)._sessionMaxAgeMs).to.equal(dayMs);
+
+                // Subsequent request with matching policy uses normal touchAfter throttling without re-saving.
+                var twelveHoursFromNow = new Date(Date.now() + 12 * 3600 * 1000);
+                await config.db.collection('sessions').updateOne(
+                    { _id: sid },
+                    { $set: { expires: twelveHoursFromNow } }
+                );
+                var followReqTime = Date.now();
+                var followRes = await request(oneDayApp).get('/api/profile')
+                    .set('Cookie', cookiePair).expect(200);
+                var followCookie = followRes.headers['set-cookie'].find(function (value) {
+                    return value.startsWith('connect.sid=');
+                });
+                expect(Math.abs(Date.parse(followCookie.match(/;\s*Expires=([^;]+)/i)[1]) - (followReqTime + dayMs))).to.be.below(60000);
+                var afterFollowDoc = await config.db.collection('sessions').findOne({ _id: sid });
+                expect(Math.abs(afterFollowDoc.expires.getTime() - twelveHoursFromNow.getTime())).to.be.below(1000);
+
+                // Also verify shared MemoryStore syncs shortened lifetime.
+                var memoryStore = new (require('express-session').MemoryStore)();
+                var memThirtyApp = createApp({
+                    sessionStore: memoryStore,
+                    sessionSecret: 'shared-mem-secret',
+                    sessionMaxAgeMs: 30 * dayMs
+                });
+                var memLoginRes = await request(memThirtyApp).post('/api/login')
+                    .send({ username: 'shorteneduser', password: 'password123' }).expect(200);
+                var memCookiePair = memLoginRes.headers['set-cookie'].find(function (value) {
+                    return value.startsWith('connect.sid=');
+                }).split(';')[0];
+
+                var memOneDayApp = createApp({
+                    sessionStore: memoryStore,
+                    sessionSecret: 'shared-mem-secret',
+                    sessionMaxAgeMs: dayMs
+                });
+                var memReqTime = Date.now();
+                var memProfileRes = await request(memOneDayApp).get('/api/profile')
+                    .set('Cookie', memCookiePair).expect(200);
+                var memCookie = memProfileRes.headers['set-cookie'].find(function (value) {
+                    return value.startsWith('connect.sid=');
+                });
+                expect(Math.abs(Date.parse(memCookie.match(/;\s*Expires=([^;]+)/i)[1]) - (memReqTime + dayMs))).to.be.below(60000);
+            } finally {
+                if (previousDays === undefined) delete process.env.SESSION_MAX_AGE_DAYS;
+                else process.env.SESSION_MAX_AGE_DAYS = previousDays;
+            }
+        });
+
+        it('upgrades legacy session cookies without maxAge to the configured 30-day persistent cookie', async function () {
+            var previousDays = process.env.SESSION_MAX_AGE_DAYS;
+            var dayMs = 24 * 3600 * 1000;
+            var thirtyDaysMs = 30 * dayMs;
+            try {
+                delete process.env.SESSION_MAX_AGE_DAYS;
+                await users.create('legacycookieuser', 'legacycookie@example.com', 'Legacy Cookie User', 'password123');
+                var legacyApp = createMongoApp({ isProduction: false });
+                var loginRes = await request(legacyApp).post('/api/login')
+                    .send({ username: 'legacycookieuser', password: 'password123' }).expect(200);
+                var cookiePair = loginRes.headers['set-cookie'].find(function (value) {
+                    return value.startsWith('connect.sid=');
+                }).split(';')[0];
+                var sid = decodeURIComponent(cookiePair.slice('connect.sid='.length)).slice(2).split('.')[0];
+
+                var doc = await config.db.collection('sessions').findOne({ _id: sid });
+                var parsed = JSON.parse(doc.session);
+                parsed.cookie.originalMaxAge = null;
+                parsed.cookie.expires = null;
+                delete parsed._sessionMaxAgeMs;
+                await config.db.collection('sessions').updateOne(
+                    { _id: sid },
+                    { $set: { session: JSON.stringify(parsed), expires: new Date(Date.now() + 14 * dayMs) } }
+                );
+
+                var reqTime = Date.now();
+                var profileRes = await request(legacyApp).get('/api/profile')
+                    .set('Cookie', cookiePair).expect(200);
+                var upgradedCookie = profileRes.headers['set-cookie'].find(function (value) {
+                    return value.startsWith('connect.sid=');
+                });
+                expect(upgradedCookie).to.be.ok();
+                var expiresMatch = upgradedCookie.match(/;\s*Expires=([^;]+)/i);
+                expect(expiresMatch).to.be.ok();
+                expect(Math.abs(Date.parse(expiresMatch[1]) - (reqTime + thirtyDaysMs))).to.be.below(60000);
+
+                var upgradedDoc = await config.db.collection('sessions').findOne({ _id: sid });
+                expect(Math.abs(upgradedDoc.expires.getTime() - (reqTime + thirtyDaysMs))).to.be.below(60000);
+            } finally {
+                if (previousDays === undefined) delete process.env.SESSION_MAX_AGE_DAYS;
+                else process.env.SESSION_MAX_AGE_DAYS = previousDays;
             }
         });
     });

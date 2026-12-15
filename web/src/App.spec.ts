@@ -363,4 +363,61 @@ describe('App authenticated note flows', () => {
     expect(useAuth().user.value?.id).toBe('user-b');
     expect(wrapper.text()).toContain('B private note');
   });
+
+  it('prevents auto-restoring the session on remount when remote logout fails', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { state, fetchMock } = backend();
+      const base = fetchMock.getMockImplementation()!;
+      let failLogout = true;
+      fetchMock.mockImplementation((input, init) => {
+        const url = String(input);
+        const method = init?.method || 'GET';
+        if (url === '/api/logout' && method === 'POST' && failLogout) {
+          return Promise.reject(new Error('Network offline'));
+        }
+        return base(input, init);
+      });
+
+      const rendered = await renderApp(fetchMock);
+      wrapper = rendered.wrapper;
+      expect(wrapper.text()).toContain('A private note');
+
+      await wrapper.get('.user-profile-btn').trigger('click');
+      await settle();
+      (document.querySelector('.action-menu-panel .logout-btn') as HTMLButtonElement).click();
+      await settle();
+
+      // Server still has Alice's session, but local state is cleared and banner prompts retry.
+      expect(state.current).toBe('a');
+      expect(useNotes().things.value).toEqual([]);
+      expect(wrapper.text()).not.toContain('A private note');
+      expect(wrapper.get('.session-expired-banner').text()).toContain('Retry Sign Out');
+      expect(localStorage.getItem('meemo_logout_pending')).toBe('1');
+
+      // Simulate browser restart: remount App while still offline -> must retry /api/logout and not restore Alice.
+      wrapper.unmount();
+      wrapper = undefined;
+      useAuth()._resetState();
+      fetchMock.mockClear();
+
+      wrapper = (await renderApp(fetchMock)).wrapper;
+      const calledUrls = fetchMock.mock.calls.map(([input]) => String(input));
+      expect(calledUrls).toContain('/api/logout');
+      expect(calledUrls).not.toContain('/api/profile');
+      expect(useAuth().user.value).toBeNull();
+      expect(wrapper.text()).not.toContain('A private note');
+      expect(wrapper.get('.session-expired-banner').text()).toContain('Retry Sign Out');
+
+      // Retry sign out once back online -> clears banner and server session.
+      failLogout = false;
+      await wrapper.get('.session-expired-banner .banner-btn.primary').trigger('click');
+      await settle();
+      expect(state.current).toBeNull();
+      expect(wrapper.find('.session-expired-banner').exists()).toBe(false);
+      expect(localStorage.getItem('meemo_logout_pending')).toBeNull();
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
 });

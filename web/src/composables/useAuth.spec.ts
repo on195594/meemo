@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api/client';
-import { useAuth } from './useAuth';
+import { useAuth, hasSessionHint } from './useAuth';
 import { clearOfflineData } from '../utils/pwa';
 
 vi.mock('../utils/pwa', () => ({ clearOfflineData: vi.fn(async () => {}) }));
@@ -77,5 +77,61 @@ describe('auth offline cache coordination', () => {
     expect(await useAuth().login('bob', 'synthetic-password')).toEqual({ success: false, error: 'Cache clear failed' });
     expect(api.auth.login).not.toHaveBeenCalled();
     expect(useAuth().user.value).toBeNull();
+  });
+
+  it('keeps logout pending on remote logout failure and prevents init from auto-restoring the session', async () => {
+    const auth = useAuth();
+    await auth.init();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.mocked(api.auth.logout).mockRejectedValue(new Error('offline'));
+
+    await auth.logout();
+    expect(auth.user.value).toBeNull();
+    expect(auth.logoutPending.value).toBe(true);
+    expect(localStorage.getItem('meemo_logout_pending')).toBe('1');
+    expect(hasSessionHint()).toBe(false);
+
+    // Simulate reload while still offline: must retry logout and never call profile().
+    auth._resetState();
+    vi.mocked(api.auth.profile).mockClear();
+    vi.mocked(api.auth.logout).mockClear();
+    await auth.init();
+    expect(api.auth.logout).toHaveBeenCalledOnce();
+    expect(api.auth.profile).not.toHaveBeenCalled();
+    expect(auth.user.value).toBeNull();
+    expect(auth.logoutPending.value).toBe(true);
+
+    // Simulate reload once back online: retry succeeds and clears the pending flag.
+    auth._resetState();
+    vi.mocked(api.auth.profile).mockClear();
+    vi.mocked(api.auth.logout).mockClear().mockResolvedValue({});
+    await auth.init();
+    expect(api.auth.logout).toHaveBeenCalledOnce();
+    expect(api.auth.profile).not.toHaveBeenCalled();
+    expect(auth.user.value).toBeNull();
+    expect(auth.logoutPending.value).toBe(false);
+    expect(localStorage.getItem('meemo_logout_pending')).toBeNull();
+  });
+
+  it('finishes pending logout retry before a concurrent login starts and clears pending flag on login', async () => {
+    localStorage.setItem('meemo_logout_pending', '1');
+    const pendingLogout = deferred();
+    const entered = deferred();
+    vi.mocked(api.auth.logout).mockImplementationOnce(() => {
+      entered.resolve();
+      return pendingLogout.promise.then(() => ({}));
+    });
+
+    const auth = useAuth();
+    const initPromise = auth.init();
+    await entered.promise;
+    const loginPromise = auth.login('bob', 'synthetic-password');
+    expect(api.auth.login).not.toHaveBeenCalled();
+
+    pendingLogout.resolve();
+    await Promise.all([initPromise, loginPromise]);
+    expect(auth.user.value?.id).toBe(bob.id);
+    expect(auth.logoutPending.value).toBe(false);
+    expect(localStorage.getItem('meemo_logout_pending')).toBeNull();
   });
 });

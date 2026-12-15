@@ -16,9 +16,11 @@ const user = ref<UserProfile | null>(null);
 const isLoading = ref(false);
 const authError = ref<string | null>(null);
 const sessionExpired = ref(false);
+const logoutPending = ref(false);
 const isFirstUser = ref(false);
 const initialized = ref(false);
 const SESSION_STORAGE_KEY = 'meemo_has_session';
+const LOGOUT_PENDING_KEY = 'meemo_logout_pending';
 let authChanges: Promise<unknown> = Promise.resolve();
 
 function changeAuth<T>(action: () => Promise<T>): Promise<T> {
@@ -27,7 +29,31 @@ function changeAuth<T>(action: () => Promise<T>): Promise<T> {
   return result;
 }
 
+function hasLogoutPending(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(LOGOUT_PENDING_KEY) === '1';
+  } catch {
+    return logoutPending.value;
+  }
+}
+
+function setLogoutPending(pending: boolean): void {
+  logoutPending.value = pending;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      if (pending) {
+        localStorage.setItem(LOGOUT_PENDING_KEY, '1');
+      } else {
+        localStorage.removeItem(LOGOUT_PENDING_KEY);
+      }
+    }
+  } catch {
+    // Ignore storage errors; in-memory ref still tracks pending state
+  }
+}
+
 export function hasSessionHint(): boolean {
+  if (hasLogoutPending()) return false;
   try {
     return typeof localStorage !== 'undefined' && localStorage.getItem(SESSION_STORAGE_KEY) === '1';
   } catch {
@@ -89,6 +115,28 @@ export function useAuth() {
     isLoading.value = true;
     authError.value = null;
     try {
+      if (hasLogoutPending()) {
+        await changeAuth(async () => {
+          if (!hasLogoutPending()) return;
+          logoutPending.value = true;
+          let remoteLoggedOut = false;
+          try {
+            await clearOfflineData().catch(() => {});
+            await api.auth.logout();
+            remoteLoggedOut = true;
+          } catch (err) {
+            console.warn('Pending logout retry failed:', err);
+          } finally {
+            await clearOfflineData().catch(() => {});
+            if (remoteLoggedOut) setLogoutPending(false);
+            setUser(null);
+            setSessionMarker(false);
+            await checkFirstUser();
+          }
+        });
+        return;
+      }
+
       const res = await api.auth.profile();
       setUser(res.user);
       sessionExpired.value = false;
@@ -122,6 +170,7 @@ export function useAuth() {
         sessionExpired.value = false;
         isFirstUser.value = false;
         setSessionMarker(true);
+        setLogoutPending(false);
         return { success: true };
       } catch (err: any) {
         const msg = err.message || 'Invalid username or password';
@@ -164,17 +213,21 @@ export function useAuth() {
     return changeAuth(async () => {
       isLoading.value = true;
       setSessionMarker(false);
+      setLogoutPending(true);
       clearDrafts();
       resetUserScopedState();
       const clearCache = () => clearOfflineData().catch((err) => console.warn('Offline cache cleanup failed:', err));
+      let remoteLoggedOut = false;
       try {
         await clearCache();
         await api.auth.logout();
+        remoteLoggedOut = true;
       } catch (err) {
-        // Ignore network errors during logout to allow local session clear
+        // Keep pending-logout marker so restart retries remote logout instead of restoring the cookie
         console.warn('Logout warning:', err);
       } finally {
         await clearCache();
+        if (remoteLoggedOut) setLogoutPending(false);
         user.value = null;
         sessionExpired.value = false;
         authError.value = null;
@@ -199,6 +252,7 @@ export function useAuth() {
     isLoading.value = false;
     authError.value = null;
     sessionExpired.value = false;
+    logoutPending.value = false;
     isFirstUser.value = false;
     initialized.value = false;
   }
@@ -209,6 +263,7 @@ export function useAuth() {
     isLoading,
     authError,
     sessionExpired,
+    logoutPending,
     isFirstUser,
 
     // Computed

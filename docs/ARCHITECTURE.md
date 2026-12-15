@@ -27,7 +27,7 @@ Keep HTTP concerns in `src/http/`, application behavior in `src/services/`, pers
 | Attachments | `ATTACHMENT_DIR` partitioned by stable `userId` (`<username>/` fallback kept for legacy reads/exports) |
 | Accounts | MongoDB `users` collection |
 
-Interactive login uses username/password authentication (bcrypt hashes) and creates a MongoDB-backed session with a stable user ID. Optional MCP clients use separately consented, resource-bound OAuth tokens that cannot authenticate ordinary REST endpoints.
+Interactive login uses username/password authentication (bcrypt hashes) and creates a persistent rolling 30-day session cookie and MongoDB-backed session with a stable user ID (configurable via `SESSION_MAX_AGE_DAYS`). Optional MCP clients use separately consented, resource-bound OAuth tokens that cannot authenticate ordinary REST endpoints.
 
 ## Optional MCP assistant
 

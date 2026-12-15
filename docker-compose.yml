@@ -19,6 +19,7 @@ services:
       ATTACHMENT_DIR: /app/data/storage
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET environment variable must be set in production}
       REGISTRATION_MODE: ${REGISTRATION_MODE:-first-user}
+      SESSION_MAX_AGE_DAYS: ${SESSION_MAX_AGE_DAYS:-30}
     ports:
       - "${MEEMO_PORT:-3000}:3000"
     healthcheck:
