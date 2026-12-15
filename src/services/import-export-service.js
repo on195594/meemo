@@ -151,15 +151,17 @@ async function createExport(userId) {
     });
 }
 
+function normalizeTimestamp(value, fallback) {
+    var parsed = typeof value === 'string' ? (new Date(value)).getTime() : value;
+    if (typeof parsed !== 'number' || !Number.isFinite(parsed)) return fallback;
+    var truncated = Math.trunc(parsed);
+    return Number.isSafeInteger(truncated) ? truncated : fallback;
+}
+
 async function insertImportedData(userId, data, state) {
     var prepared = data.things.map(function (thing) {
-        var createdAt = thing.createdAt;
-        if (typeof createdAt === 'string') createdAt = (new Date(createdAt)).getTime();
-        if (typeof createdAt !== 'number' || isNaN(createdAt)) createdAt = Date.now();
-
-        var modifiedAt = thing.modifiedAt;
-        if (typeof modifiedAt === 'string') modifiedAt = (new Date(modifiedAt)).getTime();
-        if (typeof modifiedAt !== 'number' || isNaN(modifiedAt)) modifiedAt = createdAt;
+        var createdAt = normalizeTimestamp(thing.createdAt, Date.now());
+        var modifiedAt = normalizeTimestamp(thing.modifiedAt, createdAt);
 
         return {
             content: thing.content,

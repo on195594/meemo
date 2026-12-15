@@ -519,22 +519,35 @@ describe('Things', function () {
         });
 
         it('rejects malformed cursors and unsupported cursor combinations while preserving legacy skip', async function () {
-            await aliceAgent.get('/api/things?cursor=not-a-cursor').expect(400)
-                .then(function (res) { expect(res.body.code).to.equal('invalid_request'); });
+            var thingsDb = require('../database/things.js');
+            var ObjectId = require('mongodb').ObjectId;
+            var createdIds = [];
+            try {
+                var n1 = await aliceAgent.post('/api/things').send({ content: 'cursor validation note 1' }).expect(201);
+                var n2 = await aliceAgent.post('/api/things').send({ content: 'cursor validation note 2' }).expect(201);
+                createdIds.push(new ObjectId(n1.body.thing._id), new ObjectId(n2.body.thing._id));
 
-            var firstPage = await aliceAgent.get('/api/things?limit=1').expect(200);
-            var validCursor = firstPage.body.nextCursor;
-            expect(validCursor).to.be.a('string');
+                await aliceAgent.get('/api/things?cursor=not-a-cursor').expect(400)
+                    .then(function (res) { expect(res.body.code).to.equal('invalid_request'); });
 
-            await aliceAgent.get('/api/things').query({ cursor: validCursor, mode: 'text', filter: 'alice' }).expect(400)
-                .then(function (res) { expect(res.body.code).to.equal('invalid_request'); });
+                var firstPage = await aliceAgent.get('/api/things?limit=1').expect(200);
+                var validCursor = firstPage.body.nextCursor;
+                expect(validCursor).to.be.a('string');
 
-            await aliceAgent.get('/api/things').query({ cursor: validCursor, skip: 1 }).expect(400)
-                .then(function (res) { expect(res.body.code).to.equal('invalid_request'); });
+                await aliceAgent.get('/api/things').query({ cursor: validCursor, mode: 'text', filter: 'cursor' }).expect(400)
+                    .then(function (res) { expect(res.body.code).to.equal('invalid_request'); });
 
-            // Backwards-compatible offset skip without cursor still works.
-            var legacySkipped = await aliceAgent.get('/api/things?skip=1&limit=10').expect(200);
-            expect(legacySkipped.body.things.length).to.be.greaterThan(0);
+                await aliceAgent.get('/api/things').query({ cursor: validCursor, skip: 1 }).expect(400)
+                    .then(function (res) { expect(res.body.code).to.equal('invalid_request'); });
+
+                // Backwards-compatible offset skip without cursor still works.
+                var legacySkipped = await aliceAgent.get('/api/things?skip=1&limit=10').expect(200);
+                expect(legacySkipped.body.things.length).to.be.greaterThan(0);
+            } finally {
+                if (createdIds.length) {
+                    await thingsDb.getUnifiedCollection().deleteMany({ _id: { $in: createdIds } });
+                }
+            }
         });
     });
 

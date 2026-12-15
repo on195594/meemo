@@ -488,6 +488,28 @@ describe('useNotes behavior', () => {
     expect(store.things.value).toEqual([rewritten]);
   });
 
+  it('syncs updated revision before async search refresh finishes so immediate delete avoids revision_conflict', async () => {
+    const original = note('one', { content: 'meeting notes', revision: 1 });
+    const updated = note('one', { content: 'updated meeting notes', revision: 2 });
+    const pendingRefresh = deferred<{ things: Thing[]; nextCursor?: string | null }>();
+    apiMock.list
+      .mockResolvedValueOnce({ things: [original], nextCursor: null })
+      .mockReturnValueOnce(pendingRefresh.promise);
+    apiMock.update.mockResolvedValueOnce({ thing: updated });
+    apiMock.delete.mockResolvedValueOnce({});
+
+    const store = useNotes();
+    await store.setFilters({ search: 'meeting', tag: null, archived: false });
+
+    expect((await store.updateNote('one', { content: 'updated meeting notes' })).success).toBe(true);
+    expect((await store.deleteNote('one', original)).success).toBe(true);
+    expect(apiMock.delete).toHaveBeenCalledWith('one', 2);
+
+    pendingRefresh.resolve({ things: [updated], nextCursor: null });
+    await flushPromises();
+    expect(store.things.value).toEqual([]);
+  });
+
   it('continues cursor pagination cleanly after deleting a search result without missing items', async () => {
     const remote = Array.from({ length: 16 }, (_, i) =>
       note(`w-${String(i).padStart(2, '0')}`, { content: `#work ${i}`, tags: ['work'], modifiedAt: 1000 - i })

@@ -660,6 +660,32 @@ describe('Import Safety and Consistency (RF-106)', function () {
             });
         });
 
+        it('normalizes fractional numeric timestamps on import so cursor encoding stays integer-safe', async function () {
+            var tsOwnerId = 'fractional-ts-owner';
+            try {
+                var outcome = await importEntries(tsOwnerId, [{
+                    header: { name: 'things.json' },
+                    content: JSON.stringify({
+                        things: [{
+                            content: 'fractional timestamps note',
+                            createdAt: 1730000000000.75,
+                            modifiedAt: 1730000000123.9
+                        }]
+                    })
+                }]);
+                expect(outcome.error).to.be(null);
+                expect(outcome.result.imported).to.equal(1);
+
+                var stored = await things.getUnifiedCollection().find({ ownerId: tsOwnerId }).toArray();
+                expect(stored.length).to.equal(1);
+                expect(stored[0].createdAt).to.equal(1730000000000);
+                expect(stored[0].modifiedAt).to.equal(1730000000123);
+                expect(things.encodeCursor(stored[0])).to.be.a('string');
+            } finally {
+                await things.getUnifiedCollection().deleteMany({ ownerId: tsOwnerId });
+            }
+        });
+
         it('rolls back >500 imported notes in bounded batches and continues cleaning subsequent chunks on failure', async function () {
             var batchOwnerId = 'batched-rollback-owner';
             var originalPurgeImported = things.purgeImported;

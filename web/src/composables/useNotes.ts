@@ -366,6 +366,9 @@ export function useNotes() {
         things.value = [...others, thing].sort(compareNotes);
         return;
       }
+      if (prev) {
+        things.value = things.value.map((t) => (t._id === thing._id ? thing : t));
+      }
       void fetchNotes(true);
       return;
     }
