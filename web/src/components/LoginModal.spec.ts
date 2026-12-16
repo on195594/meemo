@@ -83,4 +83,41 @@ describe('LoginModal registration', () => {
     expect(wrapper.emitted('success')).toBeUndefined();
     expect(wrapper.emitted('update:modelValue')).toBeUndefined();
   });
+
+  it('allows closing during background auth loading and only locks close while submitting', async () => {
+    let finishLogin!: (result: { success: boolean; error?: string }) => void;
+    const login = vi.fn(() => new Promise<{ success: boolean; error?: string }>((resolve) => {
+      finishLogin = resolve;
+    }));
+    vi.mocked(useAuth).mockReturnValue({
+      isLoading: ref(true),
+      authError: ref(null),
+      isFirstUser,
+      login,
+      register,
+      clearError,
+    } as unknown as ReturnType<typeof useAuth>);
+
+    const bgWrapper = render('login');
+    await bgWrapper.get('.close-btn').trigger('click');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(bgWrapper.emitted('update:modelValue')).toEqual([[false], [false]]);
+    bgWrapper.unmount();
+
+    const submitWrapper = render('login');
+    await submitWrapper.get('#login-username').setValue('alice');
+    await submitWrapper.get('#login-password').setValue('password123');
+    await submitWrapper.get('form').trigger('submit');
+
+    expect((submitWrapper.get('.close-btn').element as HTMLButtonElement).disabled).toBe(true);
+    expect(submitWrapper.get('[type="submit"]').text()).toBe('Signing in...');
+    await submitWrapper.get('.close-btn').trigger('click');
+    await submitWrapper.get('.modal-overlay').trigger('click');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(submitWrapper.emitted('update:modelValue')).toBeUndefined();
+
+    finishLogin({ success: true });
+    await flushPromises();
+    expect(submitWrapper.emitted('update:modelValue')).toEqual([[false]]);
+  });
 });

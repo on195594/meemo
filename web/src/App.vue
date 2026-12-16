@@ -196,7 +196,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, provide, watch, defineAsyncComponent } from 'vue';
+import { ref, computed, onMounted, onUnmounted, provide, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuth, hasSessionHint } from './composables/useAuth';
 import { useSettings, type ThemeMode, getStoredTheme, setStoredTheme } from './composables/useSettings';
@@ -204,6 +204,10 @@ import UiIcon from './components/UiIcon.vue';
 import ActionMenu from './components/ActionMenu.vue';
 import AppSidebar from './components/AppSidebar.vue';
 import LoginModal from './components/LoginModal.vue';
+import SettingsModal from './components/SettingsModal.vue';
+import ImportModal from './components/ImportModal.vue';
+import CheatsheetModal from './components/CheatsheetModal.vue';
+import { hasOpenModal } from './composables/useModalLayer';
 
 const router = useRouter();
 const route = useRoute();
@@ -297,6 +301,7 @@ function toggleViewMode() {
 }
 
 function handleGlobalKeydown(e: KeyboardEvent) {
+  if (hasOpenModal()) return;
   if (e.key === 'Escape' && mobileNavOpen.value) {
     closeMobileNav();
     return;
@@ -312,9 +317,9 @@ function handleGlobalKeydown(e: KeyboardEvent) {
   }
 }
 
-const SettingsModal = defineAsyncComponent(() => import('./components/SettingsModal.vue'));
-const ImportModal = defineAsyncComponent(() => import('./components/ImportModal.vue'));
-const CheatsheetModal = defineAsyncComponent(() => import('./components/CheatsheetModal.vue'));
+const showSettingsModal = ref(false);
+const showImportModal = ref(false);
+const showCheatsheetModal = ref(false);
 
 const {
   user,
@@ -365,10 +370,6 @@ const showAuthModal = ref(false);
 const authModalTab = ref<'login' | 'register'>('login');
 const showUserMenu = ref(false);
 const userMenuRef = ref<InstanceType<typeof ActionMenu> | null>(null);
-
-const showSettingsModal = ref(false);
-const showImportModal = ref(false);
-const showCheatsheetModal = ref(false);
 
 function openLoginModal(tab: 'login' | 'register' = 'login') {
   authModalTab.value = isFirstUser.value ? 'register' : tab;

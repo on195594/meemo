@@ -1,13 +1,20 @@
 <template>
   <Transition name="batch-bar-slide">
-    <aside v-if="count > 0" class="batch-action-bar" role="toolbar" aria-label="Batch actions">
+    <aside
+      v-if="count > 0"
+      class="batch-action-bar"
+      role="toolbar"
+      aria-label="Batch actions"
+      :inert="suspended || undefined"
+      :aria-hidden="suspended ? 'true' : undefined"
+    >
       <div class="batch-bar-leading">
         <button
           type="button"
           class="batch-btn batch-close-btn"
           title="Clear selection (Esc)"
           aria-label="Clear selection"
-          :disabled="isBatchMutating"
+          :disabled="controlsDisabled"
           @click="emit('clear')"
         >
           <UiIcon name="close" />
@@ -16,7 +23,7 @@
         <button
           type="button"
           class="batch-text-btn"
-          :disabled="isBatchMutating"
+          :disabled="controlsDisabled"
           @click="count === total ? emit('clear') : emit('selectAll')"
         >
           {{ count === total ? 'Deselect all' : 'Select all' }}
@@ -36,7 +43,7 @@
             aria-haspopup="true"
             :aria-controls="showColorPicker ? colorPaletteId : undefined"
             :aria-expanded="showColorPicker"
-            :disabled="isBatchMutating"
+            :disabled="controlsDisabled"
             @click="toggleColorPicker"
           >
             <UiIcon name="palette" />
@@ -47,7 +54,7 @@
             label="Select color for all"
             :anchor="colorTriggerRef"
             :wrapper="colorWrapperRef"
-            :disabled="isBatchMutating"
+            :disabled="controlsDisabled"
             modal
             @select="emit('color', $event)"
             @close="closeColorPicker"
@@ -60,7 +67,7 @@
           class="batch-btn"
           title="Toggle pin for selected notes"
           aria-label="Toggle pin for selected notes"
-          :disabled="isBatchMutating"
+          :disabled="controlsDisabled"
           @click="emit('pin')"
         >
           <UiIcon name="pin" />
@@ -72,7 +79,7 @@
           class="batch-btn"
           :title="isArchived ? 'Restore selected notes' : 'Archive selected notes'"
           :aria-label="isArchived ? 'Restore selected notes' : 'Archive selected notes'"
-          :disabled="isBatchMutating"
+          :disabled="controlsDisabled"
           @click="emit('archive')"
         >
           <UiIcon :name="isArchived ? 'restore' : 'archive'" />
@@ -84,7 +91,7 @@
           class="batch-btn batch-delete-btn"
           title="Delete selected notes"
           aria-label="Delete selected notes"
-          :disabled="isBatchMutating"
+          :disabled="controlsDisabled"
           @click="emit('delete')"
         >
           <UiIcon name="trash" />
@@ -95,12 +102,22 @@
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick, watch } from 'vue';
+import { ref, computed, nextTick, watch } from 'vue';
 import UiIcon from './UiIcon.vue';
 import NoteColorPopover from './NoteColorPopover.vue';
 import type { NoteColor } from '../api/client';
 
-const props = defineProps<{ count: number; total: number; isBatchMutating: boolean; isArchived: boolean }>();
+const props = withDefaults(
+  defineProps<{
+    count: number;
+    total: number;
+    isBatchMutating: boolean;
+    isArchived: boolean;
+    suspended?: boolean;
+  }>(),
+  { suspended: false }
+);
+const controlsDisabled = computed(() => props.isBatchMutating || props.suspended);
 const emit = defineEmits<{
   (e: 'clear' | 'selectAll' | 'pin' | 'archive' | 'delete'): void;
   (e: 'color', color: NoteColor): void;
@@ -122,6 +139,7 @@ function closeColorPicker(returnFocus = false) {
 }
 
 function toggleColorPicker() {
+  if (controlsDisabled.value) return;
   if (showColorPicker.value) {
     closeColorPicker();
     return;
@@ -131,6 +149,10 @@ function toggleColorPicker() {
 
 watch(() => props.count, (count) => {
   if (count <= 0) closeColorPicker(false);
+});
+
+watch(() => props.suspended, (isSuspended) => {
+  if (isSuspended) closeColorPicker(false);
 });
 
 defineExpose({ closeColorPicker, showColorPicker });

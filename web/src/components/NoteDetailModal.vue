@@ -9,8 +9,8 @@
         aria-modal="true"
         aria-label="Edit note"
         tabindex="-1"
+        :style="{ zIndex: modalZIndex }"
         @click="handleBackdropClick"
-        @keydown="handleWindowKeydown"
       >
         <div
           class="note-modal-card"
@@ -160,6 +160,7 @@
                 </button>
                 <Teleport to="body">
                   <NoteColorPopover
+                    ref="colorPopoverRef"
                     :open="showColorPicker"
                     :id="colorPaletteId"
                     :color="currentNote.color || 'default'"
@@ -174,7 +175,7 @@
                 </Teleport>
               </div>
 
-              <ActionMenu v-model:open="showMoreMenu" label="More note actions" :disabled="busy || isSaving || isColorSaving" @update:open="onMoreMenuChange">
+              <ActionMenu ref="moreMenuRef" v-model:open="showMoreMenu" label="More note actions" :disabled="busy || isSaving || isColorSaving" @update:open="onMoreMenuChange">
                 <template #trigger><UiIcon name="more" /></template>
                 <button v-if="onDuplicate" type="button" role="menuitem" tabindex="-1" aria-label="Make a copy" @click="makeCopy">
                   <UiIcon name="copy" /> Make a copy
@@ -213,6 +214,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch, nextTick, onUnmounted, getCurrentInstance } from 'vue';
 import type { Thing, AttachmentDescriptor, NoteColor } from '../api/client';
+import { useModalLayer } from '../composables/useModalLayer';
 import { renderMarkdown, stripImageAttachmentReferences } from '../utils/markdown';
 import type { LightboxImage } from './ImageLightbox.vue';
 import { attachmentUrl as getAttachmentUrl, imageAttachments as getImageAttachments, fileAttachments as getFileAttachments, formatFileSize } from '../utils/attachments';
@@ -235,6 +237,7 @@ const props = withDefaults(
     onSaveEdit?: (id: string, updates: Partial<Thing>, snapshot?: Thing) => Promise<{ success: boolean; thing?: Thing; error?: string; retryable?: boolean }>;
     // Signed-in user ID; when set, unsaved edits are kept on this device.
     draftScope?: string;
+    externalError?: string | null;
   }>(),
   {
     canEdit: true,
@@ -296,12 +299,21 @@ function discardRestoredDraft() {
 const isSaving = ref(false);
 const isColorSaving = ref(false);
 const actionError = ref<string | null>(null);
+watch(
+  () => props.externalError,
+  (err) => {
+    if (err) actionError.value = err;
+  },
+  { flush: 'sync' }
+);
 let draftGeneration = 0;
 
 const showColorPicker = ref(false);
 const showMoreMenu = ref(false);
 
 const overlayRef = ref<HTMLElement | null>(null);
+const colorPopoverRef = ref<InstanceType<typeof NoteColorPopover> | null>(null);
+const moreMenuRef = ref<InstanceType<typeof ActionMenu> | null>(null);
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
 
 function autosize() {
@@ -555,19 +567,6 @@ function handleBackdropClick() {
   closeWithSave();
 }
 
-function handleWindowKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    event.stopPropagation();
-    if (showColorPicker.value) {
-      event.preventDefault();
-      closeColorPicker(true);
-      return;
-    }
-    event.preventDefault();
-    closeWithSave();
-  }
-}
-
 // Color Picker
 
 function closeColorPicker(returnFocus = false) {
@@ -618,11 +617,13 @@ async function selectColor(color: NoteColor) {
 // Action Toggles
 function togglePin() {
   if (props.busy || !currentNote.value || !props.canEdit) return;
+  actionError.value = null;
   emit('toggleSticky', props.thing || currentNote.value);
 }
 
 function togglePublic() {
   if (props.busy || !currentNote.value || !props.canEdit) return;
+  actionError.value = null;
   emit('togglePublic', props.thing || currentNote.value);
 }
 
@@ -645,23 +646,40 @@ async function makeCopy() {
 
 async function toggleArchive() {
   if (!currentNote.value || !props.canEdit || isSaving.value || isClosing.value) return;
+  actionError.value = null;
   if (!await savePendingDraft()) return;
   emit('toggleArchive', currentNote.value);
 }
 
 async function requestDelete() {
   if (!currentNote.value || isSaving.value || isClosing.value) return;
+  actionError.value = null;
   if (!await savePendingDraft()) return;
   emit('delete', currentNote.value);
 }
+
+const { zIndex: modalZIndex } = useModalLayer({
+  open: () => Boolean(props.open && props.thing),
+  containerRef: overlayRef,
+  initialFocus: () => overlayRef.value || undefined,
+  paused: () => showMoreMenu.value || showColorPicker.value,
+  pausedContainers: () => [colorPopoverRef.value?.paletteRef, moreMenuRef.value?.panelRef],
+  onEscape(event) {
+    event.stopPropagation();
+    event.preventDefault();
+    if (showColorPicker.value) {
+      closeColorPicker(true);
+      return;
+    }
+    closeWithSave();
+  },
+});
 
 // Lifecycle and Sync
 watch(
   () => props.open,
   (isOpen) => {
     if (isOpen) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleWindowKeydown);
       document.addEventListener('visibilitychange', handleVisibilityChange);
       if (props.thing) {
         currentNote.value = { ...props.thing };
@@ -690,14 +708,9 @@ watch(
           bodyDraft.value = parts.body;
           nextTick(autosize);
         }
-        nextTick(() => {
-          if (!showColorPicker.value && !showMoreMenu.value) overlayRef.value?.focus();
-        });
       }
     } else {
       draftScheduler.flush();
-      document.body.style.overflow = '';
-      window.removeEventListener('keydown', handleWindowKeydown);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       restoredDraft.value = false;
       closeColorPicker();
@@ -726,8 +739,6 @@ watch(
 onUnmounted(() => {
   draftScheduler.flush();
   clearAutoSaveTimer();
-  document.body.style.overflow = '';
-  window.removeEventListener('keydown', handleWindowKeydown);
   document.removeEventListener('visibilitychange', handleVisibilityChange);
 });
 </script>

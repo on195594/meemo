@@ -94,6 +94,7 @@ function handleKeydown(event: KeyboardEvent, index: number) {
   emit('navigate', NOTE_COLORS[nextIndex].key);
   focusColor(nextIndex);
 }
+defineExpose({ paletteRef });
 </script>
 
 <style scoped>

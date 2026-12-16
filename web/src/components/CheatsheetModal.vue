@@ -1,7 +1,10 @@
 <template>
   <div
     v-if="modelValue"
+    ref="overlayRef"
     class="modal-overlay"
+    tabindex="-1"
+    :style="{ zIndex: modalZIndex }"
     @click.self="handleClose"
     role="dialog"
     aria-modal="true"
@@ -93,15 +96,28 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue';
 import UiIcon from './UiIcon.vue';
+import { useModalLayer } from '../composables/useModalLayer';
 
-defineProps<{
+const props = defineProps<{
   modelValue: boolean;
 }>();
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void;
 }>();
+
+const overlayRef = ref<HTMLElement | null>(null);
+const { zIndex: modalZIndex } = useModalLayer({
+  open: () => props.modelValue,
+  containerRef: overlayRef,
+  onEscape(event) {
+    event.stopPropagation();
+    event.preventDefault();
+    handleClose();
+  },
+});
 
 function handleClose() {
   emit('update:modelValue', false);

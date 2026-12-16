@@ -1,7 +1,10 @@
 <template>
   <div
     v-if="modelValue"
+    ref="overlayRef"
     class="modal-overlay"
+    tabindex="-1"
+    :style="{ zIndex: modalZIndex }"
     @click.self="handleClose"
     role="dialog"
     aria-modal="true"
@@ -10,13 +13,19 @@
     <div class="modal-card">
       <header class="modal-header">
         <h2 id="settings-title" class="modal-title">Settings</h2>
-        <button type="button" class="close-btn" @click="handleClose" aria-label="Close modal">
+        <button type="button" class="close-btn" :disabled="isSaving" @click="handleClose" aria-label="Close modal">
           <UiIcon name="close" />
         </button>
       </header>
 
       <form @submit.prevent="handleSave" class="settings-form">
-        <router-link to="/assistant/connections" class="settings-link-row" @click="handleClose">
+        <router-link
+          to="/assistant/connections"
+          class="settings-link-row"
+          :aria-disabled="isSaving || undefined"
+          :tabindex="isSaving ? -1 : undefined"
+          @click.capture="handleConnectionsClick"
+        >
           <span>Manage assistant connections</span>
           <UiIcon name="chevronRight" />
         </router-link>
@@ -34,7 +43,7 @@
             type="text"
             class="form-input"
             placeholder="Meemo"
-            :disabled="isLoading"
+            :disabled="isSaving"
           />
         </div>
 
@@ -44,7 +53,7 @@
             id="settings-theme-select"
             v-model="formTheme"
             class="form-select"
-            :disabled="isLoading"
+            :disabled="isSaving"
           >
             <option value="auto">System (Auto)</option>
             <option value="light">Light</option>
@@ -57,7 +66,7 @@
           <span class="form-label">Display & Layout</span>
           <div class="checkbox-list">
             <label class="checkbox-label">
-              <input type="checkbox" v-model="formWide" :disabled="isLoading" />
+              <input type="checkbox" v-model="formWide" :disabled="isSaving" />
               <span>Wide notes container</span>
             </label>
           </div>
@@ -85,18 +94,18 @@
             @change="handleImageSelected"
           />
           <div v-if="formBackgroundUrl" class="image-actions">
-            <button type="button" class="btn-clear-bg" @click="formBackgroundUrl = ''">
+            <button type="button" class="btn-clear-bg" :disabled="isSaving" @click="formBackgroundUrl = ''">
               Remove background image
             </button>
           </div>
         </div>
 
         <footer class="modal-footer">
-          <button type="button" class="btn-modal secondary" :disabled="isLoading" @click="handleClose">
+          <button type="button" class="btn-modal secondary" :disabled="isSaving" @click="handleClose">
             Cancel
           </button>
-          <button type="submit" class="btn-modal primary" :disabled="isLoading">
-            <span v-if="isLoading">Saving...</span>
+          <button type="submit" class="btn-modal primary" :disabled="isSaving">
+            <span v-if="isSaving">Saving...</span>
             <span v-else>Save Settings</span>
           </button>
         </footer>
@@ -109,6 +118,7 @@
 import { ref, computed, watch } from 'vue';
 import UiIcon from './UiIcon.vue';
 import { useSettings, type ThemeMode, getStoredTheme } from '../composables/useSettings';
+import { useModalLayer } from '../composables/useModalLayer';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -118,21 +128,34 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void;
 }>();
 
-const { settings, isLoading, saveSettings } = useSettings();
+const { settings, saveSettings } = useSettings();
 
 const formTitle = ref('Meemo');
 const formTheme = ref<ThemeMode>('auto');
 const formWide = ref(false);
 const formBackgroundUrl = ref('');
 const errorMessage = ref<string | null>(null);
+const isSaving = ref(false);
 
 const fileInputRef = ref<HTMLInputElement | null>(null);
+const overlayRef = ref<HTMLElement | null>(null);
+
+const { zIndex: modalZIndex } = useModalLayer({
+  open: () => props.modelValue,
+  containerRef: overlayRef,
+  onEscape(event) {
+    event.stopPropagation();
+    event.preventDefault();
+    handleClose();
+  },
+});
 
 watch(
   () => props.modelValue,
   (open) => {
     if (open) {
       errorMessage.value = null;
+      isSaving.value = false;
       formTitle.value = settings.value.title || 'Meemo';
       formTheme.value = settings.value.theme || getStoredTheme();
       formWide.value = !!settings.value.wide;
@@ -154,6 +177,7 @@ const pickerStyle = computed(() => {
 });
 
 function triggerImageSelect() {
+  if (isSaving.value) return;
   fileInputRef.value?.click();
 }
 
@@ -178,23 +202,39 @@ function handleImageSelected(event: Event) {
   reader.readAsDataURL(file);
 }
 
+function handleConnectionsClick(event: MouseEvent) {
+  if (isSaving.value) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  handleClose();
+}
+
 function handleClose() {
+  if (isSaving.value) return;
   emit('update:modelValue', false);
 }
 
 async function handleSave() {
+  if (isSaving.value) return;
   errorMessage.value = null;
-  const result = await saveSettings({
-    title: formTitle.value.trim() || 'Meemo',
-    theme: formTheme.value,
-    wide: formWide.value,
-    backgroundImageDataUrl: formBackgroundUrl.value,
-  });
+  isSaving.value = true;
+  try {
+    const result = await saveSettings({
+      title: formTitle.value.trim() || 'Meemo',
+      theme: formTheme.value,
+      wide: formWide.value,
+      backgroundImageDataUrl: formBackgroundUrl.value,
+    });
 
-  if (result.success) {
-    emit('update:modelValue', false);
-  } else {
-    errorMessage.value = result.error || 'Failed to save settings';
+    if (result.success) {
+      emit('update:modelValue', false);
+    } else {
+      errorMessage.value = result.error || 'Failed to save settings';
+    }
+  } finally {
+    isSaving.value = false;
   }
 }
 </script>
@@ -233,6 +273,11 @@ async function handleSave() {
 .settings-link-row:hover {
   border-color: var(--md-sys-color-primary);
   background-color: var(--md-sys-state-hover);
+}
+
+.settings-link-row[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .settings-link-row .ui-icon {

@@ -114,7 +114,7 @@ watch(open, async (visible) => {
 });
 watch(() => props.disabled, (disabled) => { if (disabled) close(false); });
 onUnmounted(cleanup);
-defineExpose({ close });
+defineExpose({ close, panelRef });
 </script>
 
 <style scoped>

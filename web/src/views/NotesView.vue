@@ -167,21 +167,13 @@
         :total="things.length"
         :is-batch-mutating="isBatchMutating"
         :is-archived="isArchived"
+        :suspended="isModalOverlayOpen"
         @clear="handleClearSelection"
         @select-all="handleSelectAll"
         @pin="handleBatchPin"
         @archive="handleBatchArchive"
         @delete="handleBatchDelete"
         @color="handleBatchColor"
-      />
-
-      <!-- Fullscreen Image Lightbox -->
-      <ImageLightbox
-        v-if="hasOpenedLightbox"
-        :open="isLightboxOpen"
-        :images="lightboxImages"
-        :initial-index="lightboxIndex"
-        @close="isLightboxOpen = false"
       />
 
       <!-- Google Keep Style Note Detail Modal -->
@@ -195,6 +187,7 @@
         :on-duplicate="handleDuplicateNote"
         :on-save-edit="saveModalNote"
         :draft-scope="user?.id"
+        :external-error="modalError"
         @close="closeNoteModal"
         @delete="handleModalDelete"
         @toggle-sticky="handleToggleSticky"
@@ -203,6 +196,15 @@
         @image-click="handleImageClick"
         @tag-click="handleTagClick"
         @wikilink-click="handleWikilinkClick"
+      />
+
+      <!-- Fullscreen Image Lightbox (mounted after detail modal and z-ordered by useModalLayer) -->
+      <ImageLightbox
+        v-if="hasOpenedLightbox"
+        :open="isLightboxOpen"
+        :images="lightboxImages"
+        :initial-index="lightboxIndex"
+        @close="isLightboxOpen = false"
       />
 
       <!-- Keep-style snackbar with optional Undo -->
@@ -220,7 +222,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, shallowRef, computed, watch, nextTick, onMounted, onUnmounted, inject, defineAsyncComponent, type Ref, type CSSProperties } from 'vue';
+import { ref, shallowRef, computed, watch, nextTick, onMounted, onUnmounted, inject, type Ref, type CSSProperties } from 'vue';
 import UiIcon from '../components/UiIcon.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuth, hasSessionHint } from '../composables/useAuth';
@@ -230,11 +232,10 @@ import type { Thing, NoteColor } from '../api/client';
 import NotesBatchBar from '../components/NotesBatchBar.vue';
 import NoteComposer from '../components/NoteComposer.vue';
 import NoteCard from '../components/NoteCard.vue';
-import type { LightboxImage } from '../components/ImageLightbox.vue';
+import NoteDetailModal from '../components/NoteDetailModal.vue';
+import ImageLightbox, { type LightboxImage } from '../components/ImageLightbox.vue';
 import { layoutMasonry, columnCountFor, estimateItemHeight, type MasonryPlacement } from '../utils/masonry';
-
-const NoteDetailModal = defineAsyncComponent(() => import('../components/NoteDetailModal.vue'));
-const ImageLightbox = defineAsyncComponent(() => import('../components/ImageLightbox.vue'));
+import { hasOpenModal } from '../composables/useModalLayer';
 
 const { isAuthenticated, isLoading: authLoading, isFirstUser, user } = useAuth();
 const { settings } = useSettings();
@@ -405,23 +406,36 @@ function triggerAuthModal(tab: 'login' | 'register') {
 }
 
 async function handleToggleSticky(thing: Thing) {
+  const inModal = isNoteModalOpen.value && activeModalNoteId.value === thing._id;
+  if (inModal) modalError.value = null;
   const result = await toggleSticky(thing);
-  if (!result.success && result.error) showToast(result.error);
+  if (!result.success && result.error) {
+    if (inModal) modalError.value = result.error;
+    showToast(result.error);
+  }
 }
 
 async function handleTogglePublic(thing: Thing) {
+  const inModal = isNoteModalOpen.value && activeModalNoteId.value === thing._id;
+  if (inModal) modalError.value = null;
   const result = await togglePublic(thing);
   if (result.success) {
     showToast(thing.public ? 'Note is now private' : 'Note is now public');
+  } else if (result.error) {
+    if (inModal) modalError.value = result.error;
+    showToast(result.error);
   }
 }
 
 async function handleToggleArchive(thing: Thing) {
+  const inModal = isNoteModalOpen.value && activeModalNoteId.value === thing._id;
+  if (inModal) modalError.value = null;
   const result = await toggleArchive(thing);
   if (result.success && result.thing) {
     const changed = result.thing;
     showToast(thing.archived ? 'Note unarchived' : 'Note archived', () => undoMany([changed], undoArchive));
   } else if (result.error) {
+    if (inModal) modalError.value = result.error;
     showToast(result.error);
   }
   return result.success;
@@ -438,11 +452,14 @@ async function handleModalArchive(thing: Thing) {
 }
 
 async function handleDeleteNote(thing: Thing): Promise<boolean> {
+  const inModal = isNoteModalOpen.value && activeModalNoteId.value === thing._id;
+  if (inModal) modalError.value = null;
   const result = await deleteNote(thing._id, thing);
   if (result.success) {
     const deleted = result.thing || thing;
     showToast('Note moved to Trash', () => undoMany([deleted], undoDelete));
   } else if (result.error) {
+    if (inModal) modalError.value = result.error;
     showToast(result.error);
   }
   return result.success;
@@ -480,6 +497,7 @@ async function handleRestoreNote(thing: Thing) {
 }
 
 const isModalMutating = ref(false);
+const modalError = ref<string | null>(null);
 const hasOpenedNoteModal = ref(false);
 const isNoteModalOpen = ref(false);
 const activeModalNoteId = ref<string | null>(null);
@@ -491,16 +509,16 @@ const activeModalNote = computed<Thing | null>(() => {
 });
 
 async function saveModalNote(id: string, updates: Partial<Thing>, snapshot?: Thing) {
+  modalError.value = null;
   const result = await updateNote(id, updates, snapshot || activeModalNote.value || undefined);
   if (result.success && result.thing) fallbackModalNote.value = result.thing;
   return result;
 }
 
 function openNoteModal(thing: Thing) {
-  if (isSelectionMode.value) {
-    handleToggleSelect(thing);
-    return;
-  }
+  if (isBatchMutating.value) return;
+  batchBarRef.value?.closeColorPicker(false);
+  modalError.value = null;
   hasOpenedNoteModal.value = true;
   activeModalNoteId.value = thing._id;
   fallbackModalNote.value = thing;
@@ -511,6 +529,7 @@ function closeNoteModal() {
   isNoteModalOpen.value = false;
   activeModalNoteId.value = null;
   fallbackModalNote.value = null;
+  modalError.value = null;
 }
 
 function handleQueryRemove() {
@@ -566,6 +585,7 @@ const hasOpenedLightbox = ref(false);
 const isLightboxOpen = ref(false);
 const lightboxImages = ref<LightboxImage[]>([]);
 const lightboxIndex = ref(0);
+const isModalOverlayOpen = computed(() => isNoteModalOpen.value || isLightboxOpen.value);
 
 function handleImageClick(images: LightboxImage[], index: number) {
   hasOpenedLightbox.value = true;
@@ -581,7 +601,7 @@ const isBatchMutating = ref(false);
 const batchBarRef = ref<InstanceType<typeof NotesBatchBar> | null>(null);
 
 function handleToggleSelect(thing: Thing) {
-  if (isBatchMutating.value) return;
+  if (isBatchMutating.value || isModalOverlayOpen.value) return;
   const next = new Set(selectedIds.value);
   if (next.has(thing._id)) {
     next.delete(thing._id);
@@ -592,7 +612,7 @@ function handleToggleSelect(thing: Thing) {
 }
 
 function handleSelectAll() {
-  if (isBatchMutating.value) return;
+  if (isBatchMutating.value || isModalOverlayOpen.value) return;
   selectedIds.value = new Set(things.value.map((t) => t._id));
 }
 
@@ -610,7 +630,7 @@ async function runBatchAction(
     undo?: () => Promise<unknown>;
   }>
 ) {
-  if (isBatchMutating.value || selectedIds.value.size === 0) return;
+  if (isBatchMutating.value || isModalOverlayOpen.value || selectedIds.value.size === 0) return;
   isBatchMutating.value = true;
   try {
     const res = await execute(Array.from(selectedIds.value));
@@ -689,9 +709,10 @@ watch(things, (current) => {
 
 function handleGlobalKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
+    if (hasOpenModal() || isNoteModalOpen.value || isLightboxOpen.value) return;
     if (batchBarRef.value?.showColorPicker) {
       batchBarRef.value?.closeColorPicker(true);
-    } else if (isSelectionMode.value && !isLightboxOpen.value) {
+    } else if (isSelectionMode.value) {
       handleClearSelection();
     }
   }

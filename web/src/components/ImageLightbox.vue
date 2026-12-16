@@ -9,6 +9,7 @@
         aria-modal="true"
         aria-label="Image preview"
         tabindex="-1"
+        :style="{ zIndex: modalZIndex }"
         @click="handleBackdropClick"
       >
         <!-- Top Toolbar -->
@@ -88,8 +89,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onUnmounted, nextTick } from 'vue';
+import { ref, computed, watch } from 'vue';
 import UiIcon from './UiIcon.vue';
+import { useModalLayer } from '../composables/useModalLayer';
 
 export interface LightboxImage {
   src: string;
@@ -115,29 +117,6 @@ const emit = defineEmits<{
 const dialogRef = ref<HTMLElement | null>(null);
 const closeBtnRef = ref<HTMLButtonElement | null>(null);
 const currentIndex = ref(props.initialIndex);
-let originalOverflow = '';
-let previousActiveElement: HTMLElement | null = null;
-
-watch(
-  () => props.open,
-  (isOpen) => {
-    if (typeof document === 'undefined') return;
-    if (isOpen) {
-      previousActiveElement = document.activeElement as HTMLElement | null;
-      originalOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeydown);
-      nextTick(() => {
-        closeBtnRef.value?.focus();
-      });
-    } else {
-      document.body.style.overflow = originalOverflow;
-      window.removeEventListener('keydown', handleKeydown);
-      previousActiveElement?.focus();
-    }
-  },
-  { immediate: true }
-);
 
 watch(
   () => [props.open, props.initialIndex, props.images.length],
@@ -153,6 +132,26 @@ watch(
 const currentImage = computed(() => {
   if (!props.images || props.images.length === 0) return null;
   return props.images[currentIndex.value] || props.images[0];
+});
+
+const { zIndex: modalZIndex } = useModalLayer({
+  open: () => Boolean(props.open && currentImage.value),
+  containerRef: dialogRef,
+  initialFocus: () => closeBtnRef.value || dialogRef.value || undefined,
+  onEscape(event) {
+    event.stopPropagation();
+    event.preventDefault();
+    close();
+  },
+  onKeydown(event) {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      prev();
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      next();
+    }
+  },
 });
 
 function prev() {
@@ -174,47 +173,6 @@ function handleBackdropClick(event: MouseEvent) {
     close();
   }
 }
-
-function handleKeydown(event: KeyboardEvent) {
-  if (!props.open) return;
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    close();
-  } else if (event.key === 'ArrowLeft') {
-    event.preventDefault();
-    prev();
-  } else if (event.key === 'ArrowRight') {
-    event.preventDefault();
-    next();
-  } else if (event.key === 'Tab' && dialogRef.value) {
-    const focusableEls = dialogRef.value.querySelectorAll<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    if (focusableEls.length === 0) return;
-    const firstEl = focusableEls[0];
-    const lastEl = focusableEls[focusableEls.length - 1];
-    if (event.shiftKey) {
-      if (document.activeElement === firstEl) {
-        event.preventDefault();
-        lastEl.focus();
-      }
-    } else {
-      if (document.activeElement === lastEl) {
-        event.preventDefault();
-        firstEl.focus();
-      }
-    }
-  }
-}
-
-onUnmounted(() => {
-  if (typeof document !== 'undefined' && props.open) {
-    document.body.style.overflow = originalOverflow;
-  }
-  if (typeof window !== 'undefined') {
-    window.removeEventListener('keydown', handleKeydown);
-  }
-});
 </script>
 
 <style scoped>

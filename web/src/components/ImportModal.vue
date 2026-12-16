@@ -1,7 +1,10 @@
 <template>
   <div
     v-if="modelValue"
+    ref="overlayRef"
     class="modal-overlay"
+    tabindex="-1"
+    :style="{ zIndex: modalZIndex }"
     @click.self="handleClose"
     role="dialog"
     aria-modal="true"
@@ -105,6 +108,7 @@ import { ref } from 'vue';
 import UiIcon from './UiIcon.vue';
 import { api } from '../api/client';
 import { formatFileSize } from '../utils/attachments';
+import { useModalLayer } from '../composables/useModalLayer';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -122,6 +126,17 @@ const uploadProgress = ref(0);
 const errorMessage = ref<string | null>(null);
 const successResult = ref<{ total: number; imported: number; failed: number } | null>(null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
+const overlayRef = ref<HTMLElement | null>(null);
+
+const { zIndex: modalZIndex } = useModalLayer({
+  open: () => props.modelValue,
+  containerRef: overlayRef,
+  onEscape(event) {
+    event.stopPropagation();
+    event.preventDefault();
+    handleClose();
+  },
+});
 
 function triggerFileSelect() {
   if (isImporting.value) return;

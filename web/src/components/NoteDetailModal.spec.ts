@@ -742,4 +742,44 @@ describe('NoteDetailModal', () => {
 
     wrapper.unmount();
   });
+
+  it('ignores embedded markdown dialogs and hidden/disabled elements during keyboard Tab and Escape handling', async () => {
+    const wrapper = mount(NoteDetailModal, {
+      attachTo: document.body,
+      props: {
+        open: true,
+        canEdit: false,
+        thing: note({
+          attachments: [],
+          content:
+            '<input type="hidden" value="x"><div role="dialog" aria-modal="true">Fake dialog</div><fieldset disabled><button type="button">Disabled fieldset btn</button></fieldset><div style="visibility:hidden"><button type="button">Hidden</button></div><a href="https://example.com">Visible link</a>',
+        }),
+      },
+    });
+    await flushPromises();
+
+    const visibleLink = document.querySelector('.markdown-body a[href="https://example.com"]') as HTMLAnchorElement;
+    const doneBtn = document.querySelector('.done-btn') as HTMLButtonElement;
+    expect(visibleLink).not.toBeNull();
+    expect(doneBtn).not.toBeNull();
+
+    doneBtn.focus();
+    expect(document.activeElement).toBe(doneBtn);
+
+    // Tab from the last control (.done-btn) must wrap to the visible link via focus-trap,
+    // skipping <input type="hidden">, <fieldset disabled>, and visibility:hidden buttons.
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(visibleLink);
+
+    // Shift+Tab from the visible link wraps back to .done-btn.
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(doneBtn);
+
+    // Embedded <div role="dialog" aria-modal="true"> inside note content must not block Escape from closing NoteDetailModal.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await flushPromises();
+    expect(wrapper.emitted('close')).toHaveLength(1);
+
+    wrapper.unmount();
+  });
 });

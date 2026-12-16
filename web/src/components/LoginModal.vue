@@ -1,11 +1,21 @@
 <template>
-  <div v-if="modelValue" class="modal-overlay" @click.self="handleClose" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div
+    v-if="modelValue"
+    ref="overlayRef"
+    class="modal-overlay"
+    tabindex="-1"
+    :style="{ zIndex: modalZIndex }"
+    @click.self="handleClose"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modal-title"
+  >
     <div class="modal-card">
       <header class="modal-header">
         <h2 id="modal-title" class="modal-title">
           {{ isFirstUser ? 'Create First Account' : (activeTab === 'login' ? 'Log In to Meemo' : 'Create Account') }}
         </h2>
-        <button type="button" class="close-btn" @click="handleClose" aria-label="Close modal">
+        <button type="button" class="close-btn" :disabled="isSubmitting" @click="handleClose" aria-label="Close modal">
           <UiIcon name="close" />
         </button>
       </header>
@@ -21,6 +31,7 @@
           type="button"
           class="tab-btn"
           :class="{ active: activeTab === 'login' }"
+          :disabled="isSubmitting"
           @click="switchTab('login')"
         >
           Log In
@@ -29,6 +40,7 @@
           type="button"
           class="tab-btn"
           :class="{ active: activeTab === 'register' }"
+          :disabled="isSubmitting"
           @click="switchTab('register')"
         >
           Register
@@ -51,7 +63,7 @@
             required
             autocomplete="username"
             placeholder="Username"
-            :disabled="isLoading"
+            :disabled="isSubmitting"
             class="form-input"
           />
         </div>
@@ -65,14 +77,14 @@
             required
             autocomplete="current-password"
             placeholder="Password"
-            :disabled="isLoading"
+            :disabled="isSubmitting"
             class="form-input"
           />
         </div>
 
         <div class="form-actions">
-          <button type="submit" class="submit-btn primary" :disabled="isLoading">
-            <span v-if="isLoading">Signing in...</span>
+          <button type="submit" class="submit-btn primary" :disabled="isSubmitting">
+            <span v-if="isSubmitting">Signing in...</span>
             <span v-else>Log In</span>
           </button>
         </div>
@@ -89,7 +101,7 @@
             required
             autocomplete="username"
             placeholder="e.g. admin"
-            :disabled="isLoading"
+            :disabled="isSubmitting"
             class="form-input"
           />
           <span class="field-hint">3-32 characters: lowercase letters, numbers, _, -</span>
@@ -104,7 +116,7 @@
             required
             autocomplete="name"
             placeholder="e.g. Administrator"
-            :disabled="isLoading"
+            :disabled="isSubmitting"
             class="form-input"
           />
         </div>
@@ -118,7 +130,7 @@
             required
             autocomplete="email"
             placeholder="user@example.com"
-            :disabled="isLoading"
+            :disabled="isSubmitting"
             class="form-input"
           />
         </div>
@@ -132,14 +144,14 @@
             required
             autocomplete="new-password"
             placeholder="At least 8 characters"
-            :disabled="isLoading"
+            :disabled="isSubmitting"
             class="form-input"
           />
         </div>
 
         <div class="form-actions">
-          <button type="submit" class="submit-btn primary" :disabled="isLoading">
-            <span v-if="isLoading">Creating account...</span>
+          <button type="submit" class="submit-btn primary" :disabled="isSubmitting">
+            <span v-if="isSubmitting">Creating account...</span>
             <span v-else>{{ isFirstUser ? 'Create Administrator Account' : 'Register' }}</span>
           </button>
         </div>
@@ -152,6 +164,7 @@
 import { ref, watch } from 'vue';
 import UiIcon from './UiIcon.vue';
 import { useAuth } from '../composables/useAuth';
+import { useModalLayer } from '../composables/useModalLayer';
 
 const props = withDefaults(
   defineProps<{
@@ -168,10 +181,22 @@ const emit = defineEmits<{
   (e: 'success'): void;
 }>();
 
-const { isLoading, authError, isFirstUser, login, register, clearError } = useAuth();
+const { authError, isFirstUser, login, register, clearError } = useAuth();
 
 const activeTab = ref<'login' | 'register'>('login');
 const errorMessage = ref<string | null>(null);
+const isSubmitting = ref(false);
+const overlayRef = ref<HTMLElement | null>(null);
+
+const { zIndex: modalZIndex } = useModalLayer({
+  open: () => props.modelValue,
+  containerRef: overlayRef,
+  onEscape(event) {
+    event.stopPropagation();
+    event.preventDefault();
+    handleClose();
+  },
+});
 
 // Login fields
 const loginUsername = ref('');
@@ -190,6 +215,7 @@ watch(
     if (open) {
       clearError();
       errorMessage.value = null;
+      isSubmitting.value = false;
       if (isFirstUser.value) {
         activeTab.value = 'register';
       } else {
@@ -220,10 +246,12 @@ function switchTab(tab: 'login' | 'register') {
 }
 
 function handleClose() {
+  if (isSubmitting.value) return;
   emit('update:modelValue', false);
 }
 
 async function handleLogin() {
+  if (isSubmitting.value) return;
   errorMessage.value = null;
   const username = loginUsername.value.trim();
   const password = loginPassword.value;
@@ -233,17 +261,23 @@ async function handleLogin() {
     return;
   }
 
-  const result = await login(username, password);
-  if (result.success) {
-    loginPassword.value = '';
-    emit('success');
-    emit('update:modelValue', false);
-  } else {
-    errorMessage.value = result.error || 'Invalid username or password';
+  isSubmitting.value = true;
+  try {
+    const result = await login(username, password);
+    if (result.success) {
+      loginPassword.value = '';
+      emit('success');
+      emit('update:modelValue', false);
+    } else {
+      errorMessage.value = result.error || 'Invalid username or password';
+    }
+  } finally {
+    isSubmitting.value = false;
   }
 }
 
 async function handleRegister() {
+  if (isSubmitting.value) return;
   errorMessage.value = null;
   const username = regUsername.value.trim().toLowerCase();
   const displayName = regDisplayName.value.trim();
@@ -268,19 +302,24 @@ async function handleRegister() {
     return;
   }
 
-  const result = await register({
-    username,
-    displayName,
-    email,
-    password,
-  });
+  isSubmitting.value = true;
+  try {
+    const result = await register({
+      username,
+      displayName,
+      email,
+      password,
+    });
 
-  if (result.success) {
-    regPassword.value = '';
-    emit('success');
-    emit('update:modelValue', false);
-  } else {
-    errorMessage.value = result.error || 'Registration failed';
+    if (result.success) {
+      regPassword.value = '';
+      emit('success');
+      emit('update:modelValue', false);
+    } else {
+      errorMessage.value = result.error || 'Registration failed';
+    }
+  } finally {
+    isSubmitting.value = false;
   }
 }
 </script>

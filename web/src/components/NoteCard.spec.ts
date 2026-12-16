@@ -493,14 +493,95 @@ describe('NoteCard behavior', () => {
     const thing = note({ content: 'Selectable text snippet' });
     const onOpenDetail = vi.fn();
     const wrapper = mount(NoteCard, { props: { thing, onOpenDetail } });
+    const cardBody = wrapper.get('.card-body');
 
     vi.spyOn(window, 'getSelection').mockReturnValue({
+      isCollapsed: false,
       toString: () => 'Selectable',
+      anchorNode: cardBody.element,
+      focusNode: cardBody.element,
+    } as unknown as Selection);
+
+    await cardBody.trigger('click');
+    expect(onOpenDetail).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    wrapper.unmount();
+  });
+
+  it('opens detail when selection is collapsed or has null anchorNode (e.g. input selection)', async () => {
+    const thing = note({ content: 'Clickable text snippet' });
+    const onOpenDetail = vi.fn();
+    const wrapper = mount(NoteCard, { props: { thing, onOpenDetail } });
+
+    const selectionSpy = vi.spyOn(window, 'getSelection').mockReturnValue({
+      isCollapsed: false,
+      toString: () => 'search query',
+      anchorNode: null,
+      focusNode: null,
     } as unknown as Selection);
 
     await wrapper.get('.card-body').trigger('click');
-    expect(onOpenDetail).not.toHaveBeenCalled();
+    expect(onOpenDetail).toHaveBeenCalledTimes(1);
+
+    selectionSpy.mockReturnValue({
+      isCollapsed: true,
+      toString: () => 'Selectable',
+      anchorNode: wrapper.get('.card-body').element,
+      focusNode: wrapper.get('.card-body').element,
+    } as unknown as Selection);
+
+    await wrapper.get('.card-body').trigger('click');
+    expect(onOpenDetail).toHaveBeenCalledTimes(2);
+
     vi.restoreAllMocks();
+    wrapper.unmount();
+  });
+
+  it('shows a clickable read-more button when CSS height clips a note under 40 lines or full of links', async () => {
+    const thing = note({
+      content: '[First link](https://example.com/1)\n\n[Second link](https://example.com/2)',
+    });
+    const onOpenDetail = vi.fn();
+    const wrapper = mount(NoteCard, { props: { thing, onOpenDetail } });
+    try {
+      const bodyEl = wrapper.get('.card-body').element as HTMLElement;
+      Object.defineProperty(bodyEl, 'clientHeight', { configurable: true, value: 400 });
+      Object.defineProperty(bodyEl, 'scrollHeight', { configurable: true, value: 520 });
+
+      bodyEl.dispatchEvent(new Event('load'));
+      await flushPromises();
+
+      const hintBtn = wrapper.get('button.card-preview-hint');
+      expect(hintBtn.text()).toBe('Open note to read more');
+
+      await hintBtn.trigger('click');
+      expect(onOpenDetail).toHaveBeenCalledTimes(1);
+      expect(onOpenDetail).toHaveBeenCalledWith(thing);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('toggles selection on card click in selection mode while read-more button still opens detail', async () => {
+    const content = Array.from({ length: 45 }, (_, i) => `Line ${i + 1}`).join('\n');
+    const thing = note({ content });
+    const onOpenDetail = vi.fn();
+    const wrapper = mount(NoteCard, {
+      props: { thing, selectable: true, selected: false, onOpenDetail },
+    });
+    try {
+      await wrapper.get('.card-body').trigger('click');
+      await wrapper.trigger('keydown', { key: 'Enter' });
+      expect(wrapper.emitted('toggleSelect')).toEqual([[thing], [thing]]);
+      expect(onOpenDetail).not.toHaveBeenCalled();
+
+      await wrapper.get('button.card-preview-hint').trigger('click');
+      expect(wrapper.emitted('toggleSelect')).toHaveLength(2);
+      expect(onOpenDetail).toHaveBeenCalledTimes(1);
+      expect(onOpenDetail).toHaveBeenCalledWith(thing);
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   it('emits toggleSelect on long press and suppresses detail opening', async () => {

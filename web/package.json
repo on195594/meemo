@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "dompurify": "^3.4.17",
+    "focus-trap": "^8.2.6",
     "markdown-it": "^14.3.3",
     "vue": "^3.4.38",
     "vue-router": "^4.4.3"

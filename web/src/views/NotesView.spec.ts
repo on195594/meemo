@@ -1,7 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App.vue';
 import type { Thing } from '../api/client';
 import { useAuth } from '../composables/useAuth';
@@ -93,10 +93,6 @@ async function renderApp(fetchMock: ReturnType<typeof backend>['fetchMock']) {
 describe('Keep-style notes workspace', () => {
   let wrapper: VueWrapper | undefined;
 
-  beforeAll(async () => {
-    await import('../components/NoteDetailModal.vue');
-  });
-
   beforeEach(() => {
     useAuth()._resetState();
     localStorage.clear();
@@ -105,6 +101,7 @@ describe('Keep-style notes workspace', () => {
   afterEach(() => {
     wrapper?.unmount();
     wrapper = undefined;
+    document.body.style.overflow = '';
     vi.unstubAllGlobals();
   });
 
@@ -433,6 +430,9 @@ describe('Keep-style notes workspace', () => {
     expect(document.querySelector('.note-modal-overlay')).not.toBeNull();
     expect((document.querySelector('.modal-textarea') as HTMLTextAreaElement).value).toBe('Unsaved edit');
     expect(wrapper.get('.snackbar').text()).toContain('This note changed elsewhere');
+    const modalAlert = document.querySelector('.note-modal-overlay .modal-error-banner[role="alert"]');
+    expect(modalAlert?.textContent).toContain('This note changed elsewhere');
+    expect(modalAlert?.closest('[inert]')).toBeNull();
   });
 
   it('moves focus into the mobile drawer, traps Tab, and returns focus on Escape', async () => {
@@ -504,5 +504,194 @@ describe('Keep-style notes workspace', () => {
     } finally {
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: originalClipboard });
     }
+  });
+
+  it('opens NoteDetailModal with full text from clicking a truncated card or its read-more button', async () => {
+    const longContent = Array.from({ length: 50 }, (_, i) => `Line ${i + 1}`).join('\n') + '\ntail-marker';
+    const { fetchMock } = backend();
+    const respond = fetchMock.getMockImplementation()!;
+    const longNote = { ...NOTE, _id: 'note-long', content: longContent };
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).startsWith('/api/things?')) return json({ things: [longNote] });
+      return respond(input, init);
+    });
+
+    wrapper = (await renderApp(fetchMock)).wrapper;
+
+    const previewBody = wrapper.get('[data-note-id="note-long"] .card-body');
+    expect(previewBody.text()).not.toContain('tail-marker');
+
+    const hintButton = wrapper.get('[data-note-id="note-long"] button.card-preview-hint');
+    await hintButton.trigger('click');
+    await settle();
+
+    const modalTextarea = document.querySelector('.note-modal-overlay textarea') as HTMLTextAreaElement | null;
+    expect(modalTextarea).not.toBeNull();
+    expect(modalTextarea!.value).toContain('tail-marker');
+
+    (document.querySelector('.note-modal-overlay .done-btn') as HTMLButtonElement).click();
+    await settle();
+    expect(document.querySelector('.note-modal-overlay')).toBeNull();
+
+    await previewBody.trigger('click');
+    await settle();
+    expect((document.querySelector('.note-modal-overlay textarea') as HTMLTextAreaElement).value).toContain('tail-marker');
+  });
+
+  it('opens NoteDetailModal from read-more button during batch selection without changing selection', async () => {
+    const longContent = Array.from({ length: 50 }, (_, i) => `Line ${i + 1}`).join('\n') + '\ntail-marker';
+    const longNote = { ...NOTE, _id: 'note-long', content: longContent };
+    const { fetchMock } = backend();
+    const respond = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).startsWith('/api/things?')) return json({ things: [NOTE, longNote] });
+      return respond(input, init);
+    });
+
+    wrapper = (await renderApp(fetchMock)).wrapper;
+
+    await wrapper.get('[data-note-id="note-1"] .card-select-btn').trigger('click');
+    expect(wrapper.get('.batch-count').text()).toBe('1 selected');
+
+    // Clicking card body in selection mode toggles selection instead of opening detail.
+    await wrapper.get('[data-note-id="note-long"] .card-body').trigger('click');
+    expect(wrapper.get('.batch-count').text()).toBe('2 selected');
+    expect(document.querySelector('.note-modal-overlay')).toBeNull();
+
+    // Clicking explicit read-more button opens NoteDetailModal and leaves selection untouched.
+    await wrapper.get('[data-note-id="note-long"] button.card-preview-hint').trigger('click');
+    await settle();
+    const modalOverlay = document.querySelector('.note-modal-overlay') as HTMLElement | null;
+    const modalTextarea = document.querySelector('.note-modal-overlay textarea') as HTMLTextAreaElement | null;
+    expect(modalOverlay).not.toBeNull();
+    expect(modalTextarea).not.toBeNull();
+    expect(modalTextarea!.value).toContain('tail-marker');
+    expect(wrapper.get('.batch-count').text()).toBe('2 selected');
+
+    // Background app subtree and batch toolbar are isolated/suspended while NoteDetailModal is open.
+    expect(wrapper.get('.stream-column').element.closest('[inert]')).not.toBeNull();
+    expect(wrapper.get('.batch-action-bar').attributes('inert')).toBeDefined();
+    expect(wrapper.get('.batch-action-bar').attributes('aria-hidden')).toBe('true');
+    const batchDeleteBtn = wrapper.get('[aria-label="Delete selected notes"]').element as HTMLButtonElement;
+    expect(batchDeleteBtn.disabled).toBe(true);
+    await wrapper.get('[aria-label="Delete selected notes"]').trigger('click');
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(0);
+
+    // Tab / Shift+Tab stays trapped inside NoteDetailModal and cannot escape to background controls.
+    const modalCloseBtn = document.querySelector('.note-modal-overlay .done-btn') as HTMLButtonElement;
+    modalCloseBtn.focus();
+    expect(document.activeElement).toBe(modalCloseBtn);
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+    expect(modalOverlay!.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(batchDeleteBtn);
+    expect(document.activeElement).not.toBe(modalCloseBtn);
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(modalCloseBtn);
+
+    // Escape closes NoteDetailModal without clearing batch selection and removes inert isolation.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    expect(document.querySelector('.note-modal-overlay')).toBeNull();
+    expect(wrapper.get('.batch-count').text()).toBe('2 selected');
+    expect(wrapper.get('.stream-column').element.closest('[inert]')).toBeNull();
+    expect(wrapper.get('.batch-action-bar').attributes('inert')).toBeUndefined();
+    expect(batchDeleteBtn.disabled).toBe(false);
+  });
+
+  it('preserves NoteDetailModal scroll lock, z-index stacking, and focus isolation when opening and closing ImageLightbox', async () => {
+    const noteWithImage = {
+      ...NOTE,
+      attachments: [{ identifier: 'img-1', fileName: 'photo.png', size: 1024 }],
+    };
+    const { fetchMock } = backend();
+    const respond = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).startsWith('/api/things?')) return json({ things: [noteWithImage] });
+      return respond(input, init);
+    });
+
+    wrapper = (await renderApp(fetchMock)).wrapper;
+
+    // 1. Open and close ImageLightbox from a card first so its Teleport anchor exists before NoteDetailModal.
+    await wrapper.get('[data-note-id="note-1"] .card-image-link').trigger('click');
+    await settle();
+    expect(document.querySelector('.lightbox-overlay')).not.toBeNull();
+    (document.querySelector('.lightbox-overlay .close-btn') as HTMLButtonElement).click();
+    await settle();
+    expect(document.querySelector('.lightbox-overlay')).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+
+    // 2. Open NoteDetailModal from the card body -> locks body scroll immediately.
+    await wrapper.get('[data-note-id="note-1"] .card-body').trigger('click');
+    await settle();
+    const detailOverlay = document.querySelector('.note-modal-overlay') as HTMLElement | null;
+    expect(detailOverlay).not.toBeNull();
+    expect(document.body.style.overflow).toBe('hidden');
+
+    // 3. Open ImageLightbox from inside NoteDetailModal -> stacks above NoteDetailModal, marks detail inert, and keeps scroll locked.
+    (document.querySelector('.note-modal-overlay .modal-image-link') as HTMLAnchorElement).click();
+    await settle();
+    const lightboxOverlay = document.querySelector('.lightbox-overlay') as HTMLElement | null;
+    expect(lightboxOverlay).not.toBeNull();
+    expect(Number(lightboxOverlay!.style.zIndex)).toBeGreaterThan(Number(detailOverlay!.style.zIndex));
+    expect(detailOverlay!.closest('[inert]')).not.toBeNull();
+    expect(document.body.style.overflow).toBe('hidden');
+
+    // 4. First Escape closes only ImageLightbox -> NoteDetailModal stays open, un-inert, and body scroll stays locked.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    expect(document.querySelector('.lightbox-overlay')).toBeNull();
+    expect(document.querySelector('.note-modal-overlay')).not.toBeNull();
+    expect(detailOverlay!.closest('[inert]')).toBeNull();
+    expect(document.body.style.overflow).toBe('hidden');
+
+    // 5. Second Escape closes NoteDetailModal -> body scroll lock is cleanly restored.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    expect(document.querySelector('.note-modal-overlay')).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('keeps background subtrees inert while More actions or Note color popovers pause the detail trap', async () => {
+    const { fetchMock } = backend();
+    wrapper = (await renderApp(fetchMock)).wrapper;
+
+    await wrapper.get('.note-card .card-body').trigger('click');
+    await settle();
+
+    const detailOverlay = document.querySelector('.note-modal-overlay') as HTMLElement | null;
+    expect(detailOverlay).not.toBeNull();
+    expect(wrapper.element.closest('[inert]')).not.toBeNull();
+
+    // Open More note actions menu -> background stays inert while modal & menu remain interactive.
+    (document.querySelector('.note-modal-card [aria-label="More note actions"]') as HTMLButtonElement).click();
+    await settle();
+    const menu = document.querySelector('[role="menu"]') as HTMLElement | null;
+    expect(menu).not.toBeNull();
+    expect(wrapper.element.closest('[inert]')).not.toBeNull();
+    expect(detailOverlay!.closest('[inert]')).toBeNull();
+    expect(menu!.closest('[inert]')).toBeNull();
+
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await settle();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+
+    // Open Note color popover -> background stays inert while modal & popover remain interactive.
+    (document.querySelector('.note-modal-card [aria-label="Note color"]') as HTMLButtonElement).click();
+    await settle();
+    const popover = document.querySelector('.color-palette-popover') as HTMLElement | null;
+    expect(popover).not.toBeNull();
+    expect(wrapper.element.closest('[inert]')).not.toBeNull();
+    expect(detailOverlay!.closest('[inert]')).toBeNull();
+    expect(popover!.closest('[inert]')).toBeNull();
+
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await settle();
+    expect(document.querySelector('.color-palette-popover')).toBeNull();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    expect(document.querySelector('.note-modal-overlay')).toBeNull();
+    expect(wrapper.element.closest('[inert]')).toBeNull();
   });
 });

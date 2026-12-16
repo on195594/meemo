@@ -1,5 +1,9 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import NotesView from '../views/NotesView.vue';
+import PublicStreamView from '../views/PublicStreamView.vue';
+import SingleNoteView from '../views/SingleNoteView.vue';
+import AssistantView from '../views/AssistantView.vue';
+import NotFoundView from '../views/NotFoundView.vue';
 
 const routes: RouteRecordRaw[] = [
   {
@@ -10,34 +14,34 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/public/:userId',
     name: 'public-stream',
-    component: () => import('../views/PublicStreamView.vue'),
+    component: PublicStreamView,
   },
   {
     path: '/shared/:thingId',
     name: 'shared-note',
     props: { mode: 'shared' },
-    component: () => import('../views/SingleNoteView.vue'),
+    component: SingleNoteView,
   },
   {
     path: '/note/:thingId',
     name: 'private-note',
     props: { mode: 'private' },
-    component: () => import('../views/SingleNoteView.vue'),
+    component: SingleNoteView,
   },
   {
     path: '/assistant/authorize',
     name: 'assistant-authorize',
-    component: () => import('../views/AssistantView.vue'),
+    component: AssistantView,
   },
   {
     path: '/assistant/connections',
     name: 'assistant-connections',
-    component: () => import('../views/AssistantView.vue'),
+    component: AssistantView,
   },
   {
     path: '/:pathMatch(.*)*',
     name: 'not-found',
-    component: () => import('../views/NotFoundView.vue'),
+    component: NotFoundView,
   },
 ];
 

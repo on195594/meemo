@@ -12,8 +12,8 @@
       'is-copied': copied
     }"
     :style="{ backgroundColor: 'var(--note-color-' + (thing.color || 'default') + ')' }"
-    :tabindex="hasOpenDetailListener ? 0 : undefined"
-    :aria-haspopup="hasOpenDetailListener ? 'dialog' : undefined"
+    :tabindex="hasOpenDetailListener || (selectable && canEdit) ? 0 : undefined"
+    :aria-haspopup="hasOpenDetailListener && !(selectable && canEdit) ? 'dialog' : undefined"
     @click="handleCardClick"
     @keydown="handleCardKeydown"
     @touchstart.passive="handleTouchStart"
@@ -68,8 +68,15 @@
       {{ actionError }}
     </div>
 
-    <div v-if="renderedBody || !imageAttachments.length" ref="cardBodyRef" class="card-body markdown-body" v-html="renderedBody" @click="handleBodyClick"></div>
-    <p v-if="bodyPreview.truncated" class="card-preview-hint">Open note to read more</p>
+    <div v-if="renderedBody || !imageAttachments.length" ref="cardBodyRef" class="card-body markdown-body" v-html="renderedBody" @click="handleBodyClick" @load.capture="updateBodyOverflow"></div>
+    <button
+      v-if="showReadMoreHint"
+      type="button"
+      class="card-preview-hint"
+      @click.stop="handlePreviewHintClick"
+    >
+      Open note to read more
+    </button>
 
     <!-- Non-image attachments -->
     <div v-if="fileAttachments.length > 0" class="card-attachments">
@@ -180,7 +187,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onUnmounted, getCurrentInstance } from 'vue';
+import { ref, computed, watch, nextTick, onMounted, onUnmounted, getCurrentInstance } from 'vue';
 import { attachmentUrl as getAttachmentUrl, imageAttachments as getImageAttachments, fileAttachments as getFileAttachments, formatFileSize } from '../utils/attachments';
 import { useNoteBodyInteraction } from '../composables/useNoteBodyInteraction';
 import UiIcon from './UiIcon.vue';
@@ -197,6 +204,7 @@ const isColorSaving = ref(false);
 const actionError = ref<string | null>(null);
 const copied = ref(false);
 let copiedTimer: ReturnType<typeof setTimeout> | null = null;
+let bodyResizeObserver: ResizeObserver | null = null;
 let isUnmounted = false;
 const canCopyContent = computed(() => Boolean(props.thing.content && props.thing.content.trim().length > 0));
 
@@ -328,6 +336,8 @@ onUnmounted(() => {
   clearTouchTimer();
   if (touchResetTimer) clearTimeout(touchResetTimer);
   if (copiedTimer) clearTimeout(copiedTimer);
+  bodyResizeObserver?.disconnect();
+  bodyResizeObserver = null;
 });
 
 const props = withDefaults(
@@ -420,9 +430,14 @@ let touchStartX = 0;
 let touchStartY = 0;
 let didLongPress = false;
 
+function eventTargetElement(target: EventTarget | null): Element | null {
+  if (target instanceof Element) return target;
+  return (target as Node | null)?.parentElement ?? null;
+}
+
 function handleTouchStart(event: TouchEvent) {
   if (event.touches.length !== 1 || !props.canEdit) return;
-  const target = event.target as Element | null;
+  const target = eventTargetElement(event.target);
   if (target?.closest('button, a, input, .card-actions') ||
       (target?.closest('img') && hasImageClickListener.value)) return;
   const touch = event.touches[0];
@@ -483,18 +498,20 @@ function handleCardClick(event: MouseEvent) {
     }
     return;
   }
-  if (!hasOpenDetailListener.value) return;
+  const selectsOnCardClick = props.selectable && props.canEdit;
+  if (!hasOpenDetailListener.value && !selectsOnCardClick) return;
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
 
   // Don't open detail if user was selecting text within this card
   const selection = window.getSelection();
-  if (selection && selection.toString().trim().length > 0) {
+  if (selection && !selection.isCollapsed && selection.toString().trim().length > 0) {
     const card = event.currentTarget as HTMLElement | null;
     const anchor = selection.anchorNode;
-    if (!anchor || (card && card.contains(anchor))) return;
+    const focus = selection.focusNode;
+    if (card && ((anchor && card.contains(anchor)) || (focus && card.contains(focus)))) return;
   }
 
-  const target = event.target as HTMLElement | null;
+  const target = eventTargetElement(event.target);
   if (!target) return;
 
   if (
@@ -512,18 +529,70 @@ function handleCardClick(event: MouseEvent) {
     return;
   }
 
+  if (selectsOnCardClick) {
+    emit('toggleSelect', props.thing);
+    return;
+  }
+
+  emit('openDetail', props.thing);
+}
+
+function handlePreviewHintClick(event: MouseEvent) {
+  if (didLongPress) {
+    didLongPress = false;
+    if (touchResetTimer) {
+      clearTimeout(touchResetTimer);
+      touchResetTimer = null;
+    }
+    return;
+  }
+  if (!hasOpenDetailListener.value) return;
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
   emit('openDetail', props.thing);
 }
 
 function handleCardKeydown(event: KeyboardEvent) {
-  if (event.target !== event.currentTarget || !hasOpenDetailListener.value) return;
+  const selectsOnCardClick = props.selectable && props.canEdit;
+  if (event.target !== event.currentTarget || (!hasOpenDetailListener.value && !selectsOnCardClick)) return;
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
-    emit('openDetail', props.thing);
+    if (selectsOnCardClick) emit('toggleSelect', props.thing);
+    else emit('openDetail', props.thing);
   }
 }
 
 const cardBodyRef = ref<HTMLElement | null>(null);
+const isBodyOverflowing = ref(false);
+
+function updateBodyOverflow() {
+  const el = cardBodyRef.value;
+  isBodyOverflowing.value = Boolean(
+    hasOpenDetailListener.value && el && el.scrollHeight > el.clientHeight + 1
+  );
+}
+
+const showReadMoreHint = computed(
+  () => hasOpenDetailListener.value && (bodyPreview.value.truncated || isBodyOverflowing.value)
+);
+
+onMounted(updateBodyOverflow);
+
+watch(
+  cardBodyRef,
+  (el) => {
+    bodyResizeObserver?.disconnect();
+    if (el && typeof ResizeObserver !== 'undefined') {
+      if (!bodyResizeObserver) {
+        bodyResizeObserver = new ResizeObserver(() => updateBodyOverflow());
+      }
+      bodyResizeObserver.observe(el);
+    }
+    updateBodyOverflow();
+  },
+  { flush: 'post' }
+);
+
+watch([renderedBody, hasOpenDetailListener], () => updateBodyOverflow(), { flush: 'post' });
 
 const hasImageClickListener = computed(() => Boolean(instance?.vnode.props?.onImageClick));
 const taskOverrides = new Map<number, boolean>();
@@ -844,10 +913,33 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 }
 
 .card-preview-hint {
-  margin: 10px 18px 0;
-  color: var(--md-sys-color-on-surface-variant);
+  align-self: flex-start;
+  margin: 8px 18px 0;
+  padding: 2px 0;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-xs);
+  background: transparent;
+  color: var(--md-sys-color-primary);
+  font-family: inherit;
   font-size: var(--text-sm);
   font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card-preview-hint:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.card-preview-hint:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.card-preview-hint:last-child {
+  margin-bottom: 14px;
 }
 
 .card-body :deep(:is(h1, h2, h3, h4, h5, h6)) {
