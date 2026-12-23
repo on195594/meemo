@@ -1,6 +1,6 @@
 /**
- * Atelier Index Design System Tokens for Meemo
- * Cool architectural stone-mist paper, cobalt ink, and a 12-tone archival stationery palette.
+ * Paper Journal Design System Tokens for Meemo
+ * Warm writing-paper surfaces, ink text, pine-green accent, and a 12-tone watercolor stationery palette.
  * Explicit Light and Dark token sets maintain WCAG AA contrast across all surfaces.
  */
 
@@ -11,69 +11,70 @@
   color-scheme: light;
 
   /* 12-Color Architectural Stationery Palette (Light Mode) */
-  --note-color-default:  #ffffff;
-  --note-color-coral:    #fce0dc;
-  --note-color-peach:    #fce7d2;
-  --note-color-sand:     #fbf3cc;
-  --note-color-mint:     #ddf3e4;
-  --note-color-sage:     #d3eceb;
-  --note-color-fog:      #dcebf7;
-  --note-color-storm:    #d3dff2;
-  --note-color-dusk:     #e8dff5;
-  --note-color-blossom:  #f7e1ea;
-  --note-color-clay:     #ece6dc;
-  --note-color-chalk:    #e9edf2;
+  --note-color-default:  #fffdf8;
+  --note-color-coral:    #f8dcd3;
+  --note-color-peach:    #f9e3cc;
+  --note-color-sand:     #f6ecc4;
+  --note-color-mint:     #dcecd8;
+  --note-color-sage:     #d4e6df;
+  --note-color-fog:      #dbe6ec;
+  --note-color-storm:    #d6dcea;
+  --note-color-dusk:     #e5dcec;
+  --note-color-blossom:  #f3dde3;
+  --note-color-clay:     #ebe1d3;
+  --note-color-chalk:    #ebe8e1;
 
-  --note-border-color:   #dce2ea;
-  --note-border-hover:   #b6c1d1;
-  --note-tinted-border:  color-mix(in srgb, #141923 9%, transparent);
+  --note-border-color:   #e6dfd0;
+  --note-border-hover:   #cbbfa9;
+  --note-tinted-border:  color-mix(in srgb, #2a2520 10%, transparent);
 
   /* Workspace Chrome Tokens */
-  --keep-accent:        #93c5fd;
-  --keep-nav-active:    #e3ecfe;
-  --keep-on-nav-active: #102a72;
-  --keep-snackbar:      #141923;
-  --keep-on-snackbar:   #f6f7f9;
-  --keep-card-radius:   12px;
+  --keep-accent:        #a9cbb9;
+  --keep-nav-active:    #e1ebe3;
+  --keep-on-nav-active: #1f3a30;
+  --keep-snackbar:      #2a2520;
+  --keep-on-snackbar:   #f5f1e8;
+  --keep-card-radius:   10px;
   --keep-control-size:  40px;
 
-  --keep-shadow-rest:   0 1px 2px rgba(15, 23, 42, 0.04);
-  --keep-shadow-hover:  0 8px 24px -6px rgba(15, 23, 42, 0.10), 0 2px 6px -1px rgba(15, 23, 42, 0.05);
-  --keep-shadow-raised: 0 12px 32px -8px rgba(15, 23, 42, 0.12), 0 2px 8px -2px rgba(15, 23, 42, 0.06);
-  --keep-shadow-dialog: 0 24px 56px -12px rgba(15, 23, 42, 0.22), 0 4px 16px -4px rgba(15, 23, 42, 0.08);
+  --keep-shadow-rest:   0 1px 2px rgba(60, 45, 20, 0.05);
+  --keep-shadow-hover:  0 6px 18px -6px rgba(60, 45, 20, 0.14), 0 2px 4px -1px rgba(60, 45, 20, 0.06);
+  --keep-shadow-raised: 0 12px 28px -8px rgba(60, 45, 20, 0.16), 0 2px 8px -2px rgba(60, 45, 20, 0.07);
+  --keep-shadow-dialog: 0 24px 56px -12px rgba(60, 45, 20, 0.26), 0 4px 16px -4px rgba(60, 45, 20, 0.10);
 
   /* Core Surface & Ink Tokens (Light Mode) */
-  --md-sys-color-primary:                #1d4ed8;
+  --md-sys-color-primary:                #3d5f52;
   --md-sys-color-on-primary:             #ffffff;
-  --md-sys-color-primary-container:      #e0e9fe;
-  --md-sys-color-on-primary-container:   #102a72;
+  --md-sys-color-primary-container:      #dde9e1;
+  --md-sys-color-on-primary-container:   #1f3a30;
 
-  --md-sys-color-secondary:              #475569;
+  --md-sys-color-secondary:              #5e6b63;
   --md-sys-color-on-secondary:           #ffffff;
-  --md-sys-color-secondary-container:    #dbe7fe;
-  --md-sys-color-on-secondary-container: #102a72;
+  --md-sys-color-secondary-container:    #f1e4b8;
+  --md-sys-color-on-secondary-container: #3d3110;
 
-  --md-sys-color-surface:                #f6f7f9;
-  --md-sys-color-on-surface:             #141923;
-  --md-sys-color-on-surface-variant:     #505a6b;
+  --md-sys-color-surface:                #f5f1e8;
+  --md-sys-color-on-surface:             #2a2520;
+  --md-sys-color-on-surface-variant:     #6b6257;
 
-  --md-sys-color-surface-container-low:  #edf0f5;
-  --md-sys-color-surface-container:      #ffffff;
-  --md-sys-color-surface-container-high: #e8ecf2;
+  --md-sys-color-surface-container-low:  #ede7da;
+  --md-sys-color-surface-container:      #fffdf8;
+  --md-sys-color-surface-container-high: #ebe4d6;
 
-  --md-sys-color-outline:                #737f93;
-  --md-sys-color-outline-variant:        #dce2ea;
-  --md-sys-color-error:                  #c42b2b;
+  --md-sys-color-outline:                #8a8072;
+  --md-sys-color-outline-variant:        #e2dacb;
+  --md-sys-color-error:                  #b3261e;
   --md-sys-color-on-error:               #ffffff;
-  --md-sys-color-error-container:        #fdecec;
-  --md-sys-color-on-error-container:     #691216;
+  --md-sys-color-error-container:        #fbe9e6;
+  --md-sys-color-on-error-container:     #5f1410;
 
-  --md-sys-color-scrim:                  rgba(15, 20, 30, 0.48);
-  --md-sys-state-hover:                  rgba(20, 25, 35, 0.055);
-  --md-sys-state-pressed:                rgba(20, 25, 35, 0.10);
+  --md-sys-color-scrim:                  rgba(40, 30, 15, 0.42);
+  --md-sys-state-hover:                  rgba(42, 37, 32, 0.055);
+  --md-sys-state-pressed:                rgba(42, 37, 32, 0.10);
 
-  /* Typography: Strictly 2 Font Families + 3 Body Size Steps (+ exempt Display & Brand) */
+  /* Typography: Sans body + serif headings + 3 Body Size Steps (+ exempt Display & Brand); mono only for code */
   --md-sys-typescale-font:      system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --md-sys-typescale-font-serif: 'Iowan Old Style', Charter, 'Palatino Linotype', Georgia, 'Songti SC', 'Noto Serif SC', 'Noto Serif CJK SC', 'Source Han Serif SC', serif;
   --md-sys-typescale-font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Monaco, Consolas, monospace;
 
   --text-display: clamp(2.75rem, 6vw, 4.75rem);
@@ -102,124 +103,124 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --note-color-default:  #161b24;
-  --note-color-coral:    #3f1c24;
-  --note-color-peach:    #3d2419;
-  --note-color-sand:     #393017;
-  --note-color-mint:     #183328;
-  --note-color-sage:     #153336;
-  --note-color-fog:      #192f42;
-  --note-color-storm:    #1e2942;
-  --note-color-dusk:     #2d2240;
-  --note-color-blossom:  #3b2030;
-  --note-color-clay:     #2e2a25;
-  --note-color-chalk:    #202632;
+  --note-color-default:  #24211d;
+  --note-color-coral:    #3e2420;
+  --note-color-peach:    #3d2a1b;
+  --note-color-sand:     #39321a;
+  --note-color-mint:     #22331f;
+  --note-color-sage:     #1e332d;
+  --note-color-fog:      #1f2e36;
+  --note-color-storm:    #252a3a;
+  --note-color-dusk:     #2f253a;
+  --note-color-blossom:  #3a2329;
+  --note-color-clay:     #322b23;
+  --note-color-chalk:    #2b2925;
 
-  --note-border-color:   #293242;
-  --note-border-hover:   #404e66;
-  --note-tinted-border:  color-mix(in srgb, #ecf0f6 11%, transparent);
+  --note-border-color:   #36302a;
+  --note-border-hover:   #4d453c;
+  --note-tinted-border:  color-mix(in srgb, #ece6da 11%, transparent);
 
-  --keep-accent:        #1d4ed8;
-  --keep-nav-active:    #1a2b4c;
-  --keep-on-nav-active: #dbe8ff;
-  --keep-snackbar:      #ecf0f6;
-  --keep-on-snackbar:   #141923;
+  --keep-accent:        #3d5f52;
+  --keep-nav-active:    #2c3d34;
+  --keep-on-nav-active: #d4eadf;
+  --keep-snackbar:      #ece6da;
+  --keep-on-snackbar:   #2a2520;
 
   --keep-shadow-rest:   0 1px 2px rgba(0, 0, 0, 0.35);
   --keep-shadow-hover:  0 10px 28px -6px rgba(0, 0, 0, 0.55), 0 2px 8px -1px rgba(0, 0, 0, 0.35);
   --keep-shadow-raised: 0 14px 36px -8px rgba(0, 0, 0, 0.62), 0 4px 12px -2px rgba(0, 0, 0, 0.40);
   --keep-shadow-dialog: 0 24px 64px -12px rgba(0, 0, 0, 0.72), 0 6px 20px -4px rgba(0, 0, 0, 0.50);
 
-  --md-sys-color-primary:                #7fb0ff;
-  --md-sys-color-on-primary:             #081b3b;
-  --md-sys-color-primary-container:      #19305c;
-  --md-sys-color-on-primary-container:   #dbe8ff;
+  --md-sys-color-primary:                #8fbfa8;
+  --md-sys-color-on-primary:             #10261d;
+  --md-sys-color-primary-container:      #2a4237;
+  --md-sys-color-on-primary-container:   #d4eadf;
 
-  --md-sys-color-secondary:              #a5b4cc;
-  --md-sys-color-on-secondary:           #141d2b;
-  --md-sys-color-secondary-container:    #21375f;
-  --md-sys-color-on-secondary-container: #dbe8ff;
+  --md-sys-color-secondary:              #b0bdb4;
+  --md-sys-color-on-secondary:           #1d2621;
+  --md-sys-color-secondary-container:    #4a3f1c;
+  --md-sys-color-on-secondary-container: #f3e6bd;
 
-  --md-sys-color-surface:                #0e1117;
-  --md-sys-color-on-surface:             #ecf0f6;
-  --md-sys-color-on-surface-variant:     #94a0b4;
+  --md-sys-color-surface:                #1b1916;
+  --md-sys-color-on-surface:             #ece6da;
+  --md-sys-color-on-surface-variant:     #a89f92;
 
-  --md-sys-color-surface-container-low:  #1b222e;
-  --md-sys-color-surface-container:      #161b24;
-  --md-sys-color-surface-container-high: #1f2735;
+  --md-sys-color-surface-container-low:  #2a2622;
+  --md-sys-color-surface-container:      #24211d;
+  --md-sys-color-surface-container-high: #312c27;
 
-  --md-sys-color-outline:                #66748c;
-  --md-sys-color-outline-variant:        #293242;
-  --md-sys-color-error:                  #fca5a5;
-  --md-sys-color-on-error:               #4a0d12;
-  --md-sys-color-error-container:        #4a1216;
-  --md-sys-color-on-error-container:     #fde2e2;
+  --md-sys-color-outline:                #7a7166;
+  --md-sys-color-outline-variant:        #3a342d;
+  --md-sys-color-error:                  #f2a69d;
+  --md-sys-color-on-error:               #4a0f0a;
+  --md-sys-color-error-container:        #4d1a14;
+  --md-sys-color-on-error-container:     #fbe0db;
 
-  --md-sys-color-scrim:                  rgba(4, 7, 12, 0.72);
-  --md-sys-state-hover:                  rgba(236, 240, 246, 0.07);
-  --md-sys-state-pressed:                rgba(236, 240, 246, 0.13);
+  --md-sys-color-scrim:                  rgba(8, 6, 3, 0.70);
+  --md-sys-state-hover:                  rgba(236, 230, 218, 0.07);
+  --md-sys-state-pressed:                rgba(236, 230, 218, 0.13);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
 
-    --note-color-default:  #161b24;
-    --note-color-coral:    #3f1c24;
-    --note-color-peach:    #3d2419;
-    --note-color-sand:     #393017;
-    --note-color-mint:     #183328;
-    --note-color-sage:     #153336;
-    --note-color-fog:      #192f42;
-    --note-color-storm:    #1e2942;
-    --note-color-dusk:     #2d2240;
-    --note-color-blossom:  #3b2030;
-    --note-color-clay:     #2e2a25;
-    --note-color-chalk:    #202632;
+    --note-color-default:  #24211d;
+    --note-color-coral:    #3e2420;
+    --note-color-peach:    #3d2a1b;
+    --note-color-sand:     #39321a;
+    --note-color-mint:     #22331f;
+    --note-color-sage:     #1e332d;
+    --note-color-fog:      #1f2e36;
+    --note-color-storm:    #252a3a;
+    --note-color-dusk:     #2f253a;
+    --note-color-blossom:  #3a2329;
+    --note-color-clay:     #322b23;
+    --note-color-chalk:    #2b2925;
 
-    --note-border-color:   #293242;
-    --note-border-hover:   #404e66;
-    --note-tinted-border:  color-mix(in srgb, #ecf0f6 11%, transparent);
+    --note-border-color:   #36302a;
+    --note-border-hover:   #4d453c;
+    --note-tinted-border:  color-mix(in srgb, #ece6da 11%, transparent);
 
-    --keep-accent:        #1d4ed8;
-    --keep-nav-active:    #1a2b4c;
-    --keep-on-nav-active: #dbe8ff;
-    --keep-snackbar:      #ecf0f6;
-    --keep-on-snackbar:   #141923;
+    --keep-accent:        #3d5f52;
+    --keep-nav-active:    #2c3d34;
+    --keep-on-nav-active: #d4eadf;
+    --keep-snackbar:      #ece6da;
+    --keep-on-snackbar:   #2a2520;
 
     --keep-shadow-rest:   0 1px 2px rgba(0, 0, 0, 0.35);
     --keep-shadow-hover:  0 10px 28px -6px rgba(0, 0, 0, 0.55), 0 2px 8px -1px rgba(0, 0, 0, 0.35);
     --keep-shadow-raised: 0 14px 36px -8px rgba(0, 0, 0, 0.62), 0 4px 12px -2px rgba(0, 0, 0, 0.40);
     --keep-shadow-dialog: 0 24px 64px -12px rgba(0, 0, 0, 0.72), 0 6px 20px -4px rgba(0, 0, 0, 0.50);
 
-    --md-sys-color-primary:                #7fb0ff;
-    --md-sys-color-on-primary:             #081b3b;
-    --md-sys-color-primary-container:      #19305c;
-    --md-sys-color-on-primary-container:   #dbe8ff;
+    --md-sys-color-primary:                #8fbfa8;
+    --md-sys-color-on-primary:             #10261d;
+    --md-sys-color-primary-container:      #2a4237;
+    --md-sys-color-on-primary-container:   #d4eadf;
 
-    --md-sys-color-secondary:              #a5b4cc;
-    --md-sys-color-on-secondary:           #141d2b;
-    --md-sys-color-secondary-container:    #21375f;
-    --md-sys-color-on-secondary-container: #dbe8ff;
+    --md-sys-color-secondary:              #b0bdb4;
+    --md-sys-color-on-secondary:           #1d2621;
+    --md-sys-color-secondary-container:    #4a3f1c;
+    --md-sys-color-on-secondary-container: #f3e6bd;
 
-    --md-sys-color-surface:                #0e1117;
-    --md-sys-color-on-surface:             #ecf0f6;
-    --md-sys-color-on-surface-variant:     #94a0b4;
+    --md-sys-color-surface:                #1b1916;
+    --md-sys-color-on-surface:             #ece6da;
+    --md-sys-color-on-surface-variant:     #a89f92;
 
-    --md-sys-color-surface-container-low:  #1b222e;
-    --md-sys-color-surface-container:      #161b24;
-    --md-sys-color-surface-container-high: #1f2735;
+    --md-sys-color-surface-container-low:  #2a2622;
+    --md-sys-color-surface-container:      #24211d;
+    --md-sys-color-surface-container-high: #312c27;
 
-    --md-sys-color-outline:                #66748c;
-    --md-sys-color-outline-variant:        #293242;
-    --md-sys-color-error:                  #fca5a5;
-    --md-sys-color-on-error:               #4a0d12;
-    --md-sys-color-error-container:        #4a1216;
-    --md-sys-color-on-error-container:     #fde2e2;
+    --md-sys-color-outline:                #7a7166;
+    --md-sys-color-outline-variant:        #3a342d;
+    --md-sys-color-error:                  #f2a69d;
+    --md-sys-color-on-error:               #4a0f0a;
+    --md-sys-color-error-container:        #4d1a14;
+    --md-sys-color-on-error-container:     #fbe0db;
 
-    --md-sys-color-scrim:                  rgba(4, 7, 12, 0.72);
-    --md-sys-state-hover:                  rgba(236, 240, 246, 0.07);
-    --md-sys-state-pressed:                rgba(236, 240, 246, 0.13);
+    --md-sys-color-scrim:                  rgba(8, 6, 3, 0.70);
+    --md-sys-state-hover:                  rgba(236, 230, 218, 0.07);
+    --md-sys-state-pressed:                rgba(236, 230, 218, 0.13);
   }
 }
 
@@ -293,16 +294,16 @@ kbd,
    NOTE: Do NOT use backdrop-filter on #meemo-app as it forms a containing block
    for position: fixed descendants (modals, floating batch action bar). */
 #meemo-app.has-custom-bg {
-  background-color: rgba(246, 247, 249, 0.88);
+  background-color: rgba(245, 241, 232, 0.88);
 }
 
 :root[data-theme="dark"] #meemo-app.has-custom-bg {
-  background-color: rgba(14, 17, 23, 0.88);
+  background-color: rgba(27, 25, 22, 0.88);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) #meemo-app.has-custom-bg {
-    background-color: rgba(14, 17, 23, 0.88);
+    background-color: rgba(27, 25, 22, 0.88);
   }
 }
 

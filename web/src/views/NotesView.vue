@@ -292,9 +292,10 @@ const streamWidth = ref(0);
 let resizeObserver: ResizeObserver | null = null;
 // Compact mode follows the stream width (not the viewport) so an expanded sidebar can't overflow fixed columns.
 const isCompact = computed(() => streamWidth.value > 0 && streamWidth.value < 600);
+const masonryGap = computed(() => (isCompact.value ? 8 : 20));
 const columnCount = computed(() => {
   if (useListLayout.value) return 1;
-  return columnCountFor(streamWidth.value, isCompact.value ? 160 : 268, isCompact.value ? 10 : 20);
+  return columnCountFor(streamWidth.value, isCompact.value ? 160 : 268, masonryGap.value);
 });
 
 const categorizedThings = computed(() => {
@@ -311,7 +312,6 @@ const categorizedThings = computed(() => {
 const pinnedThings = computed(() => categorizedThings.value.pinned);
 const otherThings = computed(() => categorizedThings.value.other);
 const measuredHeights = shallowRef<Record<string, number>>({});
-const masonryGap = computed(() => (isCompact.value ? 10 : 20));
 function cardHeight(item: Thing): number {
   return measuredHeights.value[item._id] || estimateItemHeight(item);
 }
@@ -343,12 +343,13 @@ function cardPlacementStyle(entry: MasonryPlacement<Thing>): CSSProperties | und
   if (useListLayout.value) return undefined;
   if (isCompact.value) {
     const n = columnCount.value;
-    const widthExpr = `calc((100% - ${(n - 1) * 10}px) / ${n})`;
+    const gap = masonryGap.value;
+    const widthExpr = `calc((100% - ${(n - 1) * gap}px) / ${n})`;
     return {
       position: 'absolute',
       top: `${entry.top}px`,
       width: widthExpr,
-      left: `calc(${entry.column} * (${widthExpr} + 10px))`,
+      left: `calc(${entry.column} * (${widthExpr} + ${gap}px))`,
     };
   }
   return {
@@ -964,10 +965,11 @@ onUnmounted(() => {
 }
 
 .auth-hero h1 {
+  font-family: var(--md-sys-typescale-font-serif);
   font-size: var(--text-display);
   font-weight: 700;
-  line-height: 1.0;
-  letter-spacing: -0.035em;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
   color: var(--md-sys-color-on-surface);
   max-width: 16ch;
 }
@@ -1241,7 +1243,13 @@ onUnmounted(() => {
 }
 
 .m3-notes-masonry.is-list.is-compact {
-  gap: 10px;
+  gap: 8px;
+}
+
+/* Phone columns are ~180px wide: trade card padding for text width. */
+.m3-notes-masonry.is-compact :deep(.note-card) {
+  --card-pad-x: 12px;
+  --card-pad-top: 12px;
 }
 
 .notes-section + .notes-section {
@@ -1355,6 +1363,7 @@ onUnmounted(() => {
     overflow: visible;
     clip-path: none;
     margin: 0 4px 16px;
+    font-family: var(--md-sys-typescale-font-serif);
     font-size: var(--text-heading);
     font-weight: 600;
     color: var(--md-sys-color-on-surface);
@@ -1363,7 +1372,7 @@ onUnmounted(() => {
 
 @media (max-width: 599px) {
   .notes-view {
-    padding: 16px 12px 96px;
+    padding: 12px 10px 96px;
   }
 
   .snackbar {

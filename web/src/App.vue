@@ -64,7 +64,7 @@
               v-model="headerSearchQuery"
               type="search"
               class="header-search-input"
-              placeholder="Search notes or #tags"
+              :placeholder="isMobileNav ? 'Search' : 'Search notes or #tags'"
               aria-label="Search notes"
               @focus="isSearchFocused = true"
               @blur="isSearchFocused = false"
@@ -102,6 +102,7 @@
           <button
             type="button"
             class="header-icon-btn theme-toggle-btn"
+            :class="{ 'has-drawer-copy': showSidebar }"
             @click="cycleTheme"
             :title="themeTitle"
             :aria-label="themeTitle"
@@ -162,7 +163,11 @@
         v-if="showSidebar"
         :expanded="sidebarExpanded"
         :mobile-open="mobileNavOpen"
+        :theme-icon="themeIcon"
+        :theme-name="themeName"
+        :theme-title="themeTitle"
         @close="closeMobileNav"
+        @cycle-theme="cycleTheme"
       />
       <div id="main-content" tabindex="-1">
         <router-view />
@@ -344,6 +349,7 @@ watch(() => settings.value.theme, (newTheme) => {
 });
 
 const themeIcon = computed(() => currentTheme.value === 'dark' ? 'moon' : currentTheme.value === 'light' ? 'sun' : 'system');
+const themeName = computed(() => currentTheme.value === 'dark' ? 'Dark' : currentTheme.value === 'light' ? 'Light' : 'Auto');
 
 const themeTitle = computed(() => {
   if (currentTheme.value === 'dark') return 'Theme: Dark (click to switch to Light)';
@@ -632,9 +638,10 @@ video {
   max-width: 260px;
   text-decoration: none;
   color: var(--md-sys-color-on-surface);
+  font-family: var(--md-sys-typescale-font-serif);
   font-size: var(--text-brand);
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.005em;
   transition: opacity var(--md-sys-motion-duration-short) var(--md-sys-motion-easing);
 }
 
@@ -928,8 +935,10 @@ video {
     padding-right: 8px;
   }
 
+  /* The mobile drawer carries its own theme control, leaving room for search. */
   .header-search-shortcut,
-  .view-toggle-btn {
+  .view-toggle-btn,
+  .theme-toggle-btn.has-drawer-copy {
     display: none;
   }
 

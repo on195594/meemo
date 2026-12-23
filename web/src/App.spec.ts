@@ -238,6 +238,20 @@ describe('App authenticated note flows', () => {
     expect(localStorage.getItem('meemo_theme')).toBe('auto');
   });
 
+  it('cycles theme from the navigation drawer and keeps the header control in sync', async () => {
+    const { fetchMock } = backend();
+    wrapper = (await renderApp(fetchMock)).wrapper;
+
+    const drawerBtn = wrapper.get('.sidebar-theme-btn');
+    expect(drawerBtn.text()).toBe('Theme: Auto');
+
+    await drawerBtn.trigger('click');
+    await settle();
+    expect(drawerBtn.text()).toBe('Theme: Dark');
+    expect(wrapper.get('.theme-toggle-btn').attributes('aria-label')).toContain('Dark');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+  });
+
   it('keeps the stored theme when logout resets user-scoped settings', async () => {
     const { fetchMock } = backend();
     const rendered = await renderApp(fetchMock);

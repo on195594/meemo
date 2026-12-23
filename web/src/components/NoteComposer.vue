@@ -459,6 +459,7 @@ async function handleSubmit() {
   border: none;
   background: transparent;
   color: var(--md-sys-color-on-surface);
+  font-family: var(--md-sys-typescale-font-serif);
   font-size: var(--text-heading);
   font-weight: 600;
   line-height: 1.4;

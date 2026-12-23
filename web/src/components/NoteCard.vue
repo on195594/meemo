@@ -657,6 +657,9 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 
 <style scoped>
 .note-card {
+  /* Horizontal/top inset; NotesView tightens it for compact phone columns. */
+  --card-pad-x: 18px;
+  --card-pad-top: 16px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -676,7 +679,7 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 .note-card:hover,
 .note-card:focus-within,
 .note-card.has-menu-open {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   box-shadow: var(--keep-shadow-hover);
   border-color: var(--note-border-hover);
   z-index: 1;
@@ -739,7 +742,7 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 }
 
 .card-body {
-  padding: 16px 18px 0;
+  padding: var(--card-pad-top) var(--card-pad-x) 0;
   min-height: 48px;
 }
 
@@ -747,12 +750,22 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   display: none;
 }
 
-.card-body :deep(> :first-child) {
-  padding-right: 32px;
+/* Float a spacer under the absolutely positioned pin button so only the lines
+   beside it wrap early, instead of narrowing the whole first block. */
+.card-body::before {
+  content: '';
+  float: right;
+  width: calc(var(--keep-control-size) + 8px - var(--card-pad-x));
+  height: calc(var(--keep-control-size) + 8px - var(--card-pad-top));
 }
 
-.note-card:has(.card-images) .card-body :deep(> :first-child) {
-  padding-right: 0;
+.note-card:has(.card-images) .card-body::before {
+  content: none;
+}
+
+/* Scroll boxes form their own block context and would shrink beside the float. */
+.card-body :deep(> :is(pre, table)) {
+  clear: right;
 }
 
 .action-btn {
@@ -870,7 +883,7 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   gap: 2px;
   min-height: var(--keep-control-size);
   margin: 6px 0 4px;
-  padding: 0 10px;
+  padding: 0 calc(var(--card-pad-x) - 8px);
 }
 
 .sr-only {
@@ -896,7 +909,7 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 }
 
 .action-error {
-  margin: 12px 18px 0;
+  margin: 12px var(--card-pad-x) 0;
   background-color: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
   border-radius: 10px;
@@ -914,7 +927,7 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 
 .card-preview-hint {
   align-self: flex-start;
-  margin: 8px 18px 0;
+  margin: 8px var(--card-pad-x) 0;
   padding: 2px 0;
   border: none;
   border-radius: var(--md-sys-shape-corner-xs);
@@ -976,7 +989,7 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 10px 18px 0;
+  padding: 10px var(--card-pad-x) 0;
 }
 
 .attachment-link {
@@ -1024,7 +1037,7 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-  padding: 12px 18px 0;
+  padding: 12px var(--card-pad-x) 0;
 }
 
 .card-footer:last-child {
@@ -1092,7 +1105,7 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 @media (pointer: coarse) {
   .card-actions {
     gap: 0;
-    padding: 0 6px;
+    padding: 0 max(2px, calc(var(--card-pad-x) - 12px));
   }
 }
 </style>

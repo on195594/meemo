@@ -15,6 +15,16 @@
         <UiIcon :name="item.icon" />
         <span class="sidebar-label">{{ item.label }}</span>
       </button>
+      <button
+        type="button"
+        class="sidebar-item sidebar-theme-btn"
+        :title="themeTitle"
+        :aria-label="themeTitle"
+        @click="$emit('cycle-theme')"
+      >
+        <UiIcon :name="themeIcon" />
+        <span class="sidebar-label">Theme: {{ themeName }}</span>
+      </button>
     </nav>
   </div>
 </template>
@@ -24,8 +34,14 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import UiIcon from './UiIcon.vue';
 
-const props = defineProps<{ expanded: boolean; mobileOpen: boolean }>();
-const emit = defineEmits<{ (e: 'close'): void }>();
+const props = defineProps<{
+  expanded: boolean;
+  mobileOpen: boolean;
+  themeIcon: 'moon' | 'sun' | 'system';
+  themeName: string;
+  themeTitle: string;
+}>();
+const emit = defineEmits<{ (e: 'close'): void; (e: 'cycle-theme'): void }>();
 
 const route = useRoute();
 const router = useRouter();
@@ -187,7 +203,8 @@ function trapTab(event: KeyboardEvent) {
   outline-offset: -2px;
 }
 
-.sidebar-scrim {
+.sidebar-scrim,
+.sidebar-theme-btn {
   display: none;
 }
 
@@ -234,6 +251,11 @@ function trapTab(event: KeyboardEvent) {
 
   .app-sidebar-slot:not(.expanded) .app-sidebar:not(:hover):not(:focus-within) .sidebar-label {
     opacity: 1;
+  }
+
+  .sidebar-theme-btn {
+    display: flex;
+    margin-top: 12px;
   }
 
   .sidebar-scrim {
