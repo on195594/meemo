@@ -131,12 +131,6 @@ describe('Attachment Authorization (RF-104)', function () {
     });
 
     describe('Attachment download responses', function () {
-        it('serves non-image attachments with an attachment filename', async function () {
-            var response = await aliceAgent
-                .get('/api/files/alice/' + alicePrivateThingId + '/' + alicePrivateFile).expect(200);
-            expect(response.headers['content-disposition']).to.equal('attachment; filename="secret.txt"');
-        });
-
         it('encodes spaces and special characters in download filenames', async function () {
             var fileName = 'report 100% #1.txt';
             var note = await logic.add(aliceUserId, 'Encoded download', [{

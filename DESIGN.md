@@ -67,12 +67,12 @@ components:
   note-card:
     backgroundColor: "{colors.surface-container}"
     textColor: "{colors.on-surface}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.control}"
     padding: "16px 18px"
   search-pill:
     backgroundColor: "{colors.surface-container-high}"
     textColor: "{colors.on-surface}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.control}"
     padding: "0 6px 0 4px"
 ---
 
@@ -121,12 +121,12 @@ Body sizes use three steps with a `13px` minimum floor:
 - **Sidebar**: Notes, Archive, Trash (`tag` / `archived` / `deleted` route queries). Desktop: `72px` icon rail (hover peek) or remembered `248px` expanded sidebar with `10px` inset nav rows; `< 768px`: modal overlay drawer with focus trap and Escape/scrim dismissal.
 - **Masonry grid**: `268px` cards with `20px` gaps (switching to flexible `>= 160px` columns / `8px` gaps and `12px` card insets when stream `< 600px`), placing items into the shortest column using measured card heights with bounded `estimateItemHeight` fallback (`web/src/utils/masonry.ts`); ties break left-to-right. List view uses a centered `640px` column (`760px` in wide mode).
 - **Composer**: `620px` centered; collapsed quick actions or expanded title/body/toolbar with accent focus border; saves non-empty drafts on Close/Escape/outside click (retains draft on error and across tab switches).
-- **Modals & snackbar**: Note dialog `min(660px, 100%)` (`16px` corner radius, full screen `< 600px`), and utility dialogs — auth `440px`, import `480px`, settings `500px`, cheatsheet `560px` (`20px` corner radius) — sharing `--keep-shadow-dialog`. Bottom-left snackbar auto-dismisses (`6s` with Undo, `3s` otherwise).
+- **Modals & snackbar**: Note dialog `min(660px, 100%)` (`16px` corner radius, full screen `<= 600px`), and utility dialogs — auth `440px`, import `480px`, settings `500px`, cheatsheet `560px` (`20px` corner radius) — sharing `--keep-shadow-dialog`. Bottom-left snackbar auto-dismisses (`6s` with Undo, `3s` otherwise).
 
 ## Elevation & shapes
 
-- **Elevation**: Resting default cards use `--note-border-color` + `--keep-shadow-rest`; `--keep-shadow-hover` lifts hovered/focused cards (`translateY(-1px)`) and active composer; `--keep-shadow-raised` for focused composer and peeking rail; `--keep-shadow-dialog` for dialogs, action panels, popovers, batch bar, and mobile drawer.
-- **Shapes**: `--keep-card-radius` (`10px`) for cards, composer, action menus, and color popovers; `--md-sys-shape-corner-md` (`12px`) for the search field; `10px` for buttons, inputs, user avatars, and sidebar nav items; `16px` (`--md-sys-shape-corner-lg`) for the note detail dialog; `20px` (`--md-sys-shape-corner-xl` / modal cards) for utility dialogs; `9999px` (`full`) for color swatches, selection checks, and attachment chips.
+- **Elevation**: Resting default cards use `--note-border-color` + `--keep-shadow-rest`; `--keep-shadow-hover` lifts hovered/focused cards (`translateY(-1px)`) and hovered collapsed composer; `--keep-shadow-raised` for expanded/focused composer and peeking rail; `--keep-shadow-dialog` for dialogs, action panels, popovers, batch bar, and mobile drawer.
+- **Shapes**: `--keep-card-radius` (`10px`) for cards, composer, action menus, and color popovers; `--md-sys-shape-corner-md` (`12px`) for the search field; `10px` for buttons, inputs, user avatars, and sidebar nav items; `16px` (`--md-sys-shape-corner-lg`) for the note detail dialog; `20px` (`.modal-card`) for utility dialogs; `9999px` (`full`) for color swatches, selection checks, and attachment chips.
 
 ## Components
 

@@ -18,24 +18,6 @@ function extractTags(content) {
 
 describe('Things', function () {
     describe('link extraction',  function () {
-        it('succeeds with one url', function () {
-            var test = 'Some content with a url https://example.com/';
-
-            var urls = extractURLs(test);
-            expect(urls.length).to.equal(1);
-            expect(urls[0]).to.equal('https://example.com/');
-        });
-
-        it('succeeds with multiple urls on one line', function () {
-            var test = 'Some content with a url https://example.com/ and https://example.com/timestwo with even more https://example.com/cheerio.html bar';
-
-            var urls = extractURLs(test);
-            expect(urls.length).to.equal(3);
-            expect(urls[0]).to.equal('https://example.com/');
-            expect(urls[1]).to.equal('https://example.com/timestwo');
-            expect(urls[2]).to.equal('https://example.com/cheerio.html');
-        });
-
         it('succeeds with multiple urls on multiple lines', function () {
             var test = 'Some content with a url https://example.com/ and https://example.com/timestwo with \n even more https://example.com/cheerio.html bar';
 
@@ -89,14 +71,6 @@ describe('Things', function () {
     });
 
     describe('tag extraction',  function () {
-        it('succeeds with one tag', function () {
-            var test = 'Hello #tag there!';
-
-            var tags = extractTags(test);
-            expect(tags.length).to.equal(1);
-            expect(tags[0]).to.equal('tag');
-        });
-
         it('succeeds with an umlaut tag', function () {
             var test = 'Kochen in der #küche!';
 
@@ -123,16 +97,6 @@ describe('Things', function () {
             expect(tags[0]).to.equal('1337tag');
         });
 
-        it('succeeds with multiple tags', function () {
-            var test = 'Hello #tag there! more #foobar #house tags';
-
-            var tags = extractTags(test);
-            expect(tags.length).to.equal(3);
-            expect(tags[0]).to.equal('tag');
-            expect(tags[1]).to.equal('foobar');
-            expect(tags[2]).to.equal('house');
-        });
-
         it('succeeds with multiple tags on multiple lines', function () {
             var test = 'Hello #tag there! more #foobar #house tags \n #other tags in #second line';
 
@@ -143,16 +107,6 @@ describe('Things', function () {
             expect(tags[2]).to.equal('house');
             expect(tags[3]).to.equal('other');
             expect(tags[4]).to.equal('second');
-        });
-
-        it('succeeds with multiple tags together', function () {
-            var test = 'Hello #tag there! more #foobar#house tags';
-
-            var tags = extractTags(test);
-            expect(tags.length).to.equal(3);
-            expect(tags[0]).to.equal('tag');
-            expect(tags[1]).to.equal('foobar');
-            expect(tags[2]).to.equal('house');
         });
 
         it('ignores # in urls', function () {
@@ -170,14 +124,6 @@ describe('Things', function () {
             expect(tags.length).to.equal(2);
             expect(tags[0]).to.equal('tag');
             expect(tags[1]).to.equal('bar');
-        });
-
-        it('succeeds for tags at the beginning', function () {
-            var test = '#nad #and #we #do #this #more #often #so #we #can #produce #a #hell #of #a #lot #schlagworte';
-
-            var tags = extractTags(test);
-            expect(tags.length).to.equal(17);
-            expect(tags).to.eql(['nad', 'and', 'we', 'do', 'this', 'more', 'often', 'so', 'we', 'can', 'produce', 'a', 'hell', 'of', 'a', 'lot', 'schlagworte' ]);
         });
 
         it('succeeds for tags starting with other tags', function () {

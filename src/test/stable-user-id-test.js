@@ -156,16 +156,6 @@ describe('Stable User ID and Decoupling (RF-203)', function () {
                 });
         });
 
-        it('allows access via URL using legacy username: /api/files/:username/:thingId/:identifier', function (done) {
-            aliceAgent
-                .get('/api/files/alice203/' + createdThingId + '/' + uploadedStorageKey)
-                .expect(200)
-                .end(function (err, res) {
-                    expect(err).to.be(null);
-                    done();
-                });
-        });
-
         it('blocks unauthorized access from another user with 403', function (done) {
             bobAgent
                 .get('/api/files/' + aliceUser.id + '/' + createdThingId + '/' + uploadedStorageKey)

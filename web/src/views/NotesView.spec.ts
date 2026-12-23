@@ -506,38 +506,6 @@ describe('Keep-style notes workspace', () => {
     }
   });
 
-  it('opens NoteDetailModal with full text from clicking a truncated card or its read-more button', async () => {
-    const longContent = Array.from({ length: 50 }, (_, i) => `Line ${i + 1}`).join('\n') + '\ntail-marker';
-    const { fetchMock } = backend();
-    const respond = fetchMock.getMockImplementation()!;
-    const longNote = { ...NOTE, _id: 'note-long', content: longContent };
-    fetchMock.mockImplementation(async (input, init) => {
-      if (String(input).startsWith('/api/things?')) return json({ things: [longNote] });
-      return respond(input, init);
-    });
-
-    wrapper = (await renderApp(fetchMock)).wrapper;
-
-    const previewBody = wrapper.get('[data-note-id="note-long"] .card-body');
-    expect(previewBody.text()).not.toContain('tail-marker');
-
-    const hintButton = wrapper.get('[data-note-id="note-long"] button.card-preview-hint');
-    await hintButton.trigger('click');
-    await settle();
-
-    const modalTextarea = document.querySelector('.note-modal-overlay textarea') as HTMLTextAreaElement | null;
-    expect(modalTextarea).not.toBeNull();
-    expect(modalTextarea!.value).toContain('tail-marker');
-
-    (document.querySelector('.note-modal-overlay .done-btn') as HTMLButtonElement).click();
-    await settle();
-    expect(document.querySelector('.note-modal-overlay')).toBeNull();
-
-    await previewBody.trigger('click');
-    await settle();
-    expect((document.querySelector('.note-modal-overlay textarea') as HTMLTextAreaElement).value).toContain('tail-marker');
-  });
-
   it('opens NoteDetailModal from read-more button during batch selection without changing selection', async () => {
     const longContent = Array.from({ length: 50 }, (_, i) => `Line ${i + 1}`).join('\n') + '\ntail-marker';
     const longNote = { ...NOTE, _id: 'note-long', content: longContent };

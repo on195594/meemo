@@ -50,13 +50,13 @@ For public hosting or reverse proxy setup, set `APP_ORIGIN="https://meemo.exampl
 | `MCP_REDIRECT_URIS` | Unset | Not forwarded | Exact approved HTTPS callback URIs (comma-separated, no spaces) |
 | `MCP_ALLOWED_ORIGINS` | Public origin only | Not forwarded | Optional comma-separated HTTPS browser origins |
 | `MCP_BOOTSTRAP_UNTIL` | Unset | Not forwarded | Setup-only UTC deadline (`<= 30m`); requires `MCP_ENABLED=false` |
-| `MCP_PROTOCOL_DEADLINE_MS` | `15000` | Not forwarded | Timeout (ms) for `/mcp` protocol requests |
+| `MCP_PROTOCOL_DEADLINE_MS` | `15000` | Not forwarded | Timeout (ms) for MCP/OAuth protocol requests |
 
 See `.env.example` for non-secret keys. Node does not load `.env` automatically; pass environment variables explicitly (`docker-compose.yml` does not forward MCP keys).
 
 ## Gemini assistant (optional)
 
-Meemo supports optional, default-disabled MCP v2 + OAuth 2.1 access (`search_notes`, `get_note`, `batch_get_notes`, `list_tags`, `create_note`, `update_note`, `delete_note`, `batch_delete_notes`) managed under **Settings → Manage assistant connections**. See [Gemini assistant](docs/GEMINI_ASSISTANT.md) for [safe callback discovery](docs/GEMINI_ASSISTANT.md#discover-the-actual-gemini-callbacks-safely), [deliberate enablement](docs/GEMINI_ASSISTANT.md#enable-deliberately), budgets, and recovery.
+Meemo supports optional, default-disabled MCP v2 + OAuth 2.1 access managed under **Settings → Manage assistant connections**. See [Gemini assistant](docs/GEMINI_ASSISTANT.md) for tools, [safe callback discovery](docs/GEMINI_ASSISTANT.md#discover-the-actual-gemini-callbacks-safely), [deliberate enablement](docs/GEMINI_ASSISTANT.md#enable-deliberately), budgets, and recovery.
 
 ## Development
 
@@ -70,12 +70,12 @@ npm run build
 ```
 
 - `npm run build` compiles `web/` into `web/dist/` and copies into `public/` (`npm run build:web` updates only `web/dist/`).
-- Run `npm test` for all Mocha backend/Mongo tests (or `npm test -- src/test/<file>-test.js` for a single file; starts a temporary `mongo:8` container unless `MONGODB_URL` is set), `npm --prefix web test` for Vitest frontend tests, or targeted checks in [Contribution guide](CONTRIBUTING.md#validation).
+- Run `npm test` for Mocha backend/Mongo tests (starts a temporary `mongo:8` container unless `MEEMO_TEST_MONGODB_URL` containing `test` is set), `npm --prefix web test` for Vitest frontend tests, or targeted checks in [Contribution guide](CONTRIBUTING.md#validation).
 - To run Node against an external MongoDB instance, use `npm start`.
 
 ## Production deployment
 
-Production MongoDB is independently deployed on the host (`/home/lin/meemo` Compose config; shared with travel-cards). From a clean committed checkout when deployment is authorized, run `./deploy.sh` to build `meemo:latest` and replace only the `meemo` container with automatic health verification and rollback. Keep source/build work in the Git checkout, production config/data in `/home/lin/meemo`, and backups/recovery artifacts outside both. See [Deployment and releases](docs/RELEASE_CHECKLIST.md) and [Architecture](docs/ARCHITECTURE.md).
+Production uses an independently operated shared MongoDB instance and updates only the `meemo` container via `./deploy.sh` from a clean committed checkout when deployment is authorized. See [Deployment and releases](docs/RELEASE_CHECKLIST.md) for rollout/rollback rules and [Backup and restore](docs/BACKUP_RESTORE.md) for host directory boundaries and recovery.
 
 ## Project structure
 

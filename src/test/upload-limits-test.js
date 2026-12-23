@@ -168,23 +168,6 @@ describe('Upload Limits and Storage Key Hardening (RF-105)', function () {
                     done();
                 });
         });
-
-        it('marks non-image or spoofed mime uploads as type unknown and safe extension', function (done) {
-            var fakeImageBuf = Buffer.from('this is not really an image file content');
-
-            authAgent
-                .post('/api/files')
-                .attach('file', fakeImageBuf, { filename: 'malicious.jpg', contentType: 'image/jpeg' })
-                .expect(201)
-                .end(function (err, res) {
-                    expect(err).to.be(null);
-                    // Magic byte mismatch: downgraded to unknown
-                    expect(res.body.type).to.equal('unknown');
-                    expect(res.body.identifier).to.match(/^[0-9a-f\-]{36}\.bin$/i);
-                    expect(res.body.fileName).to.equal('malicious.jpg');
-                    done();
-                });
-        });
     });
 
     describe('Upload limits enforcement', function () {

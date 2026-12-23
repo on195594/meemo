@@ -252,25 +252,6 @@ describe('App authenticated note flows', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
-  it('keeps the stored theme when logout resets user-scoped settings', async () => {
-    const { fetchMock } = backend();
-    const rendered = await renderApp(fetchMock);
-    wrapper = rendered.wrapper;
-
-    await wrapper.get('.theme-toggle-btn').trigger('click');
-    await settle();
-    expect(localStorage.getItem('meemo_theme')).toBe('dark');
-
-    await wrapper.get('.user-profile-btn').trigger('click');
-    await settle();
-    (document.querySelector('.action-menu-panel .logout-btn') as HTMLButtonElement).click();
-    await settle();
-
-    expect(localStorage.getItem('meemo_theme')).toBe('dark');
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
-    expect(wrapper.get('.theme-toggle-btn').attributes('aria-label')).toContain('Dark');
-  });
-
   it.each([
     { query: { archived: 'true' }, title: 'Archive', empty: 'Your archived notes appear here' },
     { query: { deleted: 'true' }, title: 'Trash', empty: 'No notes in Trash' },

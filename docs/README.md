@@ -15,7 +15,5 @@
 
 ## Repository maintenance
 
-- Keep server source in `src/`, frontend source/tests in `web/src/` (HTTP DTOs in `web/src/api/types.ts`), server tests in `src/test/`, and operational scripts (`build-frontend.js`, `gc-attachments.js`, `verify-integration.sh`) in `scripts/`.
 - Root scripts (`app.js`, `start.sh`, `deploy.sh`, `runTests`, `localdevelopment`) are intentional runtime/ops entry points.
-- Never hand-edit generated `public/` or `web/dist/`, and never commit local state (`.users.json`, `storage/`, `.env`, `node_modules/`).
 - Remove unused code only after verifying runtime, test, script, and build callers. Keep documentation and links synchronized when behavior changes.

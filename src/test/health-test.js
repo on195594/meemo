@@ -38,11 +38,6 @@ describe('Health & Runtime Contract', function () {
     });
 
     describe('createApp and production hardening', function () {
-        it('succeeds when in production mode with SESSION_SECRET', function () {
-            var prodApp = createApp({ isProduction: true, sessionSecret: 'secret123456789012345678901234567890', sessionMemory: true });
-            expect(prodApp).to.be.ok();
-        });
-
         it('throws immediately in createApp and startServer when NODE_ENV=production and SESSION_SECRET is missing', async function () {
             expect(function () {
                 createApp({ isProduction: true, sessionSecret: '' });

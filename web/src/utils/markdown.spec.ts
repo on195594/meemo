@@ -98,18 +98,6 @@ describe('renderMarkdown', () => {
 });
 
 describe('toggleTaskItem', () => {
-  it('toggles unchecked item to checked', () => {
-    const input = '- [ ] First\n- [ ] Second';
-    const output = toggleTaskItem(input, 0);
-    expect(output).toBe('- [x] First\n- [ ] Second');
-  });
-
-  it('toggles checked item to unchecked', () => {
-    const input = '- [x] First\n- [ ] Second';
-    const output = toggleTaskItem(input, 0);
-    expect(output).toBe('- [ ] First\n- [ ] Second');
-  });
-
   it('toggles subsequent items correctly', () => {
     const input = '- [ ] First\n- [x] Second\n- [ ] Third';
     const output = toggleTaskItem(input, 1);

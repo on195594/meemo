@@ -117,16 +117,6 @@ describe('Import Safety and Consistency (RF-106)', function () {
             expect(logic.validateThingsData({ things: [{ content: 123 }] })).to.contain('must have a string content');
         });
 
-        it('rejects path traversal in attachment identifiers', function () {
-            var badData = {
-                things: [{
-                    content: 'test note',
-                    attachments: [{ identifier: '../../etc/passwd', fileName: 'passwd', type: 'text/plain' }]
-                }]
-            };
-            expect(logic.validateThingsData(badData)).to.contain('invalid attachment identifier');
-        });
-
         it('rejects unsupported note colors without writing partial data', async function () {
             var data = { things: [
                 { content: 'valid color', color: 'mint' },

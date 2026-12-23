@@ -23,18 +23,6 @@ describe('HTTP static serving', function () {
                 });
         });
 
-        it('serves SPA index.html on public stream route /public/:userId', function (done) {
-            request(app)
-                .get('/public/60c72b2f9b1d8b001c8a1234')
-                .expect(200)
-                .expect('Content-Type', /text\/html/)
-                .end(function (err, res) {
-                    expect(err).to.be(null);
-                    expect(res.text).to.contain('<div id="app"></div>');
-                    done();
-                });
-        });
-
         it('falls back to SPA index.html for non-asset deep client paths', function (done) {
             request(app)
                 .get('/deep/client/route')

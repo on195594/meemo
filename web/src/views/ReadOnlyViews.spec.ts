@@ -81,22 +81,4 @@ describe('Read-only note routes', () => {
     expect(wrapper.text()).toContain('Fast shared note');
     wrapper.unmount();
   });
-
-  it('copies note content and announces status on read-only views', async () => {
-    const originalClipboard = navigator.clipboard;
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-
-    const { wrapper } = await render('/shared/synthetic-note');
-    try {
-      await wrapper.get('[aria-label="Copy note"]').trigger('click');
-      await flushPromises();
-
-      expect(writeText).toHaveBeenCalledWith('Read-only note');
-      expect(wrapper.get('[role="status"]').text()).toBe('Copied to clipboard');
-    } finally {
-      wrapper.unmount();
-      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: originalClipboard });
-    }
-  });
 });

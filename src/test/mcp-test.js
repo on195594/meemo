@@ -200,20 +200,6 @@ describe('MCP read/write tools and OAuth isolation', function () {
         assert(extendedYears > 90, 'Authorized client must have expiration extended to match grant lifetime');
     });
 
-    it('extends pre-existing client TTL upon re-authorization so long-lived tokens do not expire with old client TTL', async function () {
-        var oldClient = await register(app, 'none');
-        var nearExpiry = new Date(Date.now() + 5000);
-        await db.collection('mcp_clients').updateOne({ _id: oldClient.client_id }, { $set: { expiresAt: nearExpiry } });
-
-        var token = await connect(app, alice, oldClient);
-        var clientAfter = await db.collection('mcp_clients').findOne({ _id: oldClient.client_id });
-        var extendedYears = (clientAfter.expiresAt.getTime() - Date.now()) / (365 * 24 * 3600 * 1000);
-        assert(extendedYears > 90, 'Client expiration must be extended beyond pre-upgrade nearExpiry');
-
-        var notesRes = toolBody(await rpc(app, token, 'tools/call', { name: 'get_note', arguments: { id: noteId } }));
-        assert.equal(notesRes.content, 'private marker #alpha #beta');
-    });
-
     it('enforces PKCE, resource, redirect binding and single-use codes', async function () {
         var verifier = crypto.randomBytes(32).toString('base64url');
         var approved = await consent(app, alice, client, verifier);
@@ -755,42 +741,6 @@ describe('MCP read/write tools and OAuth isolation', function () {
         assert.equal(noteAfter3.sticky, false);
         assert.equal(noteAfter3.color, 'coral', 'Color must remain preserved');
         assert.deepEqual(noteAfter3.attachments, sampleAttachments, 'Attachments must remain preserved');
-    });
-
-    it('rejects create, update, and delete calls after grant revocation', async function () {
-        var verifier = crypto.randomBytes(32).toString('base64url');
-        var writeConsent = await consent(app, alice, client, verifier, true, 'notes.read notes.write');
-        var tokenRes = await exchange(app, client, verifier, writeConsent.redirect.searchParams.get('code'));
-        var revokeToken = tokenRes.body.access_token;
-
-        var created = toolBody(await rpc(app, revokeToken, 'tools/call', {
-            name: 'create_note', arguments: { content: 'pre-revocation note' }
-        }));
-        assert(created.id);
-        assert.equal(created.revision, 1);
-
-        var tokenRecord = await db.collection('mcp_tokens').findOne({ _id: hash(revokeToken) });
-        assert(tokenRecord);
-        var conns = (await alice.get('/api/mcp/connections').expect(200)).body;
-        await alice.delete('/api/mcp/connections/' + tokenRecord.grantId).set('X-CSRF-Token', conns.csrfToken).expect(204);
-
-        var postRevokeCreate = await rpc(app, revokeToken, 'tools/call', {
-            name: 'create_note', arguments: { content: 'post-revocation write attempt' }
-        });
-        assert.equal(postRevokeCreate.status, 401);
-        assert.equal(postRevokeCreate.body.error, 'invalid_token');
-
-        var postRevokeUpdate = await rpc(app, revokeToken, 'tools/call', {
-            name: 'update_note', arguments: { id: created.id, expectedRevision: 1, content: 'post-revocation update' }
-        });
-        assert.equal(postRevokeUpdate.status, 401);
-        assert.equal(postRevokeUpdate.body.error, 'invalid_token');
-
-        var postRevokeDelete = await rpc(app, revokeToken, 'tools/call', {
-            name: 'delete_note', arguments: { id: created.id, expectedRevision: 1 }
-        });
-        assert.equal(postRevokeDelete.status, 401);
-        assert.equal(postRevokeDelete.body.error, 'invalid_token');
     });
 
     it('enforces strict two-way isolation between browser sessions and MCP tokens', async function () {

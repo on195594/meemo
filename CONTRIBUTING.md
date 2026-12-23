@@ -19,7 +19,7 @@ See [Development](README.md#development) for setup requirements and commands, an
 
 For single-maintainer work, commit focused changes directly on `master` after relevant checks pass (Conventional Commits like `fix:`, `feat:`, `docs:` preferred). External contributors should fork, branch, and open a PR summarizing the change and verification run.
 
-CI validates PRs and pushes to `master` (including multi-arch container builds without publishing). The manual **RC release** workflow publishes immutable RC images to GHCR; see [Deployment and releases](docs/RELEASE_CHECKLIST.md).
+CI validates PRs and pushes to `master` (including multi-arch container builds without publishing); see [Published RC releases](docs/RELEASE_CHECKLIST.md#published-rc-releases) for the manual RC release workflow.
 
 ## Validation
 

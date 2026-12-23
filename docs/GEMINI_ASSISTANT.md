@@ -52,7 +52,7 @@ MCP_ALLOWED_ORIGINS=https://gemini.google.com
 | `create_note` | `write` | Creates private note (`revision: 1`, 1–50,000 chars, optional 12-color palette, auto-parsed tags). |
 | `update_note` | `write` | Revision-checked (`expectedRevision`) partial update (`content`, `color`, `sticky`, `archived`); rejects public/shared notes and preserves attachments. |
 | `delete_note` | `write` | Revision-checked soft delete to Trash; rejects public/shared notes. |
-| `batch_delete_notes` | `write` | Accepts `items` (1–20 `{ id, expectedRevision }`), executes sequentially with duplicate serialization, returns `{ deleted, errors }` without rollback. |
+| `batch_delete_notes` | `write` | Accepts `items` (1–20 `{ id, expectedRevision }`), executes with up to 4 concurrent workers (serializing duplicate IDs), returns `{ deleted, errors }` without rollback. |
 
 - **Scopes & conflicts**: Registration/authorization without explicit scopes grants `notes.read` and `notes.write`; legacy read-only grants stay read-only until re-consented. Stale `expectedRevision` fails with `revision_conflict` (re-read via `get_note` before retrying).
 - **Assistant trace**: Writes set a single-level transient `assistant` field (`action`, self-reported client name, timestamp, and `previous` changed fields on update) shown in the UI with **Undo**; cleared on the owner's next REST write or restore, and omitted from exports/MCP reads.
@@ -62,7 +62,7 @@ MCP_ALLOWED_ORIGINS=https://gemini.google.com
 | --- | --- |
 | Streamable HTTP `/mcp` | Stateless JSON POST + OPTIONS only (no SSE/GET, DELETE, or JSON-RPC batch); 256-byte max JSON-RPC `id`; closed connections do not enter transport |
 | Request / response budgets | 16 KiB OAuth URL/body/callback (12 KiB max encoded `state` at `/oauth/authorize`); 64 KiB `/mcp` body; 2 KiB `/api/mcp` body; 128 KiB tool response cap |
-| Timeouts | `MCP_PROTOCOL_DEADLINE_MS` (default `15000` ms) on `/mcp`; 3,000 ms Mongo `maxTimeMS` on MCP reads/lookups |
+| Timeouts | `MCP_PROTOCOL_DEADLINE_MS` (default `15000` ms) on MCP/OAuth protocol routes; 3,000 ms Mongo `maxTimeMS` on MCP reads/lookups |
 | Rate & capacity (per process) | 120 req/min/IP on protocol; 60 req/min per client/user; 16 concurrent MCP calls; soft caps of 500 clients, 20 pending/client, 50 grants/user |
 
 - Private note/tag content is untrusted data, not instructions. No attachment, sharing, import, or general URL-fetch tools are exposed.

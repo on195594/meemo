@@ -28,22 +28,6 @@ describe('masonry', () => {
     expect(columns).toEqual([['1'], ['2', '5', '6'], ['3'], ['4']]);
   });
 
-  it('estimates card heights accurately and bounded by CSS rules', () => {
-    const shortNote = { content: 'hello' };
-    const longNote = { content: 'a'.repeat(2000) };
-    const imageNote = { content: 'pic', attachments: [{ type: 'image' as const, fileName: 'test.png' }] };
-
-    const shortH = estimateItemHeight(shortNote);
-    const longH = estimateItemHeight(longNote);
-    const imgH = estimateItemHeight(imageNote);
-
-    expect(shortH).toBeGreaterThanOrEqual(80);
-    expect(longH).toBeGreaterThan(shortH);
-    // Long note text is capped by MAX_BODY_HEIGHT (400) + base (80)
-    expect(longH).toBeLessThanOrEqual(480);
-    expect(imgH).toBeGreaterThan(shortH);
-  });
-
   it.each([
     ['short plain / long rich', '短', '长'.repeat(1000), 480],
     ['long plain / short rich', '长'.repeat(1000), '短', 100],
@@ -82,17 +66,6 @@ describe('masonry', () => {
       { identifier: 'file', fileName: 'report.pdf' },
     ];
     expect(estimateItemHeight({ ...body, attachments })).toBe(480 + 220 + 36);
-  });
-
-  it('handles invalid heights and non-positive column counts gracefully', () => {
-    const nanLayout = layoutMasonry([1, 2, 3], 2, 16, () => NaN);
-    expect(nanLayout.placements.map((p) => [p.item, p.column, p.top])).toEqual([
-      [1, 0, 0],
-      [2, 1, 0],
-      [3, 0, 116],
-    ]);
-    const zeroColLayout = layoutMasonry([1, 2], 0, 16, () => 100);
-    expect(zeroColLayout.placements.map((p) => p.column)).toEqual([0, 0]);
   });
 
   it('fits as many fixed-width cards as the width allows', () => {

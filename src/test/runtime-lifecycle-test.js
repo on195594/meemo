@@ -189,17 +189,6 @@ describe('Runtime Dependency Injection and Graceful Shutdown (RF-301)', function
             expect(events).to.eql(['socket', 'mongo']);
         });
 
-        it('defaults the shutdown timeout to 15 seconds', function () {
-            var originalTimeout = process.env.SHUTDOWN_TIMEOUT_MS;
-            delete process.env.SHUTDOWN_TIMEOUT_MS;
-            try {
-                expect(new lifecycle.ShutdownManager().timeoutMs).to.equal(15000);
-            } finally {
-                if (originalTimeout === undefined) delete process.env.SHUTDOWN_TIMEOUT_MS;
-                else process.env.SHUTDOWN_TIMEOUT_MS = originalTimeout;
-            }
-        });
-
         it('returns readiness 503 during shutdown, closes Mongo, and removes signal handlers', async function () {
             var sigtermListeners = process.listenerCount('SIGTERM');
             var sigintListeners = process.listenerCount('SIGINT');

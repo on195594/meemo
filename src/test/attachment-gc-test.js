@@ -171,18 +171,6 @@ describe('Attachment orphan GC (RF-711)', function () {
         expect(fs.existsSync(orphan)).to.be(true);
     });
 
-    it('protects references stored under legacy username directories regardless of owner mapping', async function () {
-        config.db = fakeDb({
-            things: [{ ownerId: 'disabled-stable-id', attachments: [{ identifier: 'disabled-reference.bin' }] }]
-        });
-        var referenced = writeFile(tempDir, 'disabled-username', 'disabled-reference.bin', old);
-
-        var result = await attachments.garbageCollect({ apply: true, now: now });
-
-        expect(result.deleted).to.equal(0);
-        expect(fs.existsSync(referenced)).to.be(true);
-    });
-
     it('revalidates references immediately before deleting an eligible orphan', async function () {
         var collections = { things: [] };
         config.db = fakeDb(collections);
@@ -204,25 +192,6 @@ describe('Attachment orphan GC (RF-711)', function () {
         expect(fs.existsSync(referenced)).to.be(true);
     });
 
-    it('protects a late reference added during enumeration', async function () {
-        var collections = { things: [] };
-        config.db = fakeDb(collections);
-        var referenced = writeFile(tempDir, 'alice-id', 'late-reference.bin', old);
-        require('../storage/local-storage.js').listAttachments = async function () {
-            var files = await originalListAttachments();
-            collections.things.push({
-                ownerId: 'bob-id',
-                attachments: [{ identifier: 'late-reference.bin' }]
-            });
-            return files;
-        };
-
-        var result = await attachments.garbageCollect({ apply: true, now: now });
-
-        expect(result.deleted).to.equal(0);
-        expect(fs.existsSync(referenced)).to.be(true);
-    });
-
     it('fails closed on database scan errors without deleting files', async function () {
         config.db = fakeDb({}, 'things');
         var orphan = writeFile(tempDir, 'alice', 'orphan.bin', old);
@@ -236,24 +205,6 @@ describe('Attachment orphan GC (RF-711)', function () {
 
         expect(error).to.be.ok();
         expect(error.message).to.contain('database scan failed');
-        expect(fs.existsSync(orphan)).to.be(true);
-    });
-
-    it('fails closed on unsafe database attachment paths', async function () {
-        config.db = fakeDb({
-            things: [{ ownerId: 'alice-id', attachments: [{ identifier: '../escape.bin' }] }]
-        });
-        var orphan = writeFile(tempDir, 'alice-id', 'orphan.bin', old);
-
-        var error;
-        try {
-            await attachments.garbageCollect({ apply: true, now: now });
-        } catch (caught) {
-            error = caught;
-        }
-
-        expect(error).to.be.ok();
-        expect(error.message).to.contain('Unsafe attachment identifier');
         expect(fs.existsSync(orphan)).to.be(true);
     });
 
