@@ -4,7 +4,7 @@
 
 - [Project README](../README.md): quick start, environment configuration, development commands, and repository layout.
 - [Architecture](ARCHITECTURE.md): module boundaries, persistence, offline SW, performance, and change guardrails.
-- [Design system](../DESIGN.md): Atelier Index tokens, 12-color palette, typography, layout, and component specifications.
+- [Design system](../DESIGN.md): Paper Journal tokens, 12-color palette, typography, layout, and component specifications.
 - [Contribution guide](../CONTRIBUTING.md): coding style, testing boundaries, and [validation matrix](../CONTRIBUTING.md#validation).
 - [Agent instructions](../AGENTS.md): repository working rules and targeted verification commands.
 - [Security policy](../SECURITY.md): vulnerability reporting, supported branches, and dependency audits.

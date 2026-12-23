@@ -834,7 +834,7 @@ onUnmounted(() => {
 .modal-title-input::placeholder,
 .modal-textarea::placeholder {
   color: var(--md-sys-color-on-surface-variant);
-  opacity: 0.85;
+  opacity: 1;
 }
 
 .action-btn {

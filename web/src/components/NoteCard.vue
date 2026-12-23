@@ -752,7 +752,7 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
 
 /* Float a spacer under the absolutely positioned pin button so only the lines
    beside it wrap early, instead of narrowing the whole first block. */
-.card-body::before {
+.note-card:has(.card-pin-btn) .card-body::before {
   content: '';
   float: right;
   width: calc(var(--keep-control-size) + 8px - var(--card-pad-x));
@@ -763,8 +763,9 @@ const { handleBodyClick, handleAttachmentClick } = useNoteBodyInteraction({
   content: none;
 }
 
-/* Scroll boxes form their own block context and would shrink beside the float. */
-.card-body :deep(> :is(pre, table)) {
+/* Scroll boxes form their own block context and would shrink beside the float;
+   a leading one stays beside it rather than leaving a blank band above. */
+.card-body :deep(> :is(pre, table):not(:first-child)) {
   clear: right;
 }
 
