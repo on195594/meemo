@@ -4,7 +4,7 @@ const VERSION = 'v1';
 const SHELL = 'meemo-shell-' + VERSION;
 const DATA = 'meemo-data-v2';
 const INVALID_DATA = '/__meemo_offline_invalid__';
-const NAVIGATION_TIMEOUT_MS = 2500;
+const NAVIGATION_TIMEOUT_MS = 5000;
 const BYPASS = /^\/(mcp|oauth|\.well-known|assistant|api\/(mcp|files|export|import|login|logout|register|health))(\/|$)/;
 
 function strategyFor(request) {
@@ -18,22 +18,33 @@ function strategyFor(request) {
 
 // Fresh HTML keeps hashed asset names consistent with the deployed build; the cached shell is the
 // fallback when the network is down or slower than the timeout.
-async function navigate(request) {
-  const cache = await caches.open(SHELL);
-  const network = fetch(request).then(async (response) => {
+async function navigate(request, waitUntil = () => {}) {
+  let copy;
+  const network = fetch(request).then((response) => {
     // Every SPA route serves the same index.html; never store other documents (e.g. errors) as the shell.
     if (response.ok && (response.headers.get('content-type') || '').startsWith('text/html')) {
-      await cache.put('/', response.clone());
+      copy = response.clone();
     }
     return response;
   });
+  // Keep a slow navigation fetch and its shell cache write alive without delaying the response.
+  waitUntil(network.then(() => {
+    if (!copy) return;
+    return caches.open(SHELL)
+      .then((cache) => cache.put('/', copy))
+      .catch(() => { copy.body?.cancel?.().catch(() => {}); });
+  }).catch(() => {}));
+  let timer;
   try {
     return await Promise.race([
       network,
-      new Promise((_, reject) => setTimeout(reject, NAVIGATION_TIMEOUT_MS, new Error('timeout'))),
+      new Promise((_, reject) => { timer = setTimeout(reject, NAVIGATION_TIMEOUT_MS, new Error('timeout')); }),
     ]);
   } catch {
-    return (await cache.match('/')) || network;
+    const cached = await caches.match('/', { cacheName: SHELL }).catch(() => undefined);
+    return cached || network;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -186,5 +197,10 @@ self.addEventListener('fetch', (event) => {
       event.respondWith(response);
       event.waitUntil(response.catch(() => {}).then(() => Promise.all(background)));
     }
+  } else if (strategy === 'navigate') {
+    const background = [];
+    const response = navigate(request, (work) => background.push(work));
+    event.respondWith(response);
+    event.waitUntil(response.catch(() => {}).then(() => Promise.all(background)));
   } else if (strategy) event.respondWith(handlers[strategy](request));
 });

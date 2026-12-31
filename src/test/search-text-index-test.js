@@ -113,6 +113,35 @@ describe('MongoDB $text Full-Text Index and Search (Task 3)', function () {
             });
         });
 
+        it('keeps invalid tag tokens with word characters as non-matching filters instead of dropping them', function () {
+            var tooLong = 'a'.repeat(201);
+            var invalidTagCases = [
+                ['#%E7%86%B5%E5%A2%9E', { tags: '%e7%86%b5%e5%a2%9e' }],
+                ['#-foo', { tags: '-foo' }],
+                ['#' + tooLong, { tags: tooLong }]
+            ];
+            invalidTagCases.forEach(function (pair) {
+                expect(search.buildSearchFilter(pair[0], 'regex')).to.eql(pair[1]);
+                expect(search.buildSearchFilter(pair[0], 'text')).to.eql(pair[1]);
+            });
+
+            expect(search.buildSearchFilter('#%E7%86%B5%E5%A2%9E work', 'regex')).to.eql({
+                $and: [
+                    { tags: '%e7%86%b5%e5%a2%9e' },
+                    { $or: [{ content: { $regex: 'work', $options: 'i' } }, { tags: 'work' }] }
+                ]
+            });
+            expect(search.buildSearchFilter('#%E7%86%B5%E5%A2%9E work', 'text')).to.eql({
+                $and: [
+                    { tags: '%e7%86%b5%e5%a2%9e' },
+                    { $text: { $search: 'work' } }
+                ]
+            });
+
+            expect(search.buildSearchFilter('#，', 'regex')).to.be(null);
+            expect(search.buildSearchFilter('#，', 'text')).to.be(null);
+        });
+
         it('splits regex search by multi-delimiters, wikilinks, and escapes metacharacters', function () {
             expect(search.buildQuery({ filter: 'Roadmap #Work', archived: false, sticky: true })).to.eql({
                 $and: [
@@ -363,6 +392,13 @@ describe('MongoDB $text Full-Text Index and Search (Task 3)', function () {
                 .expect(200);
             expect(res.body).to.have.property('things');
             expect(res.body.things.length).to.be.greaterThan(0);
+        });
+
+        it('returns 0 notes for invalid double-encoded tag filter instead of all notes', async function () {
+            var res = await agent.get('/api/things?filter=%23%25E7%2586%25B5%25E5%25A2%259E')
+                .expect(200);
+            expect(res.body).to.have.property('things');
+            expect(res.body.things.length).to.be(0);
         });
     });
 });

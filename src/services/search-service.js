@@ -35,6 +35,13 @@ function sanitizeTextQuery(textWords) {
 
 function pushTagConditions(word, target) {
     var extracted = tagsUtil.extractTagsFromText(word);
+    if (!extracted.length) {
+        var remainder = word.replace(tagsUtil.TAG_PREFIX_RE, '');
+        if (tagsUtil.WORD_CHAR_PATTERN.test(remainder)) {
+            target.push({ tags: remainder.toLowerCase() });
+        }
+        return;
+    }
     var seen = new Set();
     for (var i = 0; i < extracted.length; i++) {
         var tag = extracted[i];

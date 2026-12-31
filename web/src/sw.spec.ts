@@ -100,6 +100,57 @@ describe('service worker', () => {
     expect(await (await sw.navigate(get('/note/1', 'navigate'))).text()).toBe('<html>v2</html>');
   });
 
+  it('returns fresh HTML before a slow shell cache write finishes', async () => {
+    const caches = fakeCaches();
+    const { sw } = load(vi.fn().mockResolvedValue(html('<html>fresh</html>')), caches);
+    const shell = await caches.open('meemo-shell-v1');
+    const write = deferred<void>();
+    vi.spyOn(caches, 'open').mockResolvedValueOnce({ ...shell, put: async (request, response) => { await write.promise; return shell.put(request, response); } });
+
+    const { response, work } = sw.respond(get('/', 'navigate'));
+    expect(await (await response).text()).toBe('<html>fresh</html>');
+    expect(work).toHaveLength(1);
+    expect(await shell.match('/')).toBeUndefined();
+
+    write.resolve();
+    await Promise.all(work);
+    expect(await (await shell.match('/'))!.text()).toBe('<html>fresh</html>');
+  });
+
+  it.each(['open', 'put'])('returns fresh HTML even when shell cache %s fails', async (failure) => {
+    const caches = fakeCaches();
+    const { sw } = load(vi.fn().mockResolvedValue(html('<html>fresh</html>')), caches);
+    if (failure === 'open') vi.spyOn(caches, 'open').mockRejectedValueOnce(new Error('quota'));
+    else {
+      const shell = await caches.open('meemo-shell-v1');
+      vi.spyOn(caches, 'open').mockResolvedValueOnce({ ...shell, put: vi.fn().mockRejectedValue(new Error('quota')) });
+    }
+
+    expect(await (await sw.request(get('/', 'navigate'))).text()).toBe('<html>fresh</html>');
+  });
+
+  it('falls back to cached shell on timeout and updates shell when slow response arrives', async () => {
+    vi.useFakeTimers();
+    try {
+      const caches = fakeCaches();
+      const shell = await caches.open('meemo-shell-v1');
+      await shell.put('/', html('<html>v1</html>'));
+      const slow = deferred<Response>();
+      const { sw } = load(vi.fn().mockReturnValue(slow.promise), caches);
+
+      const { response, work } = sw.respond(get('/', 'navigate'));
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await (await response).text()).toBe('<html>v1</html>');
+      expect(work).toHaveLength(1);
+
+      slow.resolve(html('<html>v2</html>'));
+      await Promise.all(work);
+      expect(await (await shell.match('/'))!.text()).toBe('<html>v2</html>');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reads notes from the network, falls back offline, and drops cached data after a 401', async () => {
     const fetchImpl = vi.fn()
       .mockResolvedValueOnce(new Response('{"things":[1]}'))
