@@ -39,11 +39,11 @@ function codedError(code: string, message: string) {
     return Object.assign(new Error(message), { code });
 }
 
-function requireRevision(expectedRevision: number, incrementsRevision: boolean) {
+function requireRevision(expectedRevision: number) {
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1) {
         throw codedError('precondition_required', 'expectedRevision is required');
     }
-    if (incrementsRevision && expectedRevision >= Number.MAX_SAFE_INTEGER) {
+    if (expectedRevision >= Number.MAX_SAFE_INTEGER) {
         throw codedError('revision_overflow', 'Thing revision limit reached');
     }
 }
@@ -334,7 +334,7 @@ export function createThings(db: Db) {
             ...(color !== undefined && { color: normalizeNoteColor(color) }),
             ...(assistant && { assistant })
         };
-        requireRevision(expectedRevision, true);
+        requireRevision(expectedRevision);
         const result = await collection.findOneAndUpdate(
             { _id, ownerId, revision: expectedRevision, deletedAt: { $exists: false } },
             { $set: data, $inc: { revision: 1 }, ...(!assistant && { $unset: { assistant: '' as const } }) },
@@ -346,7 +346,7 @@ export function createThings(db: Db) {
 
     async function del(ownerId: string, id: string, expectedRevision: number, assistant?: AssistantMarker) {
         const _id = objectId(id);
-        requireRevision(expectedRevision, false);
+        requireRevision(expectedRevision);
         const target = { _id, ownerId, deletedAt: { $exists: false } };
         const now = Date.now();
         const result = await collection.updateOne(
@@ -361,7 +361,7 @@ export function createThings(db: Db) {
 
     async function restore(ownerId: string, id: string, expectedRevision: number) {
         const _id = objectId(id);
-        requireRevision(expectedRevision, true);
+        requireRevision(expectedRevision);
         const result = await collection.findOneAndUpdate(
             { _id, ownerId, revision: expectedRevision, deletedAt: { $exists: true } },
             {

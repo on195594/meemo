@@ -50,7 +50,11 @@ export async function startServer(options: ServerOptions = {}) {
             close: () => shutdownManager.shutdown()
         };
     } catch (error) {
-        await shutdownManager.shutdown();
+        try {
+            await shutdownManager.shutdown();
+        } catch (cleanupError) {
+            console.error('Cleanup after failed startup also failed:', cleanupError);
+        }
         throw error;
     }
 }

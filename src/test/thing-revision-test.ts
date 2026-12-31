@@ -148,6 +148,18 @@ describe('HTTP revision CAS on PUT, DELETE, and restore', function () {
         expect(await db.collection('things').findOne({ _id: note._id })).to.eql(note);
     });
 
+    it('rejects DELETE at MAX_SAFE_INTEGER without moving the note to trash', async () => {
+        const note = await insertThing(things, owner, '#keep', ['keep'], [], [], 1, 1);
+        const key = { _id: new ObjectId(note._id) };
+        const before = await db.collection('things').findOneAndUpdate(key,
+            { $set: { revision: Number.MAX_SAFE_INTEGER } }, { returnDocument: 'after' });
+        assert(before);
+        const response = await agent.delete('/api/things/' + note._id)
+            .send({ expectedRevision: Number.MAX_SAFE_INTEGER }).expect(409);
+        assert.equal(response.body.code, 'revision_overflow');
+        assert.deepEqual(await db.collection('things').findOne(key), before);
+    });
+
     it('returns revision_overflow at MAX_SAFE_INTEGER without restoring the note', async function () {
         const note = await deletedNote();
         note.revision = Number.MAX_SAFE_INTEGER;

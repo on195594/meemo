@@ -26,5 +26,13 @@ export function testTarget(url: string, id: string) {
 if (import.meta.main) {
     const { MEEMO_TEST_MONGODB_URL: url, MEEMO_TEST_RUN_ID: id } = process.env;
     if (!url || !id) throw new Error('Missing database namespace or run ID');
-    process.stdout.write(testTarget(url, id));
+    const target = testTarget(url, id);
+    // Wait for the verified endpoint before starting Mocha's per-test timeout.
+    const client = new MongoClient(target);
+    try {
+        await client.db().command({ ping: 1 }, { timeoutMS: 30_000 });
+    } finally {
+        await client.close();
+    }
+    process.stdout.write(target);
 }

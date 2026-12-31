@@ -6,15 +6,19 @@ MEEMO_TEST_RUN_ID=$(node -p "crypto.randomBytes(16).toString('hex')")
 work=$(mktemp -d "${TMPDIR:-/tmp}/meemo-tests.XXXXXXXX")
 container=
 cleanup() {
-    if [[ -n $container ]]; then docker rm -fv "$container" >/dev/null; fi
-    rm -rf "$work"
+    local status=$?
+    if [[ -n $container ]]; then
+        docker rm -fv "$container" >/dev/null || status=1
+    fi
+    rm -rf "$work" || status=1
+    exit "$status"
 }
 trap cleanup EXIT
 
 if [[ -z ${MEEMO_TEST_MONGODB_URL:-} ]]; then
-    container=$(docker run -d --name "meemo-test-$MEEMO_TEST_RUN_ID" mongo:8)
-    ip=$(docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' "$container")
-    export MEEMO_TEST_MONGODB_URL="mongodb://${ip:?}:27017/meemo_test"
+    container=$(docker run -d --name "meemo-test-$MEEMO_TEST_RUN_ID" -p 127.0.0.1::27017 mongo:8)
+    endpoint=$(docker port "$container" 27017/tcp)
+    export MEEMO_TEST_MONGODB_URL="mongodb://${endpoint:?}/meemo_test"
 fi
 export MEEMO_TEST_TARGET
 MEEMO_TEST_TARGET=$(node src/test/target.ts)

@@ -249,19 +249,12 @@ describe('Authentication & Registration Policy (RF-101)', function () {
         describe('atomic first-user registration (RF-715)', function () {
             beforeEach(async function () {
                 process.env.REGISTRATION_MODE = 'first-user';
-                await Promise.all([
-                    db.collection('users').deleteMany({}),
-                    db.collection<{ _id: string }>('system_config').deleteMany({})
-                ]);
+                await db.collection('system_config').deleteMany({});
             });
 
             afterEach(async function () {
-                await Promise.all([
-                    db.collection('users').deleteMany({}),
-                    db.collection<{ _id: string }>('system_config').deleteMany({})
-                ]);
+                await Promise.all([resetUsers(), db.collection('system_config').deleteMany({})]);
                 process.env.REGISTRATION_MODE = 'open';
-                resetUsers();
             });
 
             it('allows exactly one of 20 concurrent first-user registrations', async function () {

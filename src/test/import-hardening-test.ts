@@ -250,6 +250,23 @@ describe('Import Safety and Consistency (RF-106)', function () {
             assert.equal(await count(), 1);
         });
 
+        it('removes the incomplete target and rolls back notes if a staged attachment disappears', async () => {
+            const identifier = 'missing-after-validation.txt';
+            const interrupted: Storage = {
+                ...storage,
+                async copyAttachment(userId, source, key) {
+                    await fs.promises.unlink(source);
+                    return storage.copyAttachment(userId, source, key);
+                }
+            };
+            await assert.rejects(importEntries(testUserId, [
+                attachmentEntry(identifier, 'staged'),
+                thingsJson([{ content: 'Interrupted copy', attachments: [{ identifier }] }])
+            ], things, interrupted), { code: 'ENOENT' });
+            assert(!fs.existsSync(path.join(storage.userDirectory(testUserId), identifier)));
+            assert.equal(await count(), 0);
+        });
+
         it('rejects attachment collisions without changing existing files or leaving residue', async () => {
             const userFolder = await storage.ensureUserDirectory(testUserId);
             const existingFile = 'z-existing-attachment.txt';

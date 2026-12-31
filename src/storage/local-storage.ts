@@ -1,9 +1,24 @@
+import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import isSafePathSegment from '../path-segment.ts';
 
 async function removeFile(file: string) {
     await fs.rm(file, { force: true });
+}
+
+async function copyExclusive(source: string, target: string) {
+    // A failed exclusive open means we do not own the target and must not remove it.
+    const output = await fs.open(target, 'wx', 0o600);
+    try {
+        await pipeline(createReadStream(source), output.createWriteStream());
+    } catch (error) {
+        await removeFile(target).catch(cleanupError => {
+            console.error('Removing incomplete attachment failed:', cleanupError);
+        });
+        throw error;
+    }
 }
 
 async function removeDirectory(directory: string) {
@@ -62,13 +77,13 @@ export function createStorage(attachmentDir: string) {
             await fs.rename(sourcePath, target);
         } catch (error) {
             if (!(error instanceof Error && 'code' in error && error.code === 'EXDEV')) throw error;
-            await fs.copyFile(sourcePath, target, fs.constants.COPYFILE_EXCL);
+            await copyExclusive(sourcePath, target);
         }
     }
 
     async function copyAttachment(userId: string, sourcePath: string, storageKey: string) {
         const target = path.join(await ensureUserDirectory(userId), storageKey);
-        await fs.copyFile(sourcePath, target, fs.constants.COPYFILE_EXCL);
+        await copyExclusive(sourcePath, target);
         return { path: target };
     }
 
