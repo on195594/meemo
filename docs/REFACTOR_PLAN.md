@@ -30,7 +30,7 @@ MCP 局部更新 ──┘                       │
                                正文 + 最终附件 → 标签、外链
 导入（校验、文件暂存、批量提交）───────────┘ 复用内容派生，不逐条调用 HTTP
 
-REST / MCP / 公开列表 → 搜索词法与语义 → 数据库查询、权限范围、排序与分页
+REST / MCP / 公开列表 → 确定可见范围 + 解析词项 → MongoDB 过滤、排序与分页
 ```
 
 | 规则 | 唯一归属 | 不应再出现的做法 |
@@ -52,8 +52,9 @@ REST / MCP / 公开列表 → 搜索词法与语义 → 数据库查询、权限
 
 - **全量转换。** `app.js` → `app.ts`；`src/` 下全部源码、测试和辅助文件、`scripts/build-frontend.js` 与 `scripts/gc-attachments.js` 一并改为 TS。保留浏览器直接加载的 `web/public/sw.js` 和 Shell 运维脚本；它们不是第二套后端。生成物不入库。
 - **一个运行路径。** 根包显式声明 ESM，使用 Node 24 原生类型擦除，统一以 `node app.ts` 启动。相对导入写实际扩展名，类型用 `import type`。替换 CommonJS 启动判断和目录定位，验证导入模块不会启动服务或执行 GC。核实本机、CI 和 Alpine 镜像支持所用 Node API；不为旧运行时留后备入口。
-- **类型检查覆盖整个范围。** 根 `tsconfig.json` 使用 `strict`、`noEmit`、`NodeNext`、`allowImportingTsExtensions` 和 `erasableSyntaxOnly`，覆盖入口、服务、共享模块、测试和 Node 脚本。通过 `npm run typecheck` 在 CI 执行，前端继续 `vue-tsc`。不靠 `allowJs`、排除测试、批量 `any` 或关闭类型检查来达标。
-- **同一次更新所有入口。** 同步根包脚本、锁文件、`runTests` 的 Mocha 匹配规则与定向命令、`localdevelopment`、`start.sh`、Dockerfile、CI、GC 调用与文档。检查 Vite 和前端 tsconfig 对共享目录的解析。Docker 前端构建阶段和最终运行阶段都要能解析 `shared/`，最终镜像包含声明模块格式的包信息，启动不依赖开发工具。排除本地检查点和生成物。
+- **类型检查覆盖整个范围。** 根包声明 TypeScript 和所需类型依赖；根 `tsconfig.json` 使用 `strict`、`noEmit`、`NodeNext`、`allowImportingTsExtensions` 和 `erasableSyntaxOnly`，覆盖入口、服务、共享模块、测试和 Node 脚本。CI 执行 `npm run typecheck`，不靠 `allowJs`、排除测试、批量 `any` 或关闭检查来达标。
+- **共享源码直接消费。** `web/tsconfig.json` 保持 `noEmit`，开启 `allowImportingTsExtensions`，让 `vue-tsc` 接受共享模块间的 `.ts` 导入。沿用 Vite 和现有两套类型检查，不另建共享包或禁止模块互引。验证开发服务器能读取 `shared/`，不放开整个文件系统。Docker 的 `web-builder` 和最终镜像各自按相同相对布局复制 `shared/`；运行镜像保留根 `package.json`，不依赖开发工具。
+- **入口一起更新。** 同步根包脚本、锁文件、`runTests` 的 Mocha 匹配与定向命令、`localdevelopment`、`start.sh`、CI、GC 调用与文档。排除本地检查点和生成物。
 
 ### 必须同时满足的行为
 
@@ -61,17 +62,19 @@ REST / MCP / 公开列表 → 搜索词法与语义 → 数据库查询、权限
 
 | 任务与入口 | 改动 | 完成标准 |
 |---|---|---|
-| A1 测试隔离：`runTests`、`src/test/helpers.js` | 默认使用一次性容器；外部测试连接按驱动解析后的专用库名白名单校验。直接执行破坏性套件也须先经相同检查。将纯搜索、内容测试移出 MongoDB 钩子，提供 `npm run test:unit`，复用 Mocha。 | 主机名或参数带 `test` 但库名不合规时，在任何清理前拒绝；无 Docker、无数据库连接时纯测试通过。 |
+| A1 测试隔离：`runTests`、`src/test/helpers.js` | 默认使用一次性容器。测试入口统一生成本次专用库名，按驱动解析的实际库名核对；外部测试连接也只能使用明确指定的可丢弃测试库。直接运行套件未获测试目标时拒绝清理，不回退到应用配置。纯搜索、内容测试移出 MongoDB 钩子，`npm run test:unit` 复用 Mocha。 | 主机名或参数带 `test` 但库名不合规时，在任何清理前拒绝；无 Docker、无数据库连接时纯测试通过。 |
 | T1 共享颜色契约：`src/note-colors.js`、`web/src/api/types.ts`、`web/src/constants/noteColors.ts` | 用唯一的 `as const` 颜色键列表推导 `NoteColor` 和 Zod 枚举；前端只维护显示名与样式，后端保留错误码和缺省策略。让两端直接引用同一份定义。 | 12 色顺序、缺省值和非法值行为不变；REST、MCP、导入与颜色选择器消费同一组键。无手写重复联合类型，干净安装、开发、测试、生产镜像均能加载。 |
-| A2 内容派生：`thing-service.js`、`mcp-note-service.js`、`import-export-service.js` | 从 `src/tags.js` 和 `web/src/utils/markdown.ts` 提取共享标签词法，搜索和高亮仅复用相同语义。抽出纯扫描、派生与富文本渲染，复用现有上下文扫描器。输入为 `{content, attachments}`，附件必须显式传入。保留 MCP 无渲染快路径；输入未变时保留既有链接类型。 | 附件 `plan#123.txt`，正文 `see [plan#123.txt] #real`，REST、MCP 更新及导入均只得到 `real`；移除附件但保留正文后重算。代码块、链接、WikiLink 和重复标签不回退。 |
+| A2 内容派生：`thing-service.js`、`mcp-note-service.js`、`import-export-service.js` | 从 `src/tags.js` 和 `web/src/utils/markdown.ts` 提取共享标签词法，搜索和高亮仅复用相同语义。抽出纯扫描、派生与富文本渲染，复用现有上下文扫描器。输入为 `{content, attachments}`，附件必须显式传入。MCP 创建显式传空附件；更新使用原附件，正文未变时复用已存标签和链接类型，保持不渲染。 | 附件 `plan#123.txt`，正文 `see [plan#123.txt] #real`，REST、MCP 更新及导入均只得到 `real`；移除附件但保留正文后重算。代码块、链接、WikiLink 和重复标签不回退。 |
 | A3 写入契约：`src/http/routes/things.js`、两个笔记服务、`src/database/things.js` | 把 13 个位置参数改为 `put(ownerId, id, change)`。REST 解析全量替换，MCP 先按白名单合并局部变更，再共用字段构造。只写显式允许的字段，不增加 REST 写前读取。 | 同版本竞争仅一次成功；未授权、已删除或版本错误不修改任何派生数据。助手不可修改公开或共享笔记，保留单级撤销记录和所有者接管语义。 |
 | A4 前端变更：`useNotes.ts`、`NoteDetailModal.vue` | 抽出纯 TS `noteMutation.ts`，用 `UpdateThingRequest` 约束更新、撤销及三方合并，直接用 Vitest 的 Node 环境测试，不挂载组件。区分“未编辑正文”与“正文为空”；只在校验时判断空白，不把 `trim()` 后的旧正文写回。比较基线时保留有意义的缩进。 | 对 `"    #work\n"` 置顶、改色、归档或撤销后正文逐字不变，标签仍为空。并发修改不同字段可合并；同字段冲突或助手抢先写入时保留草稿。 |
-| A5 应用隔离：`app.js`、`src/lifecycle.js`、`src/http/app.js`、数据访问模块 | 启动入口持有 MongoClient，实例内复用连接池；`connect-mongo` 绑定正确的数据库。移除 `createApp()` 和生命周期对全局 `config.db` 的依赖；健康检查、附件扫描和 GC 使用所属实例的数据访问方法。 | 同进程创建 A、B 两个应用并注入不同库；分别访问健康检查和笔记，只命中各自的库。关闭 A 不影响 B，不关闭外部提供的连接。 |
-| A6 搜索边界：`search-service.js`、`src/http/routes/public.js`、`src/database/things.js` | 服务解析词项和模式，显式传递归档、回收站和可见范围。数据库模块直接构造 MongoDB 查询，同时决定是否按 `textScore` 排序；删除 `queryHasText`、`queryHasDeleted` 的反向推断，不发明查询语言。区分无条件与不应匹配的无效标签。 | 用同一组合成样例验证私有、公开、MCP 各自的可见范围和共同搜索语义；测试断言结果 ID 和顺序，不锁死 MongoDB 查询对象。 |
+| A5 应用隔离：`app.js`、`src/lifecycle.js`、`src/http/app.js`、`src/http/session.js` | 启动入口按实例把 `db` 绑定到现有数据访问函数（如 `createRepos(db)`），索引初始化也走该实例。服务只接收用到的依赖，不套逐层工厂或全局容器。移除 `config.db`，将附件引用查询收回 `database/things.ts`。 | 用同一客户端的不同库、不同临时附件根目录验证 A、B 互不影响，覆盖第 4 节的会话、关闭与 GC 行为。 |
+| A6 搜索边界：`search-service.js`、`src/http/routes/public.js`、`src/database/things.js` | 复用分词，传普通词项、模式和明确的列表范围。数据库层一次构造原生过滤条件，生成 `$text` 时同时决定得分投影和排序，列表与 MCP 摘要共用。删除 `queryHasText`、`queryHasDeleted`，不引入 AST、查询编译器或可独立漂移的标志集。 | 私有、公开、MCP 各自保留范围；纯标签即使请求全文模式也不取 `textScore`。断言结果和顺序，不锁死 MongoDB 查询对象。 |
 
-### 长任务执行
+### 分支内验证顺序
 
-先记录基线提交和测试清单，用隔离资源确认已知反例，确保破坏性测试只能触达一次性资源。随后直接在目标 TS 结构内改写和验证，按上表记录覆盖情况，不先交付 JS 修复版或 TS 骨架版。保存、重试、关闭和草稿恢复若需提取到 `useNoteEditor`，须迁走原有状态和调用方，不并存两套状态。
+1. 记录基线提交和套件清单。先验证 A1 的拒绝路径，再在一次性环境复现 A2、A4、A5 的反例。用 T1 的真实颜色模块先跑通 Node、单个 Mocha TS 用例、`vue-tsc` 和 Vite，尽早发现加载问题。
+2. 区分语言转换和行为改动的本地检查点，方便定位回归；不向主线提前提交 A1 或 A4。前端先收拢请求构造和合并，只有多处仍维护同一保存状态时才提取 `useNoteEditor`。
+3. **ESM 测试按实例替换依赖。** `import-hardening-test.js`、`attachment-gc-test.js`、`mcp-test.js` 目前会改写模块方法。迁移时不要给只读的 ESM 命名空间赋值；优先用真实临时资源触发失败，必要时给当前实例传入替代的写入、文件操作或用户查询函数。保留批量插入中途失败后的回滚、GC 扫描失败不删文件、认证中断释放并发名额的断言，不引入全局 Mock 层。
 
 ## 4. MongoDB 回归重点
 
@@ -80,10 +83,10 @@ REST / MCP / 公开列表 → 搜索词法与语义 → 数据库查询、权限
 | 变更 | 需要证明的行为 | 优先复用的测试（`src/test/`） |
 |---|---|---|
 | A2、A3 内容与写入 | `things` 单文档同时保存正文、附件、标签和外链；以所有者、删除状态和版本为原子写入条件。两个同版本请求只成功一次。标签用量按出现次数聚合，保留重复、归档和回收站语义。 | `things-test.js`、`thing-revision-test.js`、`mcp-test.js`、`export-roundtrip-test.js` |
-| A5 实例隔离 | 同一客户端下两个不同临时库也要隔离；验证探活、会话、笔记、附件引用与 MCP 授权不会串库。保留滚动会话、授权码一次消费、撤销和过期拒绝；不能依赖 TTL 清理时间判定凭证有效性。 | `runtime-lifecycle-test.js`、`auth-test.js`、`attachment-gc-test.js`、`mcp-test.js` |
-| A6 搜索与分页 | 中文字面子串与多词 AND、英文全文词干与普通词 OR、短语、混合标签、纯标签和无效标签。保留置顶优先、有全文条件时按得分降序、同时间按 ID 降序；验证游标跨置顶边界、全文偏移分页和所有者隔离。 | `search-text-index-test.js`、`things-test.js`、`mcp-test.js` |
+| A5 实例隔离 | 为 `connect-mongo` 显式传 `{ client, dbName: db.databaseName }`。A 的会话不能登录 B；探活、索引、笔记、GC、MCP 授权只访问所属实例的库和目录。保留滚动续期、授权码一次消费、撤销和过期拒绝，不依赖 TTL 清理时间。 | `runtime-lifecycle-test.js`、`auth-test.js`、`attachment-gc-test.js`、`mcp-test.js` |
+| A6 搜索与分页 | 中文子串与多词 AND、英文词干与普通词 OR、短语、混合标签。区分纯标点（忽略）与 `#-foo`（不得退化为无过滤）。置顶优先，有全文条件时再按得分降序，最后按修改时间和 ID 降序；验证跨置顶游标、全文偏移与用户隔离。 | `search-text-index-test.js`、`things-test.js`、`mcp-test.js` |
 
-沿用现有索引和 MongoDB 部署方式。只在出现可复现的慢查询时，才用隔离数据和 `explain('executionStats')` 比较执行计划，另行决定是否调整索引。完整重构不要求另做数据库选型实验。
+**连接由创建者关闭。** `connect-mongo` 的 `store.close()` 会关闭底层客户端。借用连接池的会话存储不单独关池；启动失败和正常停机都只释放本实例拥有的资源。验证关闭 A 后 B 仍能读取会话和笔记，外部客户端仍可用；自建连接只关闭一次。沿用现有索引和部署方式。
 
 ## 5. 整体验收与交付
 
@@ -91,7 +94,7 @@ REST / MCP / 公开列表 → 搜索词法与语义 → 数据库查询、权限
 
 1. 检查旧入口、源码副本、导入路径和启动命令均已清理；同步 README、贡献指南、架构、Agent 规则及命令示例。确认生产、开发和测试都加载同一份 TS 实现。
 2. 运行纯测试、两端类型检查、前后端全套测试和前端构建。对照基线核对 Mocha 实际发现的套件，防止改扩展名后漏跑或零测试通过。验证定向执行、应用启动与关闭、附件 GC 隔离 dry-run。
-3. 完成隔离 Compose 验证。确认最终镜像加载共享 TS，走通注册、登录、附件、笔记、分享与导入导出。验收通过后一次合入，不自动部署。需撤回时整体 revert 该代码提交，不重置数据库。
+3. 完成隔离 Compose 验证。确认最终镜像加载共享 TS，走通注册、登录、附件、笔记、分享与导入导出。验收通过后一次合入，不自动部署。需撤回时整体 revert 该代码提交，不重置数据库。回退也会撤掉 A1 与 A4；旧版本只用临时容器测试，恢复编辑前复核正文保护。
 
 按 [AGENTS.md](../AGENTS.md) 维护一个本地检查点，不为每个模块另写设计文档。最终交付按下表对比基线，列出已验证提交、未通过或未执行的检查，以及可恢复的下一步。明确区分本地验证和 CI 结果。
 
