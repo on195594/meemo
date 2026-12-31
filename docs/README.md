@@ -13,6 +13,10 @@
 - [Deployment and releases](RELEASE_CHECKLIST.md): routine Meemo-only deployment, rollback, and RC release workflow.
 - [Nginx reference](nginx-reverse-proxy.conf): sample TLS, compression, and static-caching reverse proxy configuration.
 
+## Proposals
+
+- [Refactoring plan (中文)](REFACTOR_PLAN.md): note ownership, isolated tests, and decision criteria for a fresh SQLite installation. Not the current deployment contract.
+
 ## Repository maintenance
 
 - Root scripts (`app.js`, `start.sh`, `deploy.sh`, `runTests`, `localdevelopment`) are intentional runtime/ops entry points.
