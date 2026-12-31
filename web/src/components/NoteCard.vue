@@ -194,8 +194,8 @@ import UiIcon from './UiIcon.vue';
 import ActionMenu from './ActionMenu.vue';
 import NoteColorPopover from './NoteColorPopover.vue';
 import type { Thing, AttachmentDescriptor, NoteColor } from '../api/client';
-import type { NoteChanges } from '../domain/noteMutation';
-import { renderMarkdown, highlightKeyword, toggleTaskItem, stripImageAttachmentReferences } from '../utils/markdown';
+import type { NoteEdit } from '../domain/noteMutation';
+import { renderMarkdown, highlightKeyword, stripImageAttachmentReferences } from '../utils/markdown';
 import type { LightboxImage } from './ImageLightbox.vue';
 import { assistantLabel } from '../utils/assistant';
 
@@ -350,7 +350,7 @@ const props = withDefaults(
     highlightQuery?: string;
     duplicating?: boolean;
     onDuplicate?: (thing: Thing) => Promise<{ success: boolean; error?: string }>;
-    onSaveEdit?: (id: string, updates: NoteChanges) => Promise<{ success: boolean; error?: string }>;
+    onSaveEdit?: (id: string, updates: NoteEdit, snapshot?: Thing) => Promise<{ success: boolean; error?: string }>;
     onRestore?: (thing: Thing) => void | Promise<void>;
   }>(),
   {
@@ -596,49 +596,20 @@ watch(
 watch([renderedBody, hasOpenDetailListener], () => updateBodyOverflow(), { flush: 'post' });
 
 const hasImageClickListener = computed(() => Boolean(instance?.vnode.props?.onImageClick));
-const taskOverrides = new Map<number, boolean>();
-let activeTaskSaves = 0;
-
-function applyTaskOverrides(base: string): string {
-  let content = base;
-  for (const [idx, checked] of taskOverrides.entries()) {
-    content = toggleTaskItem(content, idx, checked);
-  }
-  return content;
-}
 
 async function toggleBodyTask(checkbox: HTMLInputElement, taskIndex: number) {
-  const targetChecked = checkbox.checked;
-  taskOverrides.set(taskIndex, targetChecked);
-
-  const updatedContent = applyTaskOverrides(props.thing.content || '');
-  const wasChecked = !targetChecked;
-  activeTaskSaves++;
+  if (!props.onSaveEdit) return;
+  const checked = checkbox.checked;
   actionError.value = null;
-
   try {
-    if (props.onSaveEdit) {
-      const result = await props.onSaveEdit(props.thing._id, { content: updatedContent });
-      if (!result.success) {
-        taskOverrides.delete(taskIndex);
-        checkbox.checked = wasChecked;
-        actionError.value = result.error || 'Failed to update task';
-      } else {
-        taskOverrides.delete(taskIndex);
-      }
-    } else {
-      taskOverrides.delete(taskIndex);
+    const result = await props.onSaveEdit(props.thing._id, { taskIndex, checked }, props.thing);
+    if (!result.success) {
+      checkbox.checked = !checked;
+      actionError.value = result.error || 'Failed to update task';
     }
   } catch (err: any) {
-    taskOverrides.delete(taskIndex);
-    checkbox.checked = wasChecked;
+    checkbox.checked = !checked;
     actionError.value = err.message || 'Failed to update task';
-  } finally {
-    activeTaskSaves--;
-    if (activeTaskSaves <= 0) {
-      activeTaskSaves = 0;
-      taskOverrides.clear();
-    }
   }
 }
 

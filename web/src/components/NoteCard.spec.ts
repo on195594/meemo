@@ -149,9 +149,7 @@ describe('NoteCard behavior', () => {
       expect(wrapper.findAll('.task-list-item-checkbox')).toHaveLength(40);
       await wrapper.findAll('.task-list-item-checkbox')[1].trigger('click');
       await flushPromises();
-      expect(onSaveEdit).toHaveBeenCalledWith('note-1', {
-        content: content.replace('- [ ] Task 1\n', '- [x] Task 1\n'),
-      });
+      expect(onSaveEdit).toHaveBeenCalledWith('note-1', { taskIndex: 1, checked: true }, expect.objectContaining({ content }));
     } finally {
       wrapper.unmount();
     }
@@ -360,43 +358,8 @@ describe('NoteCard behavior', () => {
     await checkboxes[0].trigger('click');
     await flushPromises();
 
-    expect(onSaveEdit).toHaveBeenCalledWith('note-1', {
-      content: '- [x] Buy groceries\n- [x] Read book',
-    });
+    expect(onSaveEdit).toHaveBeenCalledWith('note-1', { taskIndex: 0, checked: true }, wrapper.props('thing'));
     expect(wrapper.emitted('openDetail')).toBeUndefined();
-  });
-
-  it('supports rapid consecutive checklist clicks without dropping toggles', async () => {
-    let resolveFirst: (v: any) => void;
-    const firstPromise = new Promise((resolve) => { resolveFirst = resolve; });
-    const onSaveEdit = vi.fn()
-      .mockImplementationOnce(() => firstPromise)
-      .mockResolvedValueOnce({ success: true });
-
-    const wrapper = mount(NoteCard, {
-      props: {
-        thing: note({ content: '- [ ] Item 1\n- [ ] Item 2' }),
-        canEdit: true,
-        onSaveEdit,
-      },
-    });
-
-    const checkboxes = wrapper.findAll('.task-list-item-checkbox');
-    expect(checkboxes).toHaveLength(2);
-
-    // Click first, then click second while first save is still in flight
-    await checkboxes[0].trigger('click');
-    await checkboxes[1].trigger('click');
-
-    expect(onSaveEdit).toHaveBeenNthCalledWith(1, 'note-1', {
-      content: '- [x] Item 1\n- [ ] Item 2',
-    });
-    expect(onSaveEdit).toHaveBeenNthCalledWith(2, 'note-1', {
-      content: '- [x] Item 1\n- [x] Item 2',
-    });
-
-    resolveFirst!({ success: true });
-    await flushPromises();
   });
 
   it('keeps a click consistent with the rerendered checkbox while a later save is pending', async () => {
@@ -414,7 +377,7 @@ describe('NoteCard behavior', () => {
     const second = w.findAll('input.task-list-item-checkbox')[1];
     expect((second.element as HTMLInputElement).checked).toBe(false);
     await second.trigger('click');
-    expect(onSaveEdit).toHaveBeenLastCalledWith('note-1', { content: '- [x] A\n- [x] B' });
+    expect(onSaveEdit).toHaveBeenLastCalledWith('note-1', { taskIndex: 1, checked: true }, w.props('thing'));
   });
 
   it('emits imageClick when clicking an image in markdown or image attachment if listener provided', async () => {
@@ -770,7 +733,7 @@ describe('NoteCard behavior', () => {
       expect(document.querySelector('[role="menu"]')).toBeNull();
 
       await holdAndClick(wrapper.get('.task-list-item-checkbox').element);
-      expect(onSaveEdit).toHaveBeenNthCalledWith(2, 'note-1', { content: '- [x] Todo' });
+      expect(onSaveEdit).toHaveBeenNthCalledWith(2, 'note-1', { taskIndex: 0, checked: true }, wrapper.props('thing'));
       expect(wrapper.emitted('toggleSelect')).toHaveLength(1);
       expect(onOpenDetail).not.toHaveBeenCalled();
       await wrapper.get('.card-body').trigger('click');

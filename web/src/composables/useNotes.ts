@@ -1,6 +1,6 @@
 import { ref, shallowRef, computed } from 'vue';
 import { api, type Thing, type AttachmentDescriptor, type NoteColor } from '../api/client';
-import { buildNoteUpdate, mergeNoteUpdate, type NoteChanges } from '../domain/noteMutation';
+import { buildNoteUpdate, mergeNoteUpdate, type NoteChanges, type NoteEdit } from '../domain/noteMutation';
 
 // Module-level singleton state so App.vue header and NotesView share the same notes & search state
 const things = shallowRef<Thing[]>([]);
@@ -18,7 +18,11 @@ const isDeleted = ref(false);
 
 let userGeneration = 0;
 let notesRequestGeneration = 0;
-const noteMutationQueues = new Map<string, Promise<unknown>>();
+type MutationQueue = {
+  tail: Promise<NoteMutationResult>;
+  edits?: { confirmed: Thing };
+};
+const noteMutationQueues = new Map<string, MutationQueue>();
 
 type NoteMutationResult = {
   success: boolean;
@@ -169,34 +173,45 @@ export function useNotes() {
     id: string,
     generation: number,
     fallbackError: string,
-    mutation: () => Promise<NoteMutationResult>
+    mutation: (confirmed?: Thing) => Promise<NoteMutationResult>,
+    base?: Thing
   ): Promise<NoteMutationResult> {
-    const previous = noteMutationQueues.get(id) || Promise.resolve();
-    const next = previous.catch(() => undefined).then(() => {
-      if (generation !== userGeneration) return Promise.reject(new Error('Session changed'));
-      return mutation();
+    const previous = noteMutationQueues.get(id);
+    // Only successful writes in this burst can advance its baseline, never a list refresh.
+    const edits = base && (previous?.edits?.confirmed.revision === base.revision
+      ? previous.edits : { confirmed: base });
+    const next = (previous?.tail ?? Promise.resolve()).then(async () => {
+      if (generation !== userGeneration) throw new Error('Session changed');
+      const result = await mutation(edits?.confirmed);
+      if (edits && result.success && result.thing) edits.confirmed = result.thing;
+      return result;
     }).catch((err: any): NoteMutationResult => ({
       success: false,
       error: err?.message || fallbackError,
       code: err?.code,
     }));
     const tracked = next.finally(() => {
-      if (noteMutationQueues.get(id) === tracked) noteMutationQueues.delete(id);
+      if (noteMutationQueues.get(id)?.tail === tracked) noteMutationQueues.delete(id);
     });
-    noteMutationQueues.set(id, tracked);
+    noteMutationQueues.set(id, { tail: tracked, edits });
     return tracked;
   }
 
   async function updateNote(
     id: string,
-    updates: NoteChanges,
+    updates: NoteEdit,
     snapshot?: Thing
   ): Promise<NoteMutationResult> {
     const generation = userGeneration;
-    return enqueueNoteMutation(id, generation, 'Failed to update note', async () => {
-      const current = things.value.find((t) => t._id === id);
-      const editSnapshot = snapshot?._id === id ? snapshot : undefined;
-      const existing = updates.content !== undefined && editSnapshot ? editSnapshot : (current || editSnapshot);
+    const editSnapshot = snapshot?._id === id ? snapshot : undefined;
+    const current = () => things.value.find(t => t._id === id);
+    const task = 'taskIndex' in updates;
+    const editsContent = task || updates.content !== undefined;
+    const base = editsContent ? editSnapshot ?? current() : undefined;
+    // Explicit editor drafts keep their original snapshot, even behind another local edit.
+    const queueBase = task || !editSnapshot ? base : undefined;
+    return enqueueNoteMutation(id, generation, 'Failed to update note', async confirmed => {
+      const existing = editsContent ? confirmed ?? base : current() ?? editSnapshot;
       if (!existing) {
         return { success: false, error: 'Note is no longer available', code: 'not_found' };
       }
@@ -240,7 +255,7 @@ export function useNotes() {
             (err instanceof TypeError || (err.status >= 500 && err.status <= 599)),
         };
       }
-    });
+    }, queueBase);
   }
 
   async function restoreNote(id: string): Promise<NoteMutationResult> {

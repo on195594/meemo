@@ -4,7 +4,6 @@ import {
   isImageAttachment,
   renderMarkdown,
   stripImageAttachmentReferences,
-  toggleTaskItem,
 } from './markdown';
 
 describe('renderMarkdown', () => {
@@ -94,43 +93,6 @@ describe('renderMarkdown', () => {
     expect(html).toContain('data-wikilink="Target"');
     expect(html).toContain('loading="lazy"');
     expect(html).toContain('decoding="async"');
-  });
-});
-
-describe('toggleTaskItem', () => {
-  it('toggles subsequent items correctly', () => {
-    const input = '- [ ] First\n- [x] Second\n- [ ] Third';
-    const output = toggleTaskItem(input, 1);
-    expect(output).toBe('- [ ] First\n- [ ] Second\n- [ ] Third');
-
-    const output2 = toggleTaskItem(output, 2);
-    expect(output2).toBe('- [ ] First\n- [ ] Second\n- [x] Third');
-  });
-
-  it('ignores checkboxes inside fenced code blocks', () => {
-    const input = '```markdown\n- [ ] In code block\n```\n- [ ] Real item';
-    const output = toggleTaskItem(input, 0);
-    expect(output).toBe('```markdown\n- [ ] In code block\n```\n- [x] Real item');
-  });
-
-  it('handles empty or non-task markdown gracefully', () => {
-    expect(toggleTaskItem('', 0)).toBe('');
-    expect(toggleTaskItem('Just plain text', 0)).toBe('Just plain text');
-  });
-
-  it('toggles task items inside blockquotes', () => {
-    const input = '> - [ ] Blockquote task\n> - [x] Done in quote';
-    const output = toggleTaskItem(input, 0);
-    expect(output).toBe('> - [x] Blockquote task\n> - [x] Done in quote');
-
-    const output2 = toggleTaskItem(output, 1);
-    expect(output2).toBe('> - [x] Blockquote task\n> - [ ] Done in quote');
-  });
-
-  it('ignores tasks inside indented 4-space code blocks', () => {
-    const input = 'Normal paragraph\n\n    - [ ] Indented code\n\n- [ ] Actual task';
-    const output = toggleTaskItem(input, 0);
-    expect(output).toBe('Normal paragraph\n\n    - [ ] Indented code\n\n- [x] Actual task');
   });
 });
 

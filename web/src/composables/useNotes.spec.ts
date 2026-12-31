@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushPromises } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
+import NoteCard from '../components/NoteCard.vue';
 
 const apiMock = vi.hoisted(() => ({
   list: vi.fn(),
@@ -530,6 +531,42 @@ describe('useNotes behavior', () => {
       public: true,
     }));
     expect(store.things.value).toEqual([updated]);
+  });
+
+  it.each(['assistant', 'list refresh', 'local'])('keeps queued task clicks on their baseline: %s', async (scenario) => {
+    const store = useNotes();
+    const base = note('one', { content: '- [ ] A\n- [ ] B' });
+    const remote = note('one', {
+      revision: 2, content: base.content + '\nAssistant addition',
+      assistant: { action: 'update', client: 'Gemini', at: 2, previous: { content: base.content } },
+    });
+    store.things.value = [scenario === 'list refresh' ? remote : base];
+    let server = scenario === 'local' ? base : remote;
+    const gate = deferred<void>();
+    apiMock.get.mockImplementation(async () => ({ thing: server }));
+    apiMock.update.mockImplementation(async (_id, payload) => {
+      await gate.promise;
+      if (payload.expectedRevision !== server.revision) throw { code: 'revision_conflict' };
+      server = { ...server, content: payload.content, revision: server.revision + 1, assistant: undefined };
+      return { thing: server };
+    });
+    const card = mount(NoteCard, { props: { thing: base, onSaveEdit: store.updateNote } });
+    try {
+      const boxes = card.findAll('.task-list-item-checkbox');
+      await boxes[0].trigger('click');
+      await boxes[1].trigger('click');
+      gate.resolve();
+      await flushPromises();
+      if (scenario !== 'local') {
+        expect(server).toEqual(remote);
+        expect(store.things.value[0]).toEqual(remote);
+        expect(card.find('.action-error').exists()).toBe(true);
+      } else {
+        expect(server.content).toBe('- [x] A\n- [x] B');
+      }
+    } finally {
+      card.unmount();
+    }
   });
 
   it('serializes same-note writes from the latest returned revision', async () => {

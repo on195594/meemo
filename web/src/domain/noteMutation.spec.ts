@@ -10,6 +10,47 @@ const base: Thing = {
   public: true, shared: false, archived: false, sticky: false, color: 'mint',
 };
 
+describe('checklist edits', () => {
+  function check(content: string, taskIndex: number, checked = true) {
+    return buildNoteUpdate({ ...base, content }, { taskIndex, checked }).content;
+  }
+
+  it('toggles subsequent items correctly', () => {
+    const input = '- [ ] First\n- [x] Second\n- [ ] Third';
+    const output = check(input, 1, false);
+    expect(output).toBe('- [ ] First\n- [ ] Second\n- [ ] Third');
+
+    const output2 = check(output, 2);
+    expect(output2).toBe('- [ ] First\n- [ ] Second\n- [x] Third');
+  });
+
+  it('ignores checkboxes inside fenced code blocks', () => {
+    const input = '```markdown\n- [ ] In code block\n```\n- [ ] Real item';
+    const output = check(input, 0);
+    expect(output).toBe('```markdown\n- [ ] In code block\n```\n- [x] Real item');
+  });
+
+  it('handles empty or non-task markdown gracefully', () => {
+    expect(check('', 0)).toBe('');
+    expect(check('Just plain text', 0)).toBe('Just plain text');
+  });
+
+  it('toggles task items inside blockquotes', () => {
+    const input = '> - [ ] Blockquote task\n> - [x] Done in quote';
+    const output = check(input, 0);
+    expect(output).toBe('> - [x] Blockquote task\n> - [x] Done in quote');
+
+    const output2 = check(output, 1, false);
+    expect(output2).toBe('> - [x] Blockquote task\n> - [ ] Done in quote');
+  });
+
+  it('ignores tasks inside indented 4-space code blocks', () => {
+    const input = 'Normal paragraph\n\n    - [ ] Indented code\n\n- [ ] Actual task';
+    const output = check(input, 0);
+    expect(output).toBe('Normal paragraph\n\n    - [ ] Indented code\n\n- [x] Actual task');
+  });
+});
+
 describe('buildNoteUpdate', () => {
   it('replaces only writable fields and leaves color out unless changed', () => {
     expect(buildNoteUpdate(base, { sticky: true })).toEqual({

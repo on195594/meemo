@@ -171,57 +171,6 @@ export function renderMarkdown(content: string): string {
   return sanitized;
 }
 
-// Toggles the checked state of the Nth task item in markdown text
-export function toggleTaskItem(content: string, targetIndex: number, forceChecked?: boolean): string {
-  if (!content) return '';
-  let inFence = false;
-  let inList = false;
-  let currentIndex = 0;
-  const taskRegex = /^([ \t]*(?:>[ \t]*)*(?:[-*+]|\d+[.)])\s*\[)([ xX])(\]\s+)/;
-  const lines = content.split('\n');
-  const newLines = lines.map((line) => {
-    const trimmed = line.trim();
-    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
-      inFence = !inFence;
-      return line;
-    }
-    if (inFence) return line;
-
-    if (!trimmed) {
-      inList = false;
-      return line;
-    }
-
-    // Indented code blocks (4+ spaces after non-list context)
-    if (!inList && /^ {4,}\S/.test(line)) {
-      return line;
-    }
-
-    const match = line.match(taskRegex);
-    if (match) {
-      inList = true;
-      return line.replace(taskRegex, (m, prefix, status, suffix) => {
-        if (currentIndex === targetIndex) {
-          currentIndex++;
-          const nextStatus = forceChecked !== undefined ? (forceChecked ? 'x' : ' ') : (status === ' ' ? 'x' : ' ');
-          return prefix + nextStatus + suffix;
-        }
-        currentIndex++;
-        return m;
-      });
-    }
-
-    if (/^[ \t]*(?:>[ \t]*)*(?:[-*+]|\d+[.)])\s+/.test(line)) {
-      inList = true;
-    } else if (!line.startsWith(' ') && !line.startsWith('\t')) {
-      inList = false;
-    }
-
-    return line;
-  });
-  return newLines.join('\n');
-}
-
 const highlightCache = new Map<string, string>();
 const MAX_HIGHLIGHT_CACHE_SIZE = 200;
 // Skip caching very large notes so the cache's worst-case memory stays bounded.
