@@ -1,23 +1,11 @@
-# Documentation index
+# Meemo documentation
 
-## Current contracts and operations
+- [Setup and configuration](../README.md) · [Environment example](../.env.example)
+- [Architecture and contracts](ARCHITECTURE.md) · [Paper Journal design](../DESIGN.md)
+- [Development and validation](../CONTRIBUTING.md) · [Agent rules](../AGENTS.md) · [Security policy](../SECURITY.md)
+- [Gemini assistant](GEMINI_ASSISTANT.md): optional MCP/OAuth setup, tools, limits and revocation.
+- [Deployment and releases](RELEASE_CHECKLIST.md): Meemo-only rollout, rollback and RC publishing.
+- [Backup and restore](BACKUP_RESTORE.md): database, attachment and authorization recovery.
+- [Nginx example](nginx-reverse-proxy.conf): TLS, compression and caching.
 
-- [Project README](../README.md): quick start, environment configuration, development commands, and repository layout.
-- [Architecture](ARCHITECTURE.md): module boundaries, persistence, offline SW, performance, and change guardrails.
-- [Design system](../DESIGN.md): Paper Journal tokens, 12-color palette, typography, layout, and component specifications.
-- [Contribution guide](../CONTRIBUTING.md): coding style, testing boundaries, and [validation matrix](../CONTRIBUTING.md#validation).
-- [Agent instructions](../AGENTS.md): repository working rules and targeted verification commands.
-- [Security policy](../SECURITY.md): vulnerability reporting, supported branches, and dependency audits.
-- [Gemini assistant](GEMINI_ASSISTANT.md): default-disabled MCP read/write tools, OAuth 2.1 / PKCE setup, budgets, privacy, and recovery.
-- [Backup and restore](BACKUP_RESTORE.md): database and attachment backup/restore runbook on the shared MongoDB host.
-- [Deployment and releases](RELEASE_CHECKLIST.md): routine Meemo-only deployment, rollback, and RC release workflow.
-- [Nginx reference](nginx-reverse-proxy.conf): sample TLS, compression, and static-caching reverse proxy configuration.
-
-## Design record
-
-- [Refactoring plan (中文)](REFACTOR_PLAN.md): one full TypeScript backend cutover, Vue view boundaries, MongoDB instance isolation, and acceptance checks. Not a deployment instruction.
-
-## Repository maintenance
-
-- Root scripts (`app.ts`, `start.sh`, `deploy.sh`, `runTests`, `localdevelopment`) are intentional runtime/ops entry points.
-- Remove unused code only after verifying runtime, test, script, and build callers. Keep documentation and links synchronized when behavior changes.
+The completed [TypeScript cutover plan (中文)](https://github.com/on195594/meemo/blob/554cd427cb7c7b43e4b09e290132eb4b834ae719/docs/REFACTOR_PLAN.md) is retained in Git history.

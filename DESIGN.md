@@ -78,70 +78,19 @@ components:
 
 # Design System
 
-## Overview
+**Paper Journal** pairs a warm paper canvas with cream or watercolor notes, ink text, pine-green accents, fine borders and soft shadows. Use warm charcoal in dark mode. Let the writing dominate the interface.
 
-Meemo uses the **Paper Journal** visual system: warm writing-paper workspace (`#f5f1e8`) with warm-white and watercolor-tinted stationery sheets (`#fffdf8` + 11 muted fills), ink text (`#2a2520`), a pine-green accent (`#3d5f52` in light mode, `#8fbfa8` in dark mode), serif headings over a sans body, 1px paper-edge hairlines, and soft warm shadows. Dark mode is warm charcoal (`#1b1916`), not blue-black.
+## Color and typography
 
-## Colors
+- [CSS tokens](web/src/styles/tokens.css) define runtime colors, type scales, radii and elevation for light, dark and system themes. [Shared note colors](shared/note-colors.ts) define the 12 stored keys and their order. Use tokens, not component-local copies of the palette.
+- Maintain WCAG AA text contrast (at least 4.5:1) on every sheet, including metadata and completed items. Test both themes and wallpaper over black and white. Do not dim secondary text with opacity.
+- Use system serif headings, sans-serif UI and prose, CJK fallbacks, and monospace for code and endpoints. Use tabular numerals for counts and times. Metadata must stay at least 13px; editable inputs reach 16px on small or coarse-pointer screens to avoid focus zoom.
 
-Light and dark themes are declared on `:root[data-theme="dark"]` and `@media (prefers-color-scheme: dark)`. Custom background images apply `.has-custom-bg` canvas tinting for readable contrast.
+## Layout and interaction
 
-### Structural tokens
-- `primary`: `#3d5f52` (Light) / `#8fbfa8` (Dark): primary actions, links, focus rings, active accents, and user monogram avatar.
-- `keep-accent`: `#a9cbb9` (Light) / `#3d5f52` (Dark): snackbar Undo accent.
-- `keep-nav-active`: `#e1ebe3` (Light) / `#2c3d34` (Dark): active inset sidebar item.
-- `keep-snackbar`: `#2a2520` (Light) / `#ece6da` (Dark): high-contrast snackbar surface.
-- `surface`: `#f5f1e8` (Light) / `#1b1916` (Dark): writing-paper workspace canvas.
-- `surface-container`: `#fffdf8` (Light) / `#24211d` (Dark): default cards, dialogs, and popovers.
-- `surface-container-low`: `#ede7da` (Light) / `#2a2622` (Dark): recessed inputs and segmented tabs.
-- `surface-container-high`: `#ebe4d6` (Light) / `#312c27` (Dark): search field, hover fills, and elevated chrome surfaces.
-- `on-surface`: `#2a2520` (Light) / `#ece6da` (Dark): primary reading text.
-- `on-surface-variant`: `#5e564c` (Light) / `#a89f92` (Dark): secondary metadata, placeholders, completed checklist items, and rest-state icons; overridden on tinted cards for >= 4.6:1 contrast. Use it at full opacity: it is sized to keep >= 4.5:1 on every surface, note fill, and the 88% wallpaper overlay over black or white.
-- `outline`: `#8a8072` (Light) / `#7a7166` (Dark): form input borders, blockquote borders, and default color swatch ring.
-- `outline-variant` / `note-border-color`: `#e2dacb` / `#e6dfd0` (Light) / `#3a342d` / `#36302a` (Dark): 1px card hairlines and dividers; `--note-border-hover` (`#cbbfa9` Light / `#4d453c` Dark) on resting card/composer hover. Tinted notes use `--note-tinted-border` (`10%` / `11%` translucent edge).
-
-### 12-Color Note Palette
-Note fills are read with `--md-sys-color-on-surface` (Light / Dark hexes):
-Default (`#fffdf8` / `#24211d`), Coral (`#f8dcd3` / `#3e2420`), Peach (`#f9e3cc` / `#3d2a1b`), Sand (`#f6ecc4` / `#39321a`), Mint (`#dcecd8` / `#22331f`), Sage (`#d4e6df` / `#1e332d`), Fog (`#dbe6ec` / `#1f2e36`), Storm (`#d6dcea` / `#252a3a`), Dusk (`#e5dcec` / `#2f253a`), Blossom (`#f3dde3` / `#3a2329`), Clay (`#ebe1d3` / `#322b23`), Chalk (`#ebe8e1` / `#2b2925`).
-
-## Typography
-
-Two reading families with zero external CDN requests: system serif (`--md-sys-typescale-font-serif`, with Songti / Noto Serif CJK fallbacks) for the wordmark, guest hero, Markdown headings, and title inputs; system sans (`--md-sys-typescale-font`, with CJK fallbacks) for UI and reading prose. System monospace (`--md-sys-typescale-font-mono`) is reserved strictly for inline code, `<pre>` blocks, and technical endpoints. Devices without a CJK serif fall back to sans for CJK glyphs. Numeric counters and timestamps use `font-variant-numeric: tabular-nums`.
-
-Body sizes use three steps with a `13px` minimum floor:
-- Headings (`--text-heading`): `1.0625rem` (`17px`, weight 600)
-- Body & Controls (`--text-body`): `0.9375rem` (`15px`, weight 400/500)
-- Editable Inputs (`--text-input`): `var(--text-body)` (`15px`) on desktop, bumped to `1rem` (`16px`) under `<= 767px` or `pointer: coarse` to prevent iOS Safari focus zoom
-- Secondary metadata, inline code & tags (`--text-sm`): `0.8125rem` (`13px`)
-- Exempt scales: navbar wordmark (`--text-brand`: `1.25rem` / `20px`) and guest hero display (`--text-display`: `clamp(2.75rem, 6vw, 4.75rem)`)
-
-## Layout
-
-- **Header bar**: `64px` full width. Translucent paper surface (`backdrop-filter: blur(14px)`, or `blur(16px)` with custom background) with a `1px` bottom hairline in signed-in workspace mode; transparent borderless header on guest root (`/`) transitioning smoothly when scrolled (`.is-scrolled`). Includes hamburger, architectural brand mark + wordmark, search box (max `640px`, `12px` radius, subtle border + focus ring), grid/list toggle, theme toggle, and user menu. Below `768px` the search placeholder shortens to `Search` and the theme toggle moves into the drawer as a labeled row.
-- **Sidebar**: Notes, Archive, Trash (`tag` / `archived` / `deleted` route queries). Desktop: `72px` icon rail (hover peek) or remembered `248px` expanded sidebar with `10px` inset nav rows; `< 768px`: modal overlay drawer with focus trap and Escape/scrim dismissal.
-- **Masonry grid**: `268px` cards with `20px` gaps (switching to flexible `>= 160px` columns / `8px` gaps and `12px` card insets when stream `< 600px`), placing items into the shortest column using measured card heights with bounded `estimateItemHeight` fallback (`web/src/utils/masonry.ts`); ties break left-to-right. List view uses a centered `640px` column (`760px` in wide mode).
-- **Composer**: `620px` centered; collapsed quick actions or expanded title/body/toolbar with accent focus border; saves non-empty drafts on Close/Escape/outside click (retains draft on error and across tab switches).
-- **Modals & snackbar**: Note dialog `min(660px, 100%)` (`16px` corner radius, full screen `<= 600px`), and utility dialogs — auth `440px`, import `480px`, settings `500px`, cheatsheet `560px` (`20px` corner radius) — sharing `--keep-shadow-dialog`. Bottom-left snackbar auto-dismisses (`6s` with Undo, `3s` otherwise).
-
-## Elevation & shapes
-
-- **Elevation**: Resting default cards use `--note-border-color` + `--keep-shadow-rest`; `--keep-shadow-hover` lifts hovered/focused cards (`translateY(-1px)`) and hovered collapsed composer; `--keep-shadow-raised` for expanded/focused composer and peeking rail; `--keep-shadow-dialog` for dialogs, action panels, popovers, batch bar, and mobile drawer.
-- **Shapes**: `--keep-card-radius` (`10px`) for cards, composer, action menus, and color popovers; `--md-sys-shape-corner-md` (`12px`) for the search field; `10px` for buttons, inputs, user avatars, and sidebar nav items; `16px` (`--md-sys-shape-corner-lg`) for the note detail dialog; `20px` (`.modal-card`) for utility dialogs; `9999px` (`full`) for color swatches, selection checks, and attachment chips.
-
-## Components
-
-- **Note Card**: Edge-to-edge top image banners, file attachments, interactive inline `#tag` links and `.wikilink` pills, checklists toggleable in place, serif title (`# Heading`, `17px`/600); when the pin button renders, a right float the size of the button reserves space so only the lines beside it wrap early, `400px` CSS body fade clip, hover/focus pin + accent selection check + color/More toolbar (always visible on touch devices; long-press starts multi-select). Footer status metadata (`Public`, `Shared`, `Assistant edited`) and timestamps render as plain `13px` typographic metadata.
-- **Note Dialog**: Opens directly in Markdown editor mode (read-only rendered view for Trash/public). Close, Escape, or backdrop click saves with CAS; Escape inside open color/More popovers closes only that popover and restores trigger focus.
-- **Action Menus & Popovers**: Shared `ActionMenu.vue` (WAI-ARIA menu keyboard nav + focus restoration) and `usePopoverPosition.ts` (viewport-clamped positioning tracking scroll/resize); `40px`/`44px` touch targets with `28px` color circles; active swatch marked `aria-pressed`.
-
-## Do's and Don'ts
-
-### Do
-- Use CSS token variables (`var(--md-sys-color-*)`, `var(--note-color-*)`, `var(--text-*)`) across components and modals.
-- Animate only explicit GPU-friendly properties (`transform`, `opacity`, `background-color`, `border-color`, `box-shadow`) with `cubic-bezier(0.22, 1, 0.36, 1)` and respect `prefers-reduced-motion`.
-- Maintain WCAG AA text contrast (`>= 4.5:1`), `UiIcon` vectors, keyboard accessibility, and Escape dismissal on overlays.
-
-### Don't
-- Don't use `transition: all`, uppercase eyebrow labels, decorative non-interactive status pills, or emoji as UI icons.
-- Don't render UI or metadata text smaller than `13px` (`0.8125rem`).
-- Don't trap keyboard focus without Escape handling.
+- **Navigation:** Keep search prominent in the signed-in header. The guest header stays transparent until scrolling. Desktop navigation switches between an icon rail and an expanded sidebar; on mobile, move theme controls to the drawer and trap focus until dismissal.
+- **Stream:** Keep anchored cards mounted when the grid changes. Place each card in the shortest column, breaking ties left to right. Use compact spacing on narrow streams and a centered column in list mode.
+- **Cards:** Lead with images, then Markdown, checklists and file links. Reserve space beside the pin only while it is present. Keep status and timestamps plain. Reveal actions on hover and focus; keep them visible on touch. Long press starts selection.
+- **Editing:** Keep the composer centered. Save non-empty drafts on dismissal and retain them on failure. The note dialog opens in Markdown edit mode; Trash and public views are read-only. Prefer a full-screen dialog on small screens.
+- **Overlays:** Use the shared [action menu](web/src/components/ActionMenu.vue) and [popover positioning](web/src/composables/usePopoverPosition.ts). Keep touch targets at least 40px, expose selected colors with `aria-pressed`, and restore focus to the trigger. Escape closes the innermost overlay first, never the editor underneath it.
+- **Feedback:** Give Undo notifications more time than ordinary confirmations. Use `UiIcon` vectors, not emoji or decorative status pills. Animate only named properties and respect reduced motion.
