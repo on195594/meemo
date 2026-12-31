@@ -9,8 +9,11 @@ export function splitTitle(content: string): { title: string; body: string } {
 
 export function joinTitle(title: string, body: string): string {
   const t = title.replace(/\s*\n\s*/g, ' ').trim();
-  // Drop blank lines and trailing space only; leading indentation is Markdown (e.g. code blocks).
-  const b = body.replace(/^(?:[ \t]*\r?\n)+/, '').trimEnd();
-  if (!t) return b.trim(); // the store trims untitled content on save anyway
-  return b ? `# ${t}\n\n${b}` : `# ${t}`;
+  if (!t) return body;
+  return body ? `# ${t}\n\n${body}` : `# ${t}`;
+}
+
+// Only creation normalizes outer whitespace; edits must keep Markdown indentation and newlines.
+export function composeNewNote(title: string, body: string): string {
+  return joinTitle(title, body.replace(/^(?:[ \t]*\r?\n)+/, '')).trim();
 }

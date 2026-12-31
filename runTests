@@ -1,53 +1,24 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-set -eu
-
-run_mocha() {
-    if [ "$#" -gt 0 ]; then
-        ./node_modules/.bin/mocha --exit --timeout 10000 "$@"
-    else
-        ./node_modules/.bin/mocha --exit --timeout 10000 src/test/*-test.js
-    fi
-}
-
-if [ -n "${MEEMO_TEST_MONGODB_URL:-}" ]; then
-    case "${MEEMO_TEST_MONGODB_URL}" in
-        *test*)
-            export MONGODB_URL="${MEEMO_TEST_MONGODB_URL}"
-            run_mocha "$@"
-            exit 0
-            ;;
-        *)
-            echo "Refusing MEEMO_TEST_MONGODB_URL without 'test' in URI to protect non-test databases." >&2
-            exit 1
-            ;;
-    esac
-fi
-
-TEST_RUN_ID="${MEEMO_TEST_RUN_ID:-$$}"
-CONTAINER_NAME="mongo-server-meemo-test-${TEST_RUN_ID}-$$"
-
+export MEEMO_TEST_RUN_ID
+MEEMO_TEST_RUN_ID=$(node -p "crypto.randomBytes(16).toString('hex')")
+work=$(mktemp -d "${TMPDIR:-/tmp}/meemo-tests.XXXXXXXX")
+container=
 cleanup() {
-    docker rm --force --volumes "${CONTAINER_NAME}" >/dev/null 2>&1 || true
+    if [[ -n $container ]]; then docker rm -fv "$container" >/dev/null; fi
+    rm -rf "$work"
 }
 trap cleanup EXIT
 
-docker rm --force --volumes "${CONTAINER_NAME}" >/dev/null 2>&1 || true
-
-echo "Starting ${CONTAINER_NAME}..."
-docker run --name "${CONTAINER_NAME}" -d mongo:8
-
-echo "Waiting for MongoDB server to be ready..."
-while ! docker exec "${CONTAINER_NAME}" mongosh --quiet --eval 'db.adminCommand("ping")' >/dev/null 2>&1; do
-    sleep 1
-done
-
-export MONGODB_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "${CONTAINER_NAME}")
-while [ -z "${MONGODB_IP:-}" ]; do
-    sleep 1
-    MONGODB_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "${CONTAINER_NAME}")
-done
-
-export MONGODB_URL="mongodb://${MONGODB_IP}:27017/meemo"
-
-run_mocha "$@"
+if [[ -z ${MEEMO_TEST_MONGODB_URL:-} ]]; then
+    container=$(docker run -d --name "meemo-test-$MEEMO_TEST_RUN_ID" mongo:8)
+    ip=$(docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' "$container")
+    export MEEMO_TEST_MONGODB_URL="mongodb://${ip:?}:27017/meemo_test"
+fi
+export MEEMO_TEST_TARGET
+MEEMO_TEST_TARGET=$(node src/test/target.ts)
+export MONGODB_URL="$MEEMO_TEST_TARGET" ATTACHMENT_DIR="$work/storage" TMPDIR="$work" NODE_ENV=test
+unset SESSION_SECRET APP_ORIGIN
+if [[ $# == 0 ]]; then set -- src/test/*-test.ts src/test/unit/*-test.ts; fi
+./node_modules/.bin/mocha --fail-zero --exit --timeout 15000 "$@"

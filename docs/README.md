@@ -13,11 +13,11 @@
 - [Deployment and releases](RELEASE_CHECKLIST.md): routine Meemo-only deployment, rollback, and RC release workflow.
 - [Nginx reference](nginx-reverse-proxy.conf): sample TLS, compression, and static-caching reverse proxy configuration.
 
-## Proposals
+## Design record
 
-- [Refactoring plan (中文)](REFACTOR_PLAN.md): one full TypeScript backend cutover, Vue view boundaries, MongoDB instance isolation, and acceptance checks. Not the current deployment contract.
+- [Refactoring plan (中文)](REFACTOR_PLAN.md): one full TypeScript backend cutover, Vue view boundaries, MongoDB instance isolation, and acceptance checks. Not a deployment instruction.
 
 ## Repository maintenance
 
-- Root scripts (`app.js`, `start.sh`, `deploy.sh`, `runTests`, `localdevelopment`) are intentional runtime/ops entry points.
+- Root scripts (`app.ts`, `start.sh`, `deploy.sh`, `runTests`, `localdevelopment`) are intentional runtime/ops entry points.
 - Remove unused code only after verifying runtime, test, script, and build callers. Keep documentation and links synchronized when behavior changes.

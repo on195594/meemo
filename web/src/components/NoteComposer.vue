@@ -152,7 +152,7 @@ import { ref, computed, watch, nextTick, onMounted, onUnmounted, getCurrentInsta
 import UiIcon from './UiIcon.vue';
 import NoteColorPopover from './NoteColorPopover.vue';
 import { api, type AttachmentDescriptor, type NoteColor } from '../api/client';
-import { joinTitle } from '../utils/noteTitle';
+import { composeNewNote } from '../utils/noteTitle';
 import { isImageAttachment } from '../utils/markdown';
 import { createDraftScheduler, loadDraft } from '../utils/drafts';
 import { shrinkImage } from '../utils/image';
@@ -390,7 +390,7 @@ function removeAttachment(index: number) {
 }
 
 async function handleSubmit() {
-  const trimmed = joinTitle(title.value, content.value);
+  const trimmed = composeNewNote(title.value, content.value);
   if (!trimmed || isSaving.value || isUploading.value) return;
 
   isSaving.value = true;

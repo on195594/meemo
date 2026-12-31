@@ -1,5 +1,6 @@
 import { ref, shallowRef, computed } from 'vue';
 import { api, type Thing, type AttachmentDescriptor, type NoteColor } from '../api/client';
+import { buildNoteUpdate, mergeNoteUpdate, type NoteChanges } from '../domain/noteMutation';
 
 // Module-level singleton state so App.vue header and NotesView share the same notes & search state
 const things = shallowRef<Thing[]>([]);
@@ -55,32 +56,6 @@ const activeFilter = computed(() => {
   }
   return searchQuery.value.trim() || null;
 });
-
-const MERGE_FIELDS = ['content', 'attachments', 'public', 'shared', 'archived', 'sticky', 'color'] as const;
-type MergeField = typeof MERGE_FIELDS[number];
-
-function fieldValue(thing: Record<string, any>, field: MergeField): unknown {
-  if (field === 'content') return (thing.content || '').trim();
-  if (field === 'attachments') return thing.attachments || [];
-  if (field === 'color') return thing.color || 'default';
-  return !!thing[field];
-}
-
-// Field-level three-way merge of a full PUT body; null when both sides changed the same field differently.
-function mergeUpdate(base: Thing, mine: Record<string, any>, theirs: Thing): Record<string, any> | null {
-  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-  const merged: Record<string, any> = { expectedRevision: theirs.revision };
-  for (const field of MERGE_FIELDS) {
-    if (!(field in mine)) continue;
-    const b = fieldValue(base, field);
-    const m = fieldValue(mine, field);
-    const t = fieldValue(theirs, field);
-    if (same(m, b)) merged[field] = t;
-    else if (same(t, b) || same(t, m)) merged[field] = m;
-    else return null;
-  }
-  return merged;
-}
 
 function compareNotes(a: Thing, b: Thing): number {
   if (!!a.sticky !== !!b.sticky) return a.sticky ? -1 : 1;
@@ -225,7 +200,7 @@ export function useNotes() {
 
   async function updateNote(
     id: string,
-    updates: Partial<Thing>,
+    updates: NoteChanges,
     snapshot?: Thing
   ): Promise<NoteMutationResult> {
     const generation = userGeneration;
@@ -236,21 +211,10 @@ export function useNotes() {
       if (!existing) {
         return { success: false, error: 'Note is no longer available', code: 'not_found' };
       }
-      const content = updates.content !== undefined ? updates.content : existing.content;
-      if (!content || !content.trim()) {
+      const payload = buildNoteUpdate(existing, updates);
+      if (!payload.content.trim()) {
         return { success: false, error: 'Content cannot be empty' };
       }
-
-      const payload: any = {
-        content: content.trim(),
-        attachments: updates.attachments !== undefined ? updates.attachments : (existing.attachments || []),
-        public: updates.public !== undefined ? updates.public : (existing.public || false),
-        shared: updates.shared !== undefined ? updates.shared : (existing.shared || false),
-        archived: updates.archived !== undefined ? updates.archived : (existing.archived || false),
-        sticky: updates.sticky !== undefined ? updates.sticky : (existing.sticky || false),
-        expectedRevision: existing.revision,
-      };
-      if (updates.color !== undefined) payload.color = updates.color;
 
       try {
         let res;
@@ -261,14 +225,13 @@ export function useNotes() {
           // Someone else (often the assistant) saved first; retry once if our fields don't overlap theirs.
           const latest = (await api.things.get(id)).thing;
           if (generation !== userGeneration) throw err;
-          // Never auto-merge over an assistant write: our save would clear its trace before the owner saw it.
-          if (latest.assistant) {
+          const merged = mergeNoteUpdate(existing, payload, latest);
+          if (!merged) {
+            if (!latest.assistant) throw err;
             placeNoteInCurrentView(latest);
             throw { code: 'revision_conflict', assistant: latest.assistant.client };
           }
-          const merged = mergeUpdate(existing, payload, latest);
-          if (!merged) throw err;
-          res = await api.things.update(id, merged as typeof payload);
+          res = await api.things.update(id, merged);
         }
         if (generation !== userGeneration) return { success: false, error: 'Session changed' };
         const updated = res.thing;
@@ -334,20 +297,6 @@ export function useNotes() {
     });
   }
 
-  // Full PUT body rebuilt from a server snapshot, so Undo does not depend on list membership.
-  function snapshotPayload(thing: Thing, overrides: { archived?: boolean; sticky?: boolean }) {
-    return {
-      content: thing.content,
-      attachments: thing.attachments || [],
-      public: !!thing.public,
-      shared: !!thing.shared,
-      archived: !!thing.archived,
-      sticky: !!thing.sticky,
-      expectedRevision: thing.revision,
-      ...overrides,
-    };
-  }
-
   // Search matching and ordering belong to the server: update loaded metadata edits in place
   // and refresh search results when content changes or an off-list note may join.
   function placeNoteInCurrentView(thing: Thing) {
@@ -380,12 +329,12 @@ export function useNotes() {
   async function undoDelete(deleted: Thing): Promise<NoteMutationResult> {
     const generation = userGeneration;
     return enqueueNoteMutation(deleted._id, generation, 'Failed to undo', async () => {
-      // Soft delete bumps the revision by exactly one (database/things.js del).
+      // Soft delete bumps the revision by exactly one (database/things.ts del).
       const res = await api.things.restore(deleted._id, deleted.revision + 1);
       if (generation !== userGeneration) return { success: false, error: 'Session changed' };
       let restored = res.thing;
       if (deleted.sticky && !restored.sticky) {
-        const pinned = await api.things.update(restored._id, snapshotPayload(restored, { sticky: true }));
+        const pinned = await api.things.update(restored._id, buildNoteUpdate(restored, { sticky: true }));
         if (generation !== userGeneration) return { success: false, error: 'Session changed' };
         restored = pinned.thing;
       }
@@ -398,7 +347,7 @@ export function useNotes() {
   async function undoArchive(changed: Thing): Promise<NoteMutationResult> {
     const generation = userGeneration;
     return enqueueNoteMutation(changed._id, generation, 'Failed to undo', async () => {
-      const res = await api.things.update(changed._id, snapshotPayload(changed, { archived: !changed.archived }));
+      const res = await api.things.update(changed._id, buildNoteUpdate(changed, { archived: !changed.archived }));
       if (generation !== userGeneration) return { success: false, error: 'Session changed' };
       placeNoteInCurrentView(res.thing);
       return { success: true, thing: res.thing };
@@ -446,7 +395,7 @@ export function useNotes() {
     };
   }
 
-  async function batchUpdateNotes(ids: string[], updates: Partial<Thing>) {
+  async function batchUpdateNotes(ids: string[], updates: NoteChanges) {
     const res = await runBatch(ids, (id) => updateNote(id, updates));
     return {
       success: res.success,

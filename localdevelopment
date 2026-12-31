@@ -22,4 +22,4 @@ export MONGODB_IP=`docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAd
 export MONGODB_URL="mongodb://${MONGODB_IP}:27017/meemo"
 export APP_ORIGIN="http://localhost:3000"
 
-node --trace-warnings app.js
+node --trace-warnings app.ts

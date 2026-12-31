@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import NoteColorPopover from './NoteColorPopover.vue';
-import { NOTE_COLORS } from '../constants/noteColors';
+import { NOTE_COLORS } from '../../../shared/note-colors.ts';
 
 describe('NoteColorPopover', () => {
   it('keeps navigation separate from activation, wraps in four columns, and restores the selected focus on reopen', async () => {
@@ -12,6 +12,9 @@ describe('NoteColorPopover', () => {
     try {
       await wrapper.setProps({ open: true });
       await flushPromises();
+      expect(wrapper.findAll('.color-swatch-btn').map(button => button.attributes('aria-label'))).toEqual([
+        'Default', 'Coral', 'Peach', 'Sand', 'Mint', 'Sage', 'Fog', 'Storm', 'Dusk', 'Blossom', 'Clay', 'Chalk',
+      ]);
       expect(document.activeElement).toBe(wrapper.get('[aria-label="Mint"]').element);
       expect(wrapper.get('[role="group"]').attributes('aria-label')).toBe('Note card color');
       expect(wrapper.get('[aria-label="Default"]').classes()).toContain('is-default');

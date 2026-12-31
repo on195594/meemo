@@ -15,7 +15,7 @@ MCP_ALLOWED_ORIGINS=https://gemini.google.com
 
 - Leave `MCP_REDIRECT_URIS` unset and pass the ISO UTC timestamp explicitly to the container. After the deadline (including restarts), setup closes and ordinary REST remains unaffected.
 - Setup exposes discovery and a 401 MCP challenge, **always rejects** DCR registration, authorization, tokens, revocation, and `/api/mcp/*`, and skips initializing the OAuth repository or note tools.
-- `src/storage/mcp-bootstrap.js` captures only canonical HTTPS `/a/` or `/r/` callbacks on `oauth-redirect.googleusercontent.com`, `oauth-redirect-test.googleusercontent.com`, and `oauth-redirect-sandbox.googleusercontent.com` in private temporary storage (`/tmp/meemo-mcp-bootstrap-*`, dir `0700`, file `0600`, max 10 submissions × 10 URLs × 512 chars, cleared at expiry/restart).
+- `src/storage/mcp-bootstrap.ts` captures only canonical HTTPS `/a/` or `/r/` callbacks on `oauth-redirect.googleusercontent.com`, `oauth-redirect-test.googleusercontent.com`, and `oauth-redirect-sandbox.googleusercontent.com` in private temporary storage (`/tmp/meemo-mcp-bootstrap-*`, dir `0700`, file `0600`, max 10 submissions × 10 URLs × 512 chars, cleared at expiry/restart).
 - Read `callbacks.json` directly inside the container; never expose it over HTTP or log Google identifiers. Correlate timestamps with the user's connection attempt, review exact callbacks, then remove `MCP_BOOTSTRAP_UNTIL` and set `MCP_ENABLED=true` + `MCP_REDIRECT_URIS`. Full registration accepts up to 10 callbacks and rejects the whole list if any URL is unapproved.
 
 ## Enable deliberately

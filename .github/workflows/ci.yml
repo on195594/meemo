@@ -30,6 +30,8 @@ jobs:
           npm --prefix web ci
       - name: Verify quality baseline
         run: |
+          npm run typecheck
+          npm run test:unit
           npm --prefix web run typecheck
           npm --prefix web test
           npm run build

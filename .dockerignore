@@ -5,6 +5,7 @@
 .env
 .env.*
 .playwright-mcp/
+.pi/
 node_modules/
 web/node_modules/
 public/
@@ -16,6 +17,7 @@ database/
 users.json
 .users.json
 docs/
-scripts/
+scripts/*
+!scripts/gc-attachments.ts
 src/test/
 *.md

@@ -1,6 +1,6 @@
 # Meemo 重构方案：后端一次性切换 TypeScript，保留 Vue 3 与 MongoDB
 
-**状态：待实施。** 行为基线 `2c5610b`。本方案定义任务、依赖与验收；[AGENTS.md](../AGENTS.md) 定义长任务执行和恢复规则。本文不是开工或上线指令，不替代[当前架构](ARCHITECTURE.md)或[生产操作手册](BACKUP_RESTORE.md)。
+**状态：TypeScript 切换设计与验收记录。** 行为基线 `2c5610b`。本方案定义任务、依赖与验收；[AGENTS.md](../AGENTS.md) 定义长任务执行和恢复规则。本文不是开工或上线指令，不替代[当前架构](ARCHITECTURE.md)或[生产操作手册](BACKUP_RESTORE.md)。
 
 ## 1. 决策与范围
 

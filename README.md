@@ -60,7 +60,7 @@ Meemo supports optional, default-disabled MCP v2 + OAuth 2.1 access managed unde
 
 ## Development
 
-Requirements: Node.js 24+, npm, and Docker.
+Requirements: Node.js 24.2+ (native TypeScript and `import.meta.main`), npm, and Docker.
 
 ```sh
 npm ci
@@ -70,8 +70,8 @@ npm run build
 ```
 
 - `npm run build` compiles `web/` into `web/dist/` and copies into `public/` (`npm run build:web` updates only `web/dist/`).
-- Run `npm test` for Mocha backend/Mongo tests (starts a temporary `mongo:8` container unless `MEEMO_TEST_MONGODB_URL` containing `test` is set), `npm --prefix web test` for Vitest frontend tests, or targeted checks in [Contribution guide](CONTRIBUTING.md#validation).
-- To run Node against an external MongoDB instance, use `npm start`.
+- `npm run typecheck` checks the whole backend, scripts and tests without emitting JavaScript. `npm run test:unit` runs pure Mocha tests without Docker or MongoDB. Run `npm test` for the full suite in a disposable `mongo:8` container, and `npm --prefix web test` for Vitest. See [targeted checks and test isolation](CONTRIBUTING.md#validation).
+- To run Node against an external MongoDB instance, set `MONGODB_URL` and use `npm start` (`node app.ts`). To inspect attachment orphans, use `node scripts/gc-attachments.ts --dry-run` with the matching `MONGODB_URL` and `ATTACHMENT_DIR`. This does not remove files.
 
 ## Production deployment
 
@@ -81,12 +81,13 @@ Production uses an independently operated shared MongoDB instance and updates on
 
 | Path | Contents |
 | --- | --- |
-| `app.js`, `src/lifecycle.js` | Runtime startup (`startServer`), MongoDB pool lifecycle, graceful shutdown |
+| `app.ts`, `src/lifecycle.ts` | Runtime startup (`startServer`), MongoDB pool lifecycle, graceful shutdown |
+| `shared/`, `src/note-content.ts` | Shared colors/tag syntax; server-only Markdown scanning, derivation and rich content |
 | `src/http/` | Express app, sessions, uploads, REST routes, Zod validation, optional MCP v2 + OAuth 2.1 handlers |
-| `src/services/` | Domain logic (auth, notes, search, attachments, sharing, RSS, settings, health, import/export, MCP) |
+| `src/services/` | Domain logic (auth, notes, search, attachments, sharing, RSS, health, import/export, MCP) |
 | `src/database/` | MongoDB persistence (`things`, `settings`, `users`, `mcp_*`) |
 | `src/storage/` | Filesystem attachments and temporary MCP setup callback storage |
-| `src/users.js` | User account operations and bcrypt hashing |
+| `src/users.ts` | User account operations and bcrypt hashing |
 | `scripts/` | Frontend build, orphan attachment GC, Compose integration verification |
 | `src/test/` | Mocha backend tests |
 | `web/` | Vue 3 + Vite + TypeScript frontend (`web/src/api/types.ts` for HTTP DTOs) and Vitest tests |

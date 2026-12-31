@@ -1,16 +1,6 @@
-export type NoteColor =
-  | 'default'
-  | 'coral'
-  | 'peach'
-  | 'sand'
-  | 'mint'
-  | 'sage'
-  | 'fog'
-  | 'storm'
-  | 'dusk'
-  | 'blossom'
-  | 'clay'
-  | 'chalk';
+import type { NoteColor } from '../../../shared/note-colors.ts';
+
+export type { NoteColor };
 
 export interface UserProfile {
   id: string;

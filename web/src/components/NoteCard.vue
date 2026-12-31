@@ -194,6 +194,7 @@ import UiIcon from './UiIcon.vue';
 import ActionMenu from './ActionMenu.vue';
 import NoteColorPopover from './NoteColorPopover.vue';
 import type { Thing, AttachmentDescriptor, NoteColor } from '../api/client';
+import type { NoteChanges } from '../domain/noteMutation';
 import { renderMarkdown, highlightKeyword, toggleTaskItem, stripImageAttachmentReferences } from '../utils/markdown';
 import type { LightboxImage } from './ImageLightbox.vue';
 import { assistantLabel } from '../utils/assistant';
@@ -349,7 +350,7 @@ const props = withDefaults(
     highlightQuery?: string;
     duplicating?: boolean;
     onDuplicate?: (thing: Thing) => Promise<{ success: boolean; error?: string }>;
-    onSaveEdit?: (id: string, updates: Partial<Thing>) => Promise<{ success: boolean; error?: string }>;
+    onSaveEdit?: (id: string, updates: NoteChanges) => Promise<{ success: boolean; error?: string }>;
     onRestore?: (thing: Thing) => void | Promise<void>;
   }>(),
   {

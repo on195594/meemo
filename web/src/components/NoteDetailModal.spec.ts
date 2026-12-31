@@ -225,6 +225,23 @@ describe('NoteDetailModal', () => {
     wrapper.unmount();
   });
 
+  it('does not save an untouched body on Ctrl+S or trim an indentation-only edit', async () => {
+    const thing = note({ content: '    #work\n' });
+    const onSaveEdit = vi.fn().mockResolvedValue({ success: true });
+    const wrapper = mount(NoteDetailModal, { props: { open: true, thing, onSaveEdit } });
+    const body = document.querySelector('.modal-textarea') as HTMLTextAreaElement;
+    body.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true }));
+    await flushPromises();
+    expect(onSaveEdit).not.toHaveBeenCalled();
+
+    body.value = '        #work\n';
+    body.dispatchEvent(new Event('input'));
+    body.dispatchEvent(new Event('blur'));
+    await flushPromises();
+    expect(onSaveEdit).toHaveBeenCalledWith('note-1', { content: '        #work\n' }, thing);
+    wrapper.unmount();
+  });
+
   it('preserves a trailing newline while the user pauses typing', async () => {
     vi.useFakeTimers();
     const onSaveEdit = vi.fn().mockImplementation(async (_id, updates) => ({ success: true, thing: note({ ...updates }) }));

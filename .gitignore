@@ -11,3 +11,4 @@ users.json
 .env.*
 !.env.example
 .playwright-mcp/
+/.pi/

@@ -19,9 +19,11 @@ vi.mock('../api/client', () => ({
 import { resetNotesState, useNotes } from './useNotes';
 import type { Thing } from '../api/client';
 
-function note(id: string, overrides: Record<string, unknown> = {}): Thing {
+function note(id: string, overrides: Partial<Thing> = {}): Thing {
   return {
     _id: id,
+    ownerId: 'owner',
+    richContent: '',
     content: `note ${id}`,
     attachments: [],
     tags: [],
@@ -33,7 +35,7 @@ function note(id: string, overrides: Record<string, unknown> = {}): Thing {
     modifiedAt: 1,
     revision: 1,
     ...overrides,
-  } as unknown as Thing;
+  };
 }
 
 function deferred<T>() {
@@ -574,9 +576,35 @@ describe('useNotes behavior', () => {
     expect(apiMock.delete).not.toHaveBeenCalled();
   });
 
-  it('updates content and public state', async () => {
+  it.each(['', ' \n\t'])('rejects an explicitly blank edit rather than sending the old content (%j)', async (content) => {
+    const store = useNotes();
+    store.things.value = [note('one')];
+    expect(await store.updateNote('one', { content })).toEqual({ success: false, error: 'Content cannot be empty' });
+    expect(apiMock.update).not.toHaveBeenCalled();
+  });
+
+  it('sends the original Markdown on pin, color, archive and undo', async () => {
+    const original = note('one', { content: '    #work\n' });
+    const pinned = { ...original, sticky: true, revision: 2 };
+    const tinted: Thing = { ...pinned, color: 'mint', revision: 3 };
+    const archived = { ...tinted, archived: true, revision: 4 };
+    const store = useNotes();
+    store.things.value = [original];
+    apiMock.update.mockResolvedValueOnce({ thing: pinned }).mockResolvedValueOnce({ thing: tinted })
+      .mockResolvedValueOnce({ thing: archived }).mockResolvedValueOnce({ thing: { ...tinted, revision: 5 } });
+
+    await store.toggleSticky(original);
+    await store.updateNote('one', { color: 'mint' });
+    await store.toggleArchive(tinted);
+    await store.undoArchive(archived);
+
+    expect(apiMock.update).toHaveBeenCalledTimes(4);
+    for (const [, payload] of apiMock.update.mock.calls) expect(payload.content).toBe('    #work\n');
+  });
+
+  it('updates content and public state without trimming the edit', async () => {
     const original = note('one');
-    const updated = note('one', { content: 'edited', public: true, modifiedAt: 2 });
+    const updated = note('one', { content: ' edited ', public: true, modifiedAt: 2 });
     apiMock.list.mockResolvedValue({ things: [original] });
     apiMock.update.mockResolvedValue({ thing: updated });
     const store = useNotes();
@@ -585,7 +613,7 @@ describe('useNotes behavior', () => {
     await store.updateNote('one', { content: ' edited ', public: true });
 
     expect(apiMock.update).toHaveBeenCalledWith('one', expect.objectContaining({
-      content: 'edited',
+      content: ' edited ',
       public: true,
     }));
     expect(store.things.value).toEqual([updated]);
@@ -685,7 +713,7 @@ describe('useNotes behavior', () => {
   it('does not auto-merge over an assistant write and shows its trace instead', async () => {
     apiMock.list.mockResolvedValue({ things: [note('one')] });
     apiMock.update.mockRejectedValue({ code: 'revision_conflict', message: 'stale revision' });
-    const assistant = { action: 'update', client: 'Gemini', at: 2, previous: { content: 'note one' } };
+    const assistant: Thing['assistant'] = { action: 'update', client: 'Gemini', at: 2, previous: { content: 'note one' } };
     apiMock.get.mockResolvedValue({ thing: note('one', { content: 'assistant rewrite', revision: 2, assistant }) });
     const store = useNotes();
     await store.fetchNotes();

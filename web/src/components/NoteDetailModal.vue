@@ -214,6 +214,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch, nextTick, onUnmounted, getCurrentInstance } from 'vue';
 import type { Thing, AttachmentDescriptor, NoteColor } from '../api/client';
+import type { NoteChanges } from '../domain/noteMutation';
 import { useModalLayer } from '../composables/useModalLayer';
 import { renderMarkdown, stripImageAttachmentReferences } from '../utils/markdown';
 import type { LightboxImage } from './ImageLightbox.vue';
@@ -234,7 +235,7 @@ const props = withDefaults(
     busy?: boolean;
     duplicating?: boolean;
     onDuplicate?: (thing: Thing) => Promise<{ success: boolean; error?: string }>;
-    onSaveEdit?: (id: string, updates: Partial<Thing>, snapshot?: Thing) => Promise<{ success: boolean; thing?: Thing; error?: string; retryable?: boolean }>;
+    onSaveEdit?: (id: string, updates: NoteChanges, snapshot?: Thing) => Promise<{ success: boolean; thing?: Thing; error?: string; retryable?: boolean }>;
     // Signed-in user ID; when set, unsaved edits are kept on this device.
     draftScope?: string;
     externalError?: string | null;
@@ -275,7 +276,6 @@ const currentNote = ref<Thing>({
 // Keep-style editing: the leading `# ` line is edited as a separate title field.
 const titleDraft = ref('');
 const bodyDraft = ref('');
-const editDraft = computed(() => joinTitle(titleDraft.value, bodyDraft.value));
 // Field values as last loaded from the server; any difference from them is an unsaved edit.
 const baseline = reactive({ title: '', body: '' });
 const draftSnapshot = ref<Thing>({ ...currentNote.value });
@@ -334,6 +334,10 @@ const hasUnsavedChanges = computed(() => {
   if (!props.canEdit || !currentNote.value) return false;
   return titleDraft.value !== baseline.title || bodyDraft.value !== baseline.body;
 });
+
+const editDraft = computed(() => hasUnsavedChanges.value
+  ? joinTitle(titleDraft.value, bodyDraft.value)
+  : currentNote.value.content);
 
 // Unsaved edits survive a closed tab or expired session on this device.
 const noteDraftKey = computed(() => (props.draftScope && currentNote.value._id ? `note:${props.draftScope}:${currentNote.value._id}` : null));
@@ -455,13 +459,14 @@ async function saveContent(manual = true): Promise<boolean> {
     autoSaveRetryCount = 0;
   }
 
-  const trimmed = editDraft.value.trim();
-  if (!trimmed) {
+  if (!hasUnsavedChanges.value) return true;
+  const content = editDraft.value;
+  if (!content.trim()) {
     actionError.value = 'Note content cannot be empty';
     return false;
   }
 
-  if (trimmed === (currentNote.value.content || '')) {
+  if (content === currentNote.value.content) {
     draftSnapshot.value = { ...currentNote.value };
     baseline.title = titleDraft.value;
     baseline.body = bodyDraft.value;
@@ -476,11 +481,11 @@ async function saveContent(manual = true): Promise<boolean> {
 
     try {
       if (!props.onSaveEdit) return true;
-      const result = await props.onSaveEdit(currentNote.value._id, { content: trimmed }, draftSnapshot.value);
+      const result = await props.onSaveEdit(currentNote.value._id, { content }, draftSnapshot.value);
       if (result.success) {
         autoSaveRetryCount = 0;
         if (result.thing) currentNote.value = { ...result.thing };
-        else currentNote.value.content = trimmed;
+        else currentNote.value.content = content;
         draftSnapshot.value = { ...currentNote.value };
         if (saveGeneration === draftGeneration) {
           baseline.title = titleDraft.value;
@@ -630,10 +635,8 @@ function togglePublic() {
 async function makeCopy() {
   if (!props.canEdit || !props.onDuplicate || props.busy || props.duplicating || isSaving.value) return;
   actionError.value = null;
-  const content = titleDraft.value === baseline.title && bodyDraft.value === baseline.body
-    ? currentNote.value.content : editDraft.value;
   try {
-    const result = await props.onDuplicate({ ...currentNote.value, content });
+    const result = await props.onDuplicate({ ...currentNote.value, content: editDraft.value });
     if (!result.success) actionError.value = result.error || 'Could not create copy. Try again.';
   } catch (error) {
     actionError.value = error instanceof Error ? error.message : 'Could not create copy. Try again.';

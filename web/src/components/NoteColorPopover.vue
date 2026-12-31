@@ -8,7 +8,7 @@
     :aria-label="label"
   >
     <button
-      v-for="(c, index) in NOTE_COLORS"
+      v-for="(c, index) in NOTE_COLOR_OPTIONS"
       :key="c.key"
       type="button"
       class="color-swatch-btn"
@@ -28,7 +28,7 @@
 <script setup lang="ts">
 import { ref, toRef, watch, nextTick, onUnmounted } from 'vue';
 import type { NoteColor } from '../api/client';
-import { NOTE_COLORS } from '../constants/noteColors';
+import { NOTE_COLOR_OPTIONS } from '../constants/noteColors';
 import { usePopoverPosition } from '../composables/usePopoverPosition';
 
 const props = withDefaults(defineProps<{
@@ -69,7 +69,7 @@ watch(() => props.open, (open) => {
   if (!open) return;
   document.addEventListener('pointerdown', handleOutside);
   document.addEventListener('focusin', handleOutside);
-  const selected = NOTE_COLORS.findIndex(color => color.key === props.color);
+  const selected = NOTE_COLOR_OPTIONS.findIndex(color => color.key === props.color);
   focusColor(selected < 0 ? 0 : selected);
 }, { immediate: true });
 onUnmounted(cleanup);
@@ -89,9 +89,9 @@ function handleKeydown(event: KeyboardEvent, index: number) {
   const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -4, ArrowDown: 4 };
   if (offsets[event.key] === undefined && event.key !== 'Home' && event.key !== 'End') return;
   event.preventDefault();
-  const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? NOTE_COLORS.length - 1
-    : (index + offsets[event.key] + NOTE_COLORS.length) % NOTE_COLORS.length;
-  emit('navigate', NOTE_COLORS[nextIndex].key);
+  const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? NOTE_COLOR_OPTIONS.length - 1
+    : (index + offsets[event.key] + NOTE_COLOR_OPTIONS.length) % NOTE_COLOR_OPTIONS.length;
+  emit('navigate', NOTE_COLOR_OPTIONS[nextIndex].key);
   focusColor(nextIndex);
 }
 defineExpose({ paletteRef });

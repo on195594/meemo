@@ -4,18 +4,18 @@ Instructions for coding agents working in Meemo.
 
 ## Project Overview
 
-Meemo currently uses Node.js/Express, Vue 3 + TypeScript, MongoDB, filesystem attachments, and Docker. The [refactoring plan](docs/REFACTOR_PLAN.md) describes the target, not the running system. A request to review or update the plan is not a request to implement it.
+Meemo uses strict TypeScript on Node.js 24.2+ (native ESM type stripping), Express, Vue 3, MongoDB, filesystem attachments, and Docker. The [cutover plan](docs/REFACTOR_PLAN.md) records the rationale and acceptance criteria; see [Architecture](docs/ARCHITECTURE.md) for the running design.
 
-## Source Map (current checkout; update paths in the cutover)
+## Source Map
 
-- `app.js` & `src/lifecycle.js`: Process lifecycle, MongoDB/HTTP startup, and graceful shutdown.
+- `app.ts` & `src/lifecycle.ts`: Process lifecycle, MongoDB/HTTP startup, and graceful shutdown.
 - `src/http/`: Express routing, input validation, auth middleware, API handlers, and optional MCP v2 protocol/OAuth/tool endpoints.
-- `src/services/`: Domain logic (notes, search, attachments, sharing, import/export, settings, health, auth, and MCP auth/note services).
+- `src/services/`: Domain logic (notes, search, attachments, sharing, import/export, health, auth, and MCP auth/note services).
 - `src/database/`: MongoDB persistence (`things`, `settings`, `users`, `mcp_*`).
 - `src/storage/`: Filesystem attachments and short-lived MCP bootstrap callback storage.
-- `src/users.js`: User accounts and bcrypt password handling.
+- `src/users.ts`: User accounts and bcrypt password handling.
 - `web/`: Vue 3 + TypeScript frontend (`public/` and `web/dist/` are generated build output; do not hand-edit).
-- `web/src/api/`: HTTP types and client. During refactoring, use `web/src/domain/` for pure client decisions and `shared/` only for rules with real consumers on both sides.
+- `web/src/api/`: HTTP types and client. `web/src/domain/`: pure client decisions. `shared/`: dependency-free colors and tag syntax consumed on both sides.
 - `src/test/` & `web/src/`: Backend and frontend test suites.
 - `docs/`: Architecture, assistant, and operational runbooks (see [docs/README.md](docs/README.md)).
 
@@ -24,7 +24,7 @@ Meemo currently uses Node.js/Express, Vue 3 + TypeScript, MongoDB, filesystem at
 1. **Investigate first**: Inspect relevant callers and tests before modifying code.
 2. **Layer separation**: Keep HTTP concerns in `src/http/`, application workflows in `src/services/`, persistence in `src/database/` and files in `src/storage/`. Pure rules do not import those I/O layers.
 3. **One owner per rule**: Reuse the platform and existing libraries (Vue 3, Vue Router, Zod, markdown-it, DOMPurify, focus-trap). Keep business decisions independent of Vue and I/O. Do not rebuild framework features or add speculative layers. Migrate internal callers together; preserve external behavior.
-4. **Language**: Follow the current runtime for unrelated fixes. The refactor replaces the Node entry point, all server code, tests and Node scripts together with strict TypeScript and native ESM. No mixed JS/TS backend, legacy launchers or parallel source trees. Use Promise-first `async`/`await` for async work and follow `.editorconfig`.
+4. **Language**: Use strict TypeScript and native ESM for the entry point, server code, tests and Node scripts. Use explicit `.ts` extensions for relative Node imports, `import type` for types, erasable syntax and Promise-first `async`/`await`. Follow `.editorconfig`. Leave browser service workers and shell entry points native.
 5. **Security & State**: Never weaken auth or validation. Never commit secrets, hashes, or local data. Preserve unrelated user changes.
 6. **Delivery**: Use focused Conventional Commits. For ordinary tasks, verify the requested behavior, commit and push directly to `master`; no PR required. For the refactor, use the workflow below.
 
@@ -38,15 +38,15 @@ Meemo currently uses Node.js/Express, Vue 3 + TypeScript, MongoDB, filesystem at
 
 ## Validation
 
-Use targeted checks while editing; expand for shared contracts, builds and full acceptance. Run scripts only after they exist in the checkout.
+Use targeted checks while editing; expand for shared contracts, builds and full acceptance. Run scripts from the repository root.
 
 - **Docs/rules**: `git diff --check` and relative Markdown links.
-- **Pure logic / server types**: `npm run test:unit` and `npm run typecheck` in the TS candidate.
+- **Pure logic / server types**: `npm run test:unit` and `npm run typecheck`.
 - **Frontend single test**: `npm --prefix web test -- src/path/to/file.spec.ts` (fast)
 - **Frontend types**: `npm --prefix web run typecheck`
 - **Frontend suite / bundle**: `npm --prefix web test` / `npm run build`
-- **Backend / Database / API**: `npm test` or `npm test -- src/test/<file>-test.js` (`.ts` in the candidate). Use disposable test databases and attachment directories only. Before the isolation checks are in place, unset `MEEMO_TEST_MONGODB_URL` and use the runner's temporary MongoDB container; never point destructive suites at an existing database.
-- **Deploy Script Check**: `bash -n deploy.sh && npx --no-install mocha src/test/deploy-test.js` (`.ts` in the candidate).
+- **Backend / Database / API**: Build static assets first (`npm run build`); use `npm test` or `npm test -- src/test/<file>-test.ts`. Keep `MEEMO_TEST_MONGODB_URL` unset for the disposable container. Never bypass `runTests` for destructive suites or point tests at a shared or application database.
+- **Deploy Script Check**: `bash -n deploy.sh && npx --no-install mocha src/test/deploy-test.ts`.
 - **Compose**: `npm run verify:integration` is included in final acceptance of the full refactor or when explicitly requested. First verify a unique disposable project, fresh volumes, isolated ports, test credentials and no production mounts, external services or shared resources. Scope teardown to that project. Otherwise skip heavy Compose for routine work.
 
 ## Deployment

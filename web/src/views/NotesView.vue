@@ -229,6 +229,7 @@ import { useAuth, hasSessionHint } from '../composables/useAuth';
 import { useNotes, getNotesGeneration } from '../composables/useNotes';
 import { useSettings } from '../composables/useSettings';
 import type { Thing, NoteColor } from '../api/client';
+import type { NoteChanges } from '../domain/noteMutation';
 import NotesBatchBar from '../components/NotesBatchBar.vue';
 import NoteComposer from '../components/NoteComposer.vue';
 import NoteCard from '../components/NoteCard.vue';
@@ -509,7 +510,7 @@ const activeModalNote = computed<Thing | null>(() => {
   return things.value.find((t) => t._id === activeModalNoteId.value) || fallbackModalNote.value;
 });
 
-async function saveModalNote(id: string, updates: Partial<Thing>, snapshot?: Thing) {
+async function saveModalNote(id: string, updates: NoteChanges, snapshot?: Thing) {
   modalError.value = null;
   const result = await updateNote(id, updates, snapshot || activeModalNote.value || undefined);
   if (result.success && result.thing) fallbackModalNote.value = result.thing;
