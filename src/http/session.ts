@@ -21,7 +21,6 @@ export interface SessionOptions {
     sessionMaxAgeMs?: number;
     sessionStore?: session.Store;
     sessionMemory?: boolean;
-    touchAfter?: number;
 }
 
 export function resolveSessionMaxAgeMs(options: SessionOptions = {}) {
@@ -42,18 +41,18 @@ export function resolveSessionSecret(options: SessionOptions) {
     return { sessionSecret, isProduction };
 }
 
-export function storeOptions(db: Db, maxAgeMs: number, touchAfter?: number) {
+export function storeOptions(db: Db, maxAgeMs: number) {
     const ttl = Math.max(1, Math.ceil(maxAgeMs / 1000));
     return {
         client: db.client, dbName: db.databaseName, ttl,
-        touchAfter: touchAfter ?? Math.min(DAY_SECONDS, Math.floor(ttl / 2))
+        touchAfter: Math.min(DAY_SECONDS, Math.floor(ttl / 2))
     };
 }
 
 // The store borrows the instance's pool; store.close() would close the caller's client.
 export function sessionStore(options: SessionOptions & { db: Db }) {
     if (options.sessionStore || options.sessionMemory) return options.sessionStore;
-    return MongoStore.create(storeOptions(options.db, resolveSessionMaxAgeMs(options), options.touchAfter));
+    return MongoStore.create(storeOptions(options.db, resolveSessionMaxAgeMs(options)));
 }
 
 export default function createSession(options: SessionOptions & { db: Db }): RequestHandler {

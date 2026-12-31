@@ -12,7 +12,7 @@ import { NOTE_COLORS } from '../../shared/note-colors.ts';
 import { createRepos } from '../database/index.ts';
 import type { Repos } from '../database/index.ts';
 import type { Client, ClientInfo, Grant, Token } from '../database/mcp.ts';
-import createApp from '../http/app.ts';
+import { createApp } from '../http/app.ts';
 import { createLogger } from '../http/middleware/logger.ts';
 import { hash } from '../services/mcp-auth-service.ts';
 import { clearDatabase, connectTestDb, insertThing } from './helpers.ts';

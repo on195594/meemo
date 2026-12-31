@@ -10,7 +10,8 @@ import expect from 'expect.js';
 import type { Db, MongoClient } from 'mongodb';
 import { ConnectionString } from 'mongodb-connection-string-url';
 import request from 'supertest';
-import { createApp, startServer } from '../../app.ts';
+import { startServer } from '../../app.ts';
+import { createApp } from '../http/app.ts';
 import { DatabaseManager, ShutdownManager } from '../lifecycle.ts';
 import { createUsers } from '../users.ts';
 import { clearDatabase, connectTestDb } from './helpers.ts';
@@ -25,7 +26,7 @@ function serverPort(server: http.Server) {
     return addr.port;
 }
 
-describe('Runtime Dependency Injection and Graceful Shutdown (RF-301)', function () {
+describe('Runtime Dependency Injection and Graceful Shutdown', function () {
     this.timeout(20000);
     let dbClient: MongoClient;
     let db: Db;

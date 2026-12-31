@@ -2,7 +2,7 @@ import MarkdownIt from 'markdown-it';
 import type { Env, Token } from 'markdown-it';
 import { extractTagsFromText, MAX_TAG_LENGTH, TAG_TOKEN_RE } from '../shared/tags.ts';
 
-export type Attachment = { identifier: string; fileName?: string; type?: string };
+type Attachment = { identifier: string; fileName?: string; type?: string };
 export type ExternalContent = { url: string; type: string };
 export type NoteContent = { content: string; attachments: Attachment[] };
 type Segment =

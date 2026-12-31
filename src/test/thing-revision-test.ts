@@ -5,12 +5,12 @@ import type { Db, MongoClient } from 'mongodb';
 import request from 'supertest';
 import { createThings } from '../database/things.ts';
 import type { Things } from '../database/things.ts';
-import createApp from '../http/app.ts';
+import { createApp } from '../http/app.ts';
 import { put } from '../services/thing-service.ts';
 import { createUsers } from '../users.ts';
 import { clearDatabase, connectTestDb, insertThing } from './helpers.ts';
 
-describe('Thing revision CAS (M1)', function () {
+describe('Thing revision CAS', function () {
     let client: MongoClient;
     let db: Db;
     let things: Things;

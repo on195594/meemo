@@ -3,6 +3,12 @@ import type { MongoClientOptions } from 'mongodb';
 import type { Things } from '../database/things.ts';
 import { testDatabaseUrl } from './target.ts';
 
+// The same malformed descriptors must fail at both the REST and archive boundaries.
+export const invalidAttachments = [
+    ['bare.txt'],
+    ...['', '.', '..', '../file', 'dir/file', '/file', 'bad\0key'].map(identifier => [{ identifier }])
+];
+
 export function connectTestDb(options?: Pick<MongoClientOptions, 'monitorCommands'>) {
     return MongoClient.connect(testDatabaseUrl(), { monitorCommands: options?.monitorCommands });
 }

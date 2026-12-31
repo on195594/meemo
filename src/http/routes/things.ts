@@ -80,8 +80,6 @@ function handleThingError(error: unknown): never {
     throw error;
 }
 
-export const schemas = { create: createBody, update: updateBody, list: listQuery, id: idParams };
-
 export function registerRoutes(router: Router, auth: RequestHandler, things: Things) {
     router.post('/api/things', auth, validate({ body: createBody }), asyncHandler(async (req, res) => {
         const body: z.infer<typeof createBody> = req.body;

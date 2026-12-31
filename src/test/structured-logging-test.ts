@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import request from 'supertest';
 import type { MongoClient } from 'mongodb';
-import { createApp } from '../../app.ts';
+import { createApp } from '../http/app.ts';
 import { createLogger } from '../http/middleware/logger.ts';
 import type { LogEntry } from '../http/middleware/logger.ts';
 import { connectTestDb } from './helpers.ts';
 
-describe('Structured Logging & Request Context (RF-401)', () => {
+describe('Structured Logging & Request Context', () => {
     let client: MongoClient;
     before(async () => { client = await connectTestDb(); });
     after(async () => { await client?.close(); });
@@ -15,7 +15,7 @@ describe('Structured Logging & Request Context (RF-401)', () => {
     function capture() {
         const logs: LogEntry[] = [];
         const logger = createLogger({ enabled: true, stream: entry => logs.push(entry) });
-        const app = createApp({ db: client.db(), sessionMemory: true, sessionSecret: 'rf-401-secret', logger });
+        const app = createApp({ db: client.db(), sessionMemory: true, sessionSecret: 'logging-test-secret', logger });
         return { app, logs, logger };
     }
 
@@ -46,9 +46,9 @@ describe('Structured Logging & Request Context (RF-401)', () => {
             process.env.DEBUG = '1';
             console.log = (...args) => consoleLogs.push(args.join(' '));
             await request(app).get('/api/health/live?token=secret&password=secret&filter=private-note&email=user@example.com')
-                .set('X-Request-Id', 'rf-714-request').expect(200);
+                .set('X-Request-Id', 'test-request-id').expect(200);
             assert.equal(logs[0].path, '/api/health/live');
-            assert.equal(logs[0].requestId, 'rf-714-request');
+            assert.equal(logs[0].requestId, 'test-request-id');
             assert.doesNotMatch(JSON.stringify([logs, consoleLogs]), /secret|private-note|user@example\.com/);
         } finally {
             if (previousDebug === undefined) delete process.env.DEBUG;

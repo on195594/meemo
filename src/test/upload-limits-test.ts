@@ -5,14 +5,14 @@ import os from 'node:os';
 import request from 'supertest';
 import type { MongoClient } from 'mongodb';
 import { createUsers } from '../users.ts';
-import { createApp } from '../../app.ts';
+import { createApp } from '../http/app.ts';
 import { connectTestDb, clearDatabase } from './helpers.ts';
 import assert from 'node:assert/strict';
 import express from 'express';
 import http from 'node:http';
 import { createUploads } from '../http/uploads.ts';
 
-describe('Upload Limits and Storage Key Hardening (RF-105)', function () {
+describe('Upload Limits and Storage Key Hardening', function () {
     let app: ReturnType<typeof createApp>;
     let dbClient: MongoClient;
     let testAttachmentDir: string;
@@ -129,33 +129,15 @@ describe('Upload Limits and Storage Key Hardening (RF-105)', function () {
         });
     });
 
-    describe('Attachment upload storage key and safe naming', function () {
-        it('generates server-side opaque UUID storage key and does not use original filename in path', function (done) {
-            const pngBuf = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
-            const maliciousFilename = '../../etc/passwd.png';
-
-            authAgent
-                .post('/api/files')
-                .attach('file', pngBuf, maliciousFilename)
-                .expect(201)
-                .end(function (err, res) {
-                    expect(err).to.be(null);
-                    expect(res.body.type).to.equal('image');
-                    // Identifier must be UUID-based
-                    expect(res.body.identifier).to.match(/^[0-9a-f\-]{36}\.png$/i);
-                    // Original filename sanitized for display
-                    expect(res.body.fileName).to.equal('passwd.png');
-
-                    // Check physical file on disk
-                    const storedPath = path.join(testAttachmentDir, uploaderUser.id, res.body.identifier);
-                    expect(fs.existsSync(storedPath)).to.be(true);
-
-                    // Ensure malicious filename does not exist
-                    const badPath = path.join(testAttachmentDir, uploaderUser.id, '..', '..', 'etc', 'passwd.png');
-                    expect(fs.existsSync(badPath)).to.be(false);
-                    done();
-                });
-        });
+    it('stores uploads under opaque UUIDs and sanitizes display names', async () => {
+        const png = Buffer.from('89504e470d0a1a0a0000000d', 'hex');
+        const { body } = await authAgent.post('/api/files').attach('file', png, '../../etc/passwd.png').expect(201);
+        expect(body.type).to.equal('image');
+        expect(body.identifier).to.match(/^[0-9a-f-]{36}\.png$/i);
+        expect(body.fileName).to.equal('passwd.png');
+        const dir = path.join(testAttachmentDir, uploaderUser.id);
+        expect(fs.existsSync(path.join(dir, body.identifier))).to.be(true);
+        expect(fs.existsSync(path.join(dir, '../../etc/passwd.png'))).to.be(false);
     });
 
     describe('Upload limits enforcement', function () {
@@ -222,7 +204,7 @@ describe('Upload Limits and Storage Key Hardening (RF-105)', function () {
             });
 
             it('returns a controlled error for malformed ' + route.name + ' multipart bodies', async function () {
-                const boundary = 'rf710-malformed-boundary';
+                const boundary = 'malformed-boundary';
                 const body = '--' + boundary + '\r\n' +
                     'Content-Disposition: form-data; name="file"; filename="broken.txt"\r\n' +
                     'Content-Type: text/plain\r\n\r\n' +

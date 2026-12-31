@@ -10,12 +10,12 @@ import request from 'supertest';
 import tarStream from 'tar-stream';
 import { createThings, encodeCursor } from '../database/things.ts';
 import type { Things } from '../database/things.ts';
-import createApp from '../http/app.ts';
-import { createExport, importArchive, importUploadedArchive, validateThingsData } from '../services/import-export-service.ts';
+import { createApp } from '../http/app.ts';
+import { createExport, importArchive, importUploadedArchive } from '../services/import-export-service.ts';
 import { createStorage } from '../storage/local-storage.ts';
 import type { Storage } from '../storage/local-storage.ts';
 import { createUsers } from '../users.ts';
-import { clearDatabase, connectTestDb, insertThing } from './helpers.ts';
+import { clearDatabase, connectTestDb, insertThing, invalidAttachments } from './helpers.ts';
 
 type Entry = { header: tarStream.Headers; content: string };
 
@@ -34,7 +34,7 @@ function attachmentEntry(identifier: string, content: string): Entry {
     return { header: { name: 'attachments/' + identifier }, content };
 }
 
-describe('Import Safety and Consistency (RF-106)', function () {
+describe('Import Safety and Consistency', function () {
     let client: MongoClient;
     let things: Things;
     let storage: Storage;
@@ -81,44 +81,6 @@ describe('Import Safety and Consistency (RF-106)', function () {
         }
     }
 
-    describe('Schema validation (validateThingsData)', function () {
-        it('rejects null or non-object', () => {
-            for (const data of [null, 'string', []]) assert.equal(typeof validateThingsData(data), 'string');
-        });
-
-        it('rejects missing things array', () => {
-            for (const data of [{}, { things: 'not-array' }]) assert.match(validateThingsData(data) ?? '', /must have a "things" array/);
-        });
-
-        it('rejects non-object thing entry', () => {
-            assert.match(validateThingsData({ things: ['string-thing'] }) ?? '', /must be an object/);
-        });
-
-        it('rejects thing missing string content', () => {
-            for (const row of [{}, { content: 123 }]) assert.match(validateThingsData({ things: [row] }) ?? '', /must have a string content/);
-        });
-
-        it('rejects unsupported note colors without writing partial data', async () => {
-            const rows = [{ content: 'valid color', color: 'mint' }, { content: 'bad color', color: 'red' }];
-            assert.match(validateThingsData({ things: rows }) ?? '', /invalid color/);
-            const before = await count();
-            await assert.rejects(importEntries(testUserId, [thingsJson(rows)]), /invalid color/);
-            assert.equal(await count(), before);
-        });
-
-        it('accepts valid empty and non-empty things array', () => {
-            assert.equal(validateThingsData({ things: [] }), null);
-            assert.equal(validateThingsData({ things: [{ content: 'minimal' }] }), null);
-            assert.equal(validateThingsData({ things: [{
-                content: '# Hello world', createdAt: Date.now(), modifiedAt: Date.now(), color: 'mint',
-                attachments: [
-                    { identifier: 'safe-file.png', fileName: 'safe-file.png', type: 'image/png' },
-                    { identifier: 'legacy.bin', fileName: null, type: null }
-                ]
-            }] }), null);
-        });
-    });
-
     describe('Archive security and entry enforcement', function () {
         async function rejectUpload(entries: Entry[], reason: RegExp) {
             const archive = await makeTarBuffer(entries);
@@ -149,8 +111,18 @@ describe('Import Safety and Consistency (RF-106)', function () {
             await rejectUpload([{ header: { name: 'things.json' }, content: '{ invalid json' }], /not valid JSON/);
         });
 
-        it('rejects archive with invalid schema', async () => {
-            await rejectUpload([thingsJson([{ content: 999 }])], /Schema validation failed/);
+        it('rejects malformed archives before writing even the valid rows', async () => {
+            for (const data of [null, 'string', [], {}, { things: 'not-array' }]) {
+                await rejectUpload([{ header: { name: 'things.json' }, content: JSON.stringify(data) }], /Schema validation failed/);
+            }
+            const valid = { content: 'valid', color: 'mint' };
+            for (const invalid of [
+                'string-thing', {}, { content: 123 }, { content: 'note', color: 'red' },
+                ...invalidAttachments.map(attachments => ({ content: 'note', attachments }))
+            ]) {
+                await rejectUpload([thingsJson([valid, invalid])], /Schema validation failed/);
+            }
+            assert.equal(await count(), 0);
         });
 
         it('rejects attachment manifest mismatches before database writes', async () => {
@@ -183,6 +155,17 @@ describe('Import Safety and Consistency (RF-106)', function () {
     describe('Atomic rollback and successful import', function () {
         afterEach(async () => {
             await client.db().collection('things').deleteMany({});
+        });
+
+        it('accepts empty archives, minimal notes and nullable attachment metadata', async () => {
+            assert.equal((await importEntries(testUserId, [thingsJson([])])).imported, 0);
+            const identifier = '报告.pdf';
+            const result = await importEntries(testUserId, [
+                thingsJson([{ content: 'minimal' }, { content: 'with file', attachments: [{ identifier, fileName: null, type: null }] }]),
+                attachmentEntry(identifier, 'document')
+            ]);
+            assert.equal(result.imported, 2);
+            assert.equal(fs.readFileSync(path.join(storage.userDirectory(testUserId), identifier), 'utf8'), 'document');
         });
 
         it('round-trips one shared attachment without exporting orphan storage files', async () => {
@@ -361,6 +344,7 @@ describe('Import Safety and Consistency (RF-106)', function () {
             const failingThings: Things = {
                 ...things,
                 async purgeImported(userId, ids) {
+                    assert.equal(userId, testUserId);
                     deletedIds = ids.slice();
                     throw rollbackError;
                 }

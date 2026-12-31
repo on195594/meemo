@@ -10,8 +10,6 @@ import { resolveSessionSecret, sessionStore } from './src/http/session.ts';
 import { DatabaseManager, ShutdownManager } from './src/lifecycle.ts';
 import type { DatabaseOptions } from './src/lifecycle.ts';
 
-export { createApp };
-
 type ServerOptions = DatabaseOptions & Omit<AppOptions, 'db' | 'repos' | 'shutdownManager'> & {
     port?: number;
     bindAddress?: string;

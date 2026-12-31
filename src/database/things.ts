@@ -1,14 +1,12 @@
 import { MongoServerError, ObjectId } from 'mongodb';
 import type {
-    AnyBulkWriteOperation, Collection, CreateIndexesOptions, Db, Document, Filter,
+    Collection, CreateIndexesOptions, Db, Document, Filter,
     IndexSpecification, SortDirection, WithId
 } from 'mongodb';
 import type { NoteColor } from '../../shared/note-colors.ts';
 import { normalizeNoteColor } from '../note-colors.ts';
 import type { ExternalContent, NoteContent } from '../note-content.ts';
 import type { ListQuery } from '../services/search-service.ts';
-
-export type { Attachment, ExternalContent } from '../note-content.ts';
 
 export type AssistantFields = { content: string; color: NoteColor; archived: boolean; sticky: boolean };
 export type AssistantMarker = {
@@ -19,7 +17,7 @@ export type AssistantMarker = {
 };
 
 type Fields = NoteContent & { tags: string[]; externalContent: ExternalContent[]; color?: string };
-export type ImportedThing = Fields & { _id?: ObjectId; createdAt: number; modifiedAt: number };
+type ImportedThing = Fields & { _id?: ObjectId; createdAt: number; modifiedAt: number };
 type Visibility = { public: boolean; shared: boolean; archived: boolean; sticky: boolean };
 type StoredThing = Fields & Visibility & {
     ownerId: string;
@@ -32,8 +30,6 @@ type StoredThing = Fields & Visibility & {
 type Change = Fields & Visibility & { expectedRevision: number; assistant?: AssistantMarker };
 type Snapshot = WithId<Pick<StoredThing, 'content' | 'revision'>>;
 type Summary = WithId<Pick<StoredThing, 'revision' | 'modifiedAt'> & { summary: string; content?: string }>;
-
-const REINDEX_BATCH_SIZE = 500;
 
 function codedError(code: string, message: string) {
     return Object.assign(new Error(message), { code });
@@ -379,34 +375,8 @@ export function createThings(db: Db) {
         await collection.deleteMany({ _id: { $in: ids.map(objectId) }, ownerId, revision: 1 });
     }
 
-    async function reindexTags(deriveTags: (note: NoteContent) => string[]) {
-        const cursor = collection.find(
-            { content: { $regex: '[#\uff03]' } },
-            { projection: { _id: 1, content: 1, tags: 1, attachments: 1, revision: 1 } }
-        );
-        let ops: AnyBulkWriteOperation<StoredThing>[] = [];
-        let updated = 0;
-        for await (const doc of cursor) {
-            const current = Array.isArray(doc.tags) ? doc.tags : [];
-            const tags = deriveTags({ content: doc.content, attachments: doc.attachments ?? [] });
-            if (current.length === tags.length && current.every((tag, i) => tag === tags[i])) continue;
-            ops.push({
-                updateOne: {
-                    filter: { _id: doc._id, content: doc.content, revision: doc.revision },
-                    update: { $set: { tags } }
-                }
-            });
-            if (ops.length >= REINDEX_BATCH_SIZE) {
-                updated += (await collection.bulkWrite(ops, { ordered: false })).modifiedCount;
-                ops = [];
-            }
-        }
-        if (ops.length) updated += (await collection.bulkWrite(ops, { ordered: false })).modifiedCount;
-        return updated;
-    }
-
     return {
-        ensureIndexes, getAll, getExportRows, getTagUsage, reindexTags, getSummaries, getSnapshot, getSnapshots,
+        ensureIndexes, getAll, getExportRows, getTagUsage, getSummaries, getSnapshot, getSnapshots,
         get, getById, getAttachmentTarget, attachmentReferences, hasReference, getDeleteTarget,
         add, insertManyFull, put, del, restore, purgeImported
     };

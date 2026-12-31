@@ -36,7 +36,3 @@ export function put(things: Things, ownerId: string, id: string, note: ReplaceNo
         shared, archived, sticky, expectedRevision, assistant: assistant?.marker
     });
 }
-
-export function reindexTags(things: Things) {
-    return things.reindexTags(note => deriveContentFields(note).tags);
-}

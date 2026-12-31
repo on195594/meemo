@@ -10,7 +10,7 @@ import { add, put, getAll } from '../services/thing-service.ts';
 import { searchNotes } from '../services/mcp-note-service.ts';
 import { clearDatabase, connectTestDb } from './helpers.ts';
 
-describe('MongoDB $text Full-Text Index and Search (Task 3)', function () {
+describe('MongoDB $text Full-Text Index and Search', function () {
     let dbClient: MongoClient;
     let db: Db;
     let databaseThings: Things;

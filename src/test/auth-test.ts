@@ -5,7 +5,7 @@ import type { Users } from '../users.ts';
 import request from 'supertest';
 import session from 'express-session';
 import type { Collection, Db, MongoClient } from 'mongodb';
-import { createApp } from '../../app.ts';
+import { createApp } from '../http/app.ts';
 import { resolveSessionMaxAgeMs, storeOptions } from '../http/session.ts';
 import type { SessionOptions } from '../http/session.ts';
 import * as helpers from './helpers.ts';
@@ -18,7 +18,7 @@ function sessionCookie(response: request.Response): string {
     return cookie;
 }
 
-describe('Authentication & Registration Policy (RF-101)', function () {
+describe('Authentication & Registration Policy', function () {
     let app: ReturnType<typeof createApp>;
     let dbClient: MongoClient;
     let db: Db;
@@ -55,198 +55,45 @@ describe('Authentication & Registration Policy (RF-101)', function () {
         }
     });
 
-    describe('POST /api/register validation', function () {
-        beforeEach(async function () {
+    describe('POST /api/register', () => {
+        const account = {
+            username: 'Alice_User-1', password: 'password123', email: 'alice@example.com', displayName: 'Alice'
+        };
+        const register = (body: object) => request(app).post('/api/register').send(body);
+
+        beforeEach(async () => {
             process.env.REGISTRATION_MODE = 'open';
             await resetUsers();
         });
 
-        it('rejects missing fields with 400', function (done) {
-            request(app)
-                .post('/api/register')
-                .send({ username: 'validuser' })
-                .expect(400)
-                .end(function (err, res) {
-                    expect(err).to.be(null);
-                    expect(res.body.message).to.contain('missing username, password, email or displayName');
-                    done();
-                });
+        for (const [name, body, message] of [
+            ['missing fields', { username: 'validuser' }, /missing username, password, email or displayName/],
+            ['invalid username', { ...account, username: 'user/name..invalid' }, /username must be 3-32 characters/],
+            ['short username', { ...account, username: 'ab' }, /username must be 3-32 characters/],
+            ['short password', { ...account, password: 'short' }, /password must be between 8 and 128 characters/],
+            ['invalid email', { ...account, email: 'notanemail' }, /invalid email address/],
+            ['blank display name', { ...account, displayName: '   ' }, /displayName must be between 1 and 64 characters/]
+        ] as const) {
+            it('rejects ' + name, async () => {
+                const res = await register(body).expect(400);
+                assert.match(res.body.message, message);
+            });
+        }
+
+        it('normalizes usernames and rejects a duplicate even with a different email', async () => {
+            await register(account).expect(201);
+            const username = account.username.toLowerCase();
+            assert.equal((await users.resolveUser(username)).username, username);
+            await register({ ...account, username, email: 'another@example.com' }).expect(409);
         });
 
-        it('rejects username with invalid characters with 400', function (done) {
-            request(app)
-                .post('/api/register')
-                .send({
-                    username: 'user/name..invalid',
-                    password: 'password123',
-                    email: 'user@example.com',
-                    displayName: 'User Name'
-                })
-                .expect(400)
-                .end(function (err, res) {
-                    expect(err).to.be(null);
-                    expect(res.body.message).to.contain('username must be 3-32 characters');
-                    done();
-                });
-        });
-
-        it('rejects username that is too short with 400', function (done) {
-            request(app)
-                .post('/api/register')
-                .send({
-                    username: 'ab',
-                    password: 'password123',
-                    email: 'user@example.com',
-                    displayName: 'User Name'
-                })
-                .expect(400)
-                .end(function (err, res) {
-                    expect(err).to.be(null);
-                    expect(res.body.message).to.contain('username must be 3-32 characters');
-                    done();
-                });
-        });
-
-        it('rejects password shorter than 8 characters with 400', function (done) {
-            request(app)
-                .post('/api/register')
-                .send({
-                    username: 'validuser',
-                    password: 'short',
-                    email: 'user@example.com',
-                    displayName: 'User Name'
-                })
-                .expect(400)
-                .end(function (err, res) {
-                    expect(err).to.be(null);
-                    expect(res.body.message).to.contain('password must be between 8 and 128 characters');
-                    done();
-                });
-        });
-
-        it('rejects invalid email address with 400', function (done) {
-            request(app)
-                .post('/api/register')
-                .send({
-                    username: 'validuser',
-                    password: 'password123',
-                    email: 'notanemail',
-                    displayName: 'User Name'
-                })
-                .expect(400)
-                .end(function (err, res) {
-                    expect(err).to.be(null);
-                    expect(res.body.message).to.contain('invalid email address');
-                    done();
-                });
-        });
-
-        it('rejects empty displayName with 400', function (done) {
-            request(app)
-                .post('/api/register')
-                .send({
-                    username: 'validuser',
-                    password: 'password123',
-                    email: 'user@example.com',
-                    displayName: '   '
-                })
-                .expect(400)
-                .end(function (err, res) {
-                    expect(err).to.be(null);
-                    expect(res.body.message).to.contain('displayName must be between 1 and 64 characters');
-                    done();
-                });
-        });
-
-        it('successfully registers valid user and normalizes username to lowercase', function (done) {
-            request(app)
-                .post('/api/register')
-                .send({
-                    username: 'Alice_User-1',
-                    password: 'password123',
-                    email: 'alice@example.com',
-                    displayName: 'Alice'
-                })
-                .expect(201)
-                .end(function (err) {
-                    expect(err).to.be(null);
-
-                    // Duplicate registration should return 409
-                    request(app)
-                        .post('/api/register')
-                        .send({
-                            username: 'alice_user-1',
-                            password: 'password123',
-                            email: 'alice2@example.com',
-                            displayName: 'Alice 2'
-                        })
-                        .expect(409)
-                        .end(function (err) {
-                            expect(err).to.be(null);
-                            done();
-                        });
-                });
-        });
-    });
-
-    describe('REGISTRATION_MODE policies', function () {
-        beforeEach(async function () {
-            await resetUsers();
-        });
-
-        it('blocks registration when REGISTRATION_MODE=disabled', function (done) {
+        it('blocks registration when disabled', async () => {
             process.env.REGISTRATION_MODE = 'disabled';
-
-            request(app)
-                .post('/api/register')
-                .send({
-                    username: 'userone',
-                    password: 'password123',
-                    email: 'one@example.com',
-                    displayName: 'User One'
-                })
-                .expect(403)
-                .end(function (err, res) {
-                    expect(err).to.be(null);
-                    expect(res.body.message).to.contain('Registration is disabled');
-                    done();
-                });
+            const res = await register(account).expect(403);
+            assert.match(res.body.message, /Registration is disabled/);
         });
 
-        it('allows first user and rejects subsequent users when REGISTRATION_MODE=first-user', function (done) {
-            process.env.REGISTRATION_MODE = 'first-user';
-
-            request(app)
-                .post('/api/register')
-                .send({
-                    username: 'firstuser',
-                    password: 'password123',
-                    email: 'first@example.com',
-                    displayName: 'First User'
-                })
-                .expect(201)
-                .end(function (err) {
-                    expect(err).to.be(null);
-
-                    // Second user attempt should fail with 403
-                    request(app)
-                        .post('/api/register')
-                        .send({
-                            username: 'seconduser',
-                            password: 'password123',
-                            email: 'second@example.com',
-                            displayName: 'Second User'
-                        })
-                        .expect(403)
-                        .end(function (err, res) {
-                            expect(err).to.be(null);
-                            expect(res.body.message).to.contain('Registration is closed');
-                            done();
-                        });
-                });
-        });
-
-        describe('atomic first-user registration (RF-715)', function () {
+        describe('atomic first-user registration', function () {
             beforeEach(async function () {
                 process.env.REGISTRATION_MODE = 'first-user';
                 await db.collection('system_config').deleteMany({});
@@ -257,8 +104,14 @@ describe('Authentication & Registration Policy (RF-101)', function () {
                 process.env.REGISTRATION_MODE = 'open';
             });
 
+            it('closes registration after the first account', async () => {
+                await register(account).expect(201);
+                const res = await register({ ...account, username: 'seconduser', email: 'second@example.com' }).expect(403);
+                assert.match(res.body.message, /Registration is closed/);
+            });
+
             it('allows exactly one of 20 concurrent first-user registrations', async function () {
-                const responses = await Promise.all(Array.from({ length: 20 }, function (unused, index) {
+                const responses = await Promise.all(Array.from({ length: 20 }, function (_, index) {
                     return request(app)
                         .post('/api/register')
                         .send({
@@ -631,7 +484,7 @@ describe('Authentication & Registration Policy (RF-101)', function () {
         });
     });
 
-    describe('POST /api/login & session hardening (RF-102)', function () {
+    describe('POST /api/login & session hardening', function () {
         beforeEach(async function () {
             delete process.env.LOGIN_RATE_LIMIT_MAX;
             delete process.env.LOGIN_RATE_LIMIT_WINDOW_MS;
@@ -647,28 +500,13 @@ describe('Authentication & Registration Policy (RF-101)', function () {
                 .expect(201);
         });
 
-        it('returns 401 with unified message for nonexistent user without leaking 404', function (done) {
-            request(app)
-                .post('/api/login')
-                .send({ username: 'nonexistent', password: 'password123' })
-                .expect(401)
-                .end(function (err, res) {
-                    expect(err).to.be(null);
-                    expect(res.body.message).to.equal('Invalid username or password');
-                    done();
-                });
-        });
-
-        it('returns 401 with unified message for incorrect password', function (done) {
-            request(app)
-                .post('/api/login')
-                .send({ username: 'validuser', password: 'wrongpassword' })
-                .expect(401)
-                .end(function (err, res) {
-                    expect(err).to.be(null);
-                    expect(res.body.message).to.equal('Invalid username or password');
-                    done();
-                });
+        it('does not distinguish missing accounts from incorrect passwords', async () => {
+            const login = (username: string, password: string) =>
+                request(app).post('/api/login').send({ username, password }).expect(401);
+            const unknown = await login('nonexistent', 'password123');
+            const wrong = await login('validuser', 'wrongpassword');
+            assert.equal(unknown.body.message, 'Invalid username or password');
+            assert.deepEqual(wrong.body, unknown.body);
         });
 
         it('regenerates session and sets cookie on successful login', async function () {
@@ -689,7 +527,8 @@ describe('Authentication & Registration Policy (RF-101)', function () {
             expect(secondCookie.split(';')[0]).not.to.equal(firstCookie.split(';')[0]);
 
             const profile = await agent.get('/api/profile').expect(200);
-            expect(profile.body.user.username).to.equal('validuser');
+            assert.deepEqual(profile.body.user, first.body.user);
+            assert.match(first.body.user.id, /^[a-f0-9]{24}$/);
         });
 
         it('limits repeated failed login attempts with 429 and falls back safely on invalid env limits', async function () {
@@ -715,22 +554,12 @@ describe('Authentication & Registration Policy (RF-101)', function () {
             }
         });
 
-        it('destroys session on logout', function (done) {
+        it('destroys the active session on logout', async () => {
             const agent = request.agent(app);
-            agent
-                .post('/api/login')
-                .send({ username: 'validuser', password: 'password123' })
-                .expect(200)
-                .end(function () {
-                    agent
-                        .post('/api/logout')
-                        .expect(200)
-                        .end(function () {
-                            agent
-                                .get('/api/profile')
-                                .expect(401, done);
-                        });
-                });
+            await agent.post('/api/login').send({ username: 'validuser', password: 'password123' }).expect(200);
+            await agent.get('/api/profile').expect(200);
+            await agent.post('/api/logout').expect(200);
+            await agent.get('/api/profile').expect(401);
         });
     });
 });

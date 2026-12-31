@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { MongoClient } from 'mongodb';
 import request from 'supertest';
 import type { Thing } from '../database/things.ts';
-import createApp from '../http/app.ts';
+import { createApp } from '../http/app.ts';
 import { createUsers } from '../users.ts';
 import { clearDatabase, connectTestDb } from './helpers.ts';
 
@@ -16,7 +16,7 @@ function binaryParser(res: request.Response, callback: (error: Error | null, bod
     res.on('error', callback);
 }
 
-describe('Export and Import Round-Trip Safety Net (RF-107)', function () {
+describe('Export and Import Round-Trip Safety Net', function () {
     let client: MongoClient;
     let testAttachmentDir: string;
     let exporterAgent: ReturnType<typeof request.agent>;

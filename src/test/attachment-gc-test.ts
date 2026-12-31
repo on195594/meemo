@@ -40,7 +40,7 @@ function observeReferences(things: Things) {
     return { observed, stats, toArray };
 }
 
-describe('Attachment orphan GC (RF-711)', function () {
+describe('Attachment orphan GC', function () {
     let client: MongoClient;
     let things: Things;
     let storage: Storage;

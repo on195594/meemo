@@ -5,7 +5,7 @@ import type { Users } from '../users.ts';
 import type { Db, MongoClient } from 'mongodb';
 import { connectTestDb } from './helpers.ts';
 
-describe('MongoDB User Repository (RF-202)', function () {
+describe('MongoDB User Repository', function () {
     let dbClient: MongoClient;
     let db: Db;
     let users: Users;

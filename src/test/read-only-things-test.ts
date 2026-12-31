@@ -12,7 +12,7 @@ import { createUsers } from '../users.ts';
 import type { Users } from '../users.ts';
 import { clearDatabase, connectTestDb } from './helpers.ts';
 
-describe('Read-only thing presentation (VR-203)', function () {
+describe('Read-only thing presentation', function () {
     let client: MongoClient;
     let db: Db;
     let ownerId: string;

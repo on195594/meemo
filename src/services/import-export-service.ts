@@ -49,11 +49,6 @@ function parseThingsData(data: unknown) {
     return rows;
 }
 
-export function validateThingsData(data: unknown) {
-    const result = parseThingsData(data);
-    return typeof result === 'string' ? result : null;
-}
-
 async function readArchiveData(directory: string) {
     let rawContent;
     try {

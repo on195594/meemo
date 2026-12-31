@@ -12,12 +12,11 @@ export type LogEntry = Record<string, unknown> & { timestamp: string };
 interface LoggerOptions {
     stream?: Pick<NodeJS.WritableStream, 'write'> | ((entry: LogEntry) => void);
     enabled?: boolean;
-    forceEnable?: boolean;
 }
 
 export function createLogger(options: LoggerOptions = {}) {
     const stream = options.stream || process.stdout;
-    const enabled = options.enabled ?? (process.env.NODE_ENV !== 'test' || Boolean(options.forceEnable));
+    const enabled = options.enabled ?? (process.env.NODE_ENV !== 'test');
 
     function write(record: Record<string, unknown>) {
         if (!enabled) return;

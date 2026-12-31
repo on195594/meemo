@@ -1,17 +1,16 @@
 import assert from 'node:assert/strict';
-import { mock } from 'node:test';
 import expect from 'expect.js';
 import { ObjectId } from 'mongodb';
 import type { Db, MongoClient } from 'mongodb';
 import request from 'supertest';
 import { createThings } from '../database/things.ts';
 import type { Thing, Things } from '../database/things.ts';
-import createApp from '../http/app.ts';
+import { createApp } from '../http/app.ts';
 import { updateNote } from '../services/mcp-note-service.ts';
-import { add, put, reindexTags } from '../services/thing-service.ts';
+import { add, put } from '../services/thing-service.ts';
 import { createUsers } from '../users.ts';
 import type { Users } from '../users.ts';
-import { clearDatabase, connectTestDb } from './helpers.ts';
+import { clearDatabase, connectTestDb, invalidAttachments } from './helpers.ts';
 
 describe('HTTP /api/things and shared note routes', function () {
     let dbClient: MongoClient;
@@ -57,6 +56,22 @@ describe('HTTP /api/things and shared note routes', function () {
 
         const invalidId = await aliceAgent.get('/api/things/not-an-object-id').expect(400);
         expect(invalidId.body.code).to.equal('invalid_request');
+    });
+
+    it('validates color and attachment identifiers on both create and update', async () => {
+        const content = 'attachment boundaries';
+        const attachments = [{ identifier: '报告.pdf' }];
+        const { body: { thing } } = await aliceAgent.post('/api/things')
+            .send({ content, color: 'coral', attachments }).expect(201);
+        assert.equal(thing.color, 'coral');
+        assert.deepEqual(thing.attachments, attachments);
+
+        const url = '/api/things/' + thing._id;
+        for (const invalid of [{ color: 'red' }, ...invalidAttachments.map(attachments => ({ attachments }))]) {
+            await aliceAgent.post('/api/things').send({ content, ...invalid }).expect(400);
+            await aliceAgent.put(url).send({ content, expectedRevision: 1, ...invalid }).expect(400);
+        }
+        await aliceAgent.put(url).send({ content, expectedRevision: 1, attachments }).expect(201);
     });
 
     it('derives tags using the final attachments on REST and MCP edits and clears provenance on owner takeover', async function () {
@@ -148,82 +163,6 @@ describe('HTTP /api/things and shared note routes', function () {
             const expectedIds = expectations[i][1];
             const res = await aliceAgent.get('/api/things').query({ filter: filter }).expect(200);
             expect(res.body.things.map(function (t: Thing) { return t._id; })).to.eql(expectedIds);
-        }
-    });
-
-    it('backfills realistic legacy tags idempotently without clobbering concurrent edits or metadata', async function () {
-        const legacyId = new ObjectId('000000000000000000000301');
-        const concurrentId = new ObjectId('000000000000000000000302');
-        const legacyModifiedAt = 1700000000000;
-        try {
-            await db.collection('things').insertOne({
-                _id: legacyId,
-                ownerId: 'legacy-tag-owner',
-                content: '历史 #工作-计划 #工作-计划',
-                tags: ['工作', '工作'],
-                attachments: [],
-                externalContent: [],
-                createdAt: legacyModifiedAt,
-                modifiedAt: legacyModifiedAt,
-                public: false,
-                shared: false,
-                archived: false,
-                sticky: false,
-                revision: 3
-            });
-
-            const updatedFirst = await reindexTags(things);
-            expect(updatedFirst).to.equal(1);
-
-            const doc = await db.collection('things').findOne({ _id: legacyId });
-            assert.ok(doc);
-            expect(doc.tags).to.eql(['工作-计划', '工作-计划']);
-            expect(doc.revision).to.equal(3);
-            expect(doc.modifiedAt).to.equal(legacyModifiedAt);
-
-            const updatedSecond = await reindexTags(things);
-            expect(updatedSecond).to.equal(0);
-
-            // Concurrent content edit between read and bulkWrite must not be overwritten with stale tags.
-            await db.collection('things').insertOne({
-                _id: concurrentId,
-                ownerId: 'legacy-tag-owner',
-                content: '#old-plan',
-                tags: ['old'],
-                attachments: [],
-                externalContent: [],
-                createdAt: legacyModifiedAt,
-                modifiedAt: legacyModifiedAt,
-                public: false,
-                shared: false,
-                archived: false,
-                sticky: false,
-                revision: 1
-            });
-
-            const collection = db.collection('things');
-            const originalBulkWrite = collection.bulkWrite.bind(collection);
-            const intercepted = mock.method(db, 'collection', () => collection, { times: 1 });
-            const concurrentThings = createThings(db);
-            intercepted.mock.restore();
-            collection.bulkWrite = async (ops, options) => {
-                await db.collection('things').updateOne(
-                    { _id: concurrentId },
-                    { $set: { content: 'edited', tags: [], revision: 2 } }
-                );
-                return originalBulkWrite(ops, options);
-            };
-            const concurrentUpdated = await reindexTags(concurrentThings);
-            expect(intercepted.mock.callCount()).to.equal(1);
-            expect(concurrentUpdated).to.equal(0);
-
-            const concurrentDoc = await collection.findOne({ _id: concurrentId });
-            assert.ok(concurrentDoc);
-            expect(concurrentDoc.content).to.equal('edited');
-            expect(concurrentDoc.tags).to.eql([]);
-            expect(concurrentDoc.revision).to.equal(2);
-        } finally {
-            await db.collection('things').deleteMany({ _id: { $in: [legacyId, concurrentId] } });
         }
     });
 
@@ -367,7 +306,7 @@ describe('HTTP /api/things and shared note routes', function () {
         }
     });
 
-    it('rejects malformed cursors and unsupported cursor combinations while preserving legacy skip', async function () {
+    it('rejects malformed cursors and unsupported cursor combinations while supporting offset pagination', async function () {
         const createdIds: ObjectId[] = [];
         try {
             const n1 = await aliceAgent.post('/api/things').send({ content: 'cursor validation note 1' }).expect(201);
@@ -387,7 +326,7 @@ describe('HTTP /api/things and shared note routes', function () {
             await aliceAgent.get('/api/things').query({ cursor: validCursor, skip: 1 }).expect(400)
                 .then(function (res) { expect(res.body.code).to.equal('invalid_request'); });
 
-            // Backwards-compatible offset skip without cursor still works.
+            // Offset pages cannot be combined with a cursor.
             const legacySkipped = await aliceAgent.get('/api/things?skip=1&limit=10').expect(200);
             expect(legacySkipped.body.things.length).to.be.greaterThan(0);
         } finally {

@@ -8,7 +8,7 @@ import { parseSearch } from '../services/search-service.ts';
 import { getAll } from '../services/thing-service.ts';
 import { clearDatabase, connectTestDb, insertThing } from './helpers.ts';
 
-describe('Unified Collections Model (RF-204)', function () {
+describe('Unified Collections Model', function () {
     this.timeout(20000);
 
     let dbClient: MongoClient;
@@ -67,53 +67,34 @@ describe('Unified Collections Model (RF-204)', function () {
 
     describe('CRUD operations directly against unified collections', function () {
         const testUserId = 'test-owner-id-123';
-        let createdThingId: string;
+        it('scopes search and mutations to the persisted note owner and validates colors', async () => {
+            const fields = { content: 'Unified note #unified', tags: ['unified'], attachments: [], externalContent: [], color: 'mint' };
+            const created = await things.add(testUserId, fields);
+            const id = created._id;
+            const row = await db.collection('things').findOne({ _id: new ObjectId(id) });
+            assert.ok(row);
+            assert.equal(row.ownerId, testUserId);
+            assert.equal(row.content, fields.content);
+            assert.equal(row.color, 'mint');
+            assert.equal(created.ownerId, testUserId);
+            assert.equal(created.color, row.color);
 
-        it('inserts new thing into unified things collection with ownerId', async function () {
-            const doc = await things.add(testUserId, {
-                content: 'Unified note test content #unified', tags: ['unified'], attachments: [], externalContent: [], color: 'mint'
-            });
-            assert.ok(doc);
-            expect(doc.ownerId).to.equal(testUserId);
-            expect(doc.color).to.equal('mint');
-            createdThingId = doc._id;
+            const query = { scope: 'active', search: parseSearch('Unified') } as const;
+            assert.deepEqual((await things.getAll(testUserId, query, 0, 10)).map(note => note._id), [id]);
+            assert.deepEqual(await things.getAll('other-owner', query, 0, 10), []);
 
-            // Directly verify in MongoDB 'things' collection
-            const mongoDoc = await db.collection('things').findOne({ _id: new ObjectId(createdThingId) });
-            assert.ok(mongoDoc);
-            expect(mongoDoc.ownerId).to.equal(testUserId);
-            expect(mongoDoc.content).to.equal('Unified note test content #unified');
-            expect(mongoDoc.color).to.equal('mint');
-        });
-
-        it('rejects unsupported colors in direct database writes', async function () {
-            await assert.rejects(insertThing(things, testUserId, 'Invalid color', [], [], [], 1, 1, 'red'), {
-                code: 'ERR_INVALID_NOTE_COLOR'
-            });
-            await assert.rejects(things.put(testUserId, createdThingId, {
-                content: 'Invalid color update', tags: [], attachments: [], externalContent: [], color: 'red',
-                public: false, shared: false, archived: false, sticky: false, expectedRevision: 1
-            }), { code: 'ERR_INVALID_NOTE_COLOR' });
-        });
-
-        it('queries things filtered by ownerId using the runtime search filter', async function () {
-            const list = await things.getAll(testUserId, { scope: 'active', search: parseSearch('Unified') }, 0, 10);
-            expect(list).to.be.an(Array);
-            expect(list.length).to.equal(1);
-            expect(list[0]._id).to.equal(createdThingId);
-            const otherList = await things.getAll('other-owner', { scope: 'active' }, 0, 10);
-            expect(otherList.length).to.equal(0);
-        });
-
-        it('updates and deletes note in unified collection', async function () {
-            const updated = await things.put(testUserId, createdThingId, {
-                content: 'Updated unified content', tags: ['unified'], attachments: [], externalContent: [], color: 'sage',
-                public: false, shared: false, archived: false, sticky: false, expectedRevision: 1
-            });
-            expect(updated.content).to.equal('Updated unified content');
-            expect(updated.color).to.equal('sage');
-            await things.del(testUserId, createdThingId, updated.revision);
-            await assert.rejects(things.get(testUserId, createdThingId), { message: 'not found' });
+            const edit = {
+                ...fields, content: 'Updated unified content', public: false, shared: false, archived: false,
+                sticky: false, expectedRevision: created.revision
+            };
+            const invalid = { code: 'ERR_INVALID_NOTE_COLOR' };
+            await assert.rejects(insertThing(things, testUserId, 'Invalid color', [], [], [], 1, 1, 'red'), invalid);
+            await assert.rejects(things.put(testUserId, id, { ...edit, color: 'red' }), invalid);
+            const updated = await things.put(testUserId, id, { ...edit, color: 'sage' });
+            assert.equal(updated.content, edit.content);
+            assert.equal(updated.color, 'sage');
+            await things.del(testUserId, id, updated.revision);
+            await assert.rejects(things.get(testUserId, id), { message: 'not found' });
         });
 
         it('persists settings in unified settings collection', async function () {
@@ -128,7 +109,7 @@ describe('Unified Collections Model (RF-204)', function () {
         });
     });
 
-    describe('Unified pagination and tie-breaking (VR-207)', function () {
+    describe('Unified pagination and tie-breaking', function () {
         const paginationOwner = 'vr207_pagination_owner';
 
         before(async function () {

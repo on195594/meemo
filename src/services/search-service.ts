@@ -1,7 +1,7 @@
 import { extractTagsFromText, SEARCH_TOKEN_RE, TAG_PREFIX_RE, WORD_CHAR_PATTERN } from '../../shared/tags.ts';
 
 export type SearchMode = 'regex' | 'text';
-export type SearchTerms =
+type SearchTerms =
     | { mode: 'regex'; tags: string[]; words: string[] }
     | { mode: 'text'; tags: string[]; text: string };
 export type ListQuery = {
