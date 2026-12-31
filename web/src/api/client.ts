@@ -4,12 +4,9 @@ import type {
   GetPublicUserResponse,
   GetSettingsResponse,
   ImportResult,
-  ListPublicThingsQuery,
   ListPublicUsersResponse,
   ListThingsQuery,
   ListThingsResponse,
-  LoginRequest,
-  LoginResponse,
   McpConnectionsResponse,
   McpConsentResponse,
   NoteColor,
@@ -24,7 +21,6 @@ import type {
 } from './types';
 
 interface ApiErrorDetails {
-  status: string;
   code: string;
   message: string;
 }
@@ -140,31 +136,22 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
+// Fence reads started both before and during a session transition, even when it fails.
+async function changeSession<T>(path: string, body?: string) {
+  authGeneration++;
+  clearPrefetch();
+  try {
+    return await request<T>(path, { method: 'POST', body });
+  } finally {
+    authGeneration++;
+  }
+}
+
 export const api = {
   auth: {
-    login: async (username: LoginRequest['username'], password: LoginRequest['password']) => {
-      authGeneration++;
-      clearPrefetch();
-      try {
-        return await request<LoginResponse>('/api/login', {
-          method: 'POST',
-          body: JSON.stringify({ username, password }),
-        });
-      } finally {
-        authGeneration++;
-      }
-    },
-    logout: async () => {
-      authGeneration++;
-      clearPrefetch();
-      try {
-        return await request<{}>('/api/logout', {
-          method: 'POST',
-        });
-      } finally {
-        authGeneration++;
-      }
-    },
+    login: (username: string, password: string) =>
+      changeSession<ProfileResponse>('/api/login', JSON.stringify({ username, password })),
+    logout: () => changeSession<{}>('/api/logout'),
     register: (data: RegisterRequest) =>
       request<{}>('/api/register', {
         method: 'POST',
@@ -191,7 +178,6 @@ export const api = {
       if (params?.archived !== undefined) query.set('archived', String(params.archived));
       if (params?.deleted !== undefined) query.set('deleted', String(params.deleted));
       if (params?.cursor) query.set('cursor', params.cursor);
-      if (params?.skip !== undefined) query.set('skip', String(params.skip));
       if (params?.limit !== undefined) query.set('limit', String(params.limit));
       const qs = query.toString();
       return request<ListThingsResponse>(`/api/things${qs ? '?' + qs : ''}`);
@@ -239,14 +225,7 @@ export const api = {
   },
 
   public: {
-    listThings: (userId: string, params?: ListPublicThingsQuery) => {
-      const query = new URLSearchParams();
-      if (params?.filter) query.set('filter', params.filter);
-      if (params?.skip !== undefined) query.set('skip', String(params.skip));
-      if (params?.limit !== undefined) query.set('limit', String(params.limit));
-      const qs = query.toString();
-      return request<ListThingsResponse>(`/api/public/${userId}/things${qs ? '?' + qs : ''}`);
-    },
+    listThings: (userId: string) => request<ListThingsResponse>(`/api/public/${userId}/things`),
     getThing: (userId: string, thingId: string) =>
       request<ThingResponse>(`/api/public/${userId}/things/${thingId}`),
     users: () => request<ListPublicUsersResponse>('/api/users'),

@@ -15,7 +15,7 @@ export interface PublicUserProfile {
   displayName: string;
 }
 
-export interface PublicUserSummary {
+interface PublicUserSummary {
   username: string;
   displayName: string;
 }
@@ -28,12 +28,12 @@ export interface AttachmentDescriptor {
   size?: number;
 }
 
-export interface ExternalContentItem {
+interface ExternalContentItem {
   url: string;
   type: 'image' | 'unknown';
 }
 
-export interface AssistantWrite {
+interface AssistantWrite {
   action: 'create' | 'update' | 'delete';
   client: string;
   at: number;
@@ -66,7 +66,7 @@ export interface Thing {
   assistant?: AssistantWrite;
 }
 
-export interface McpConnection {
+interface McpConnection {
   id: string;
   clientName: string;
   scope: string;
@@ -96,11 +96,6 @@ export interface RegisterRequest {
   displayName: string;
 }
 
-export interface LoginRequest {
-  username: string;
-  password: string;
-}
-
 export interface CreateThingRequest {
   content: string;
   attachments?: AttachmentDescriptor[];
@@ -128,20 +123,12 @@ export interface ImportResult {
   total: number;
 }
 
-export interface ListPublicThingsQuery {
+export interface ListThingsQuery {
   filter?: string;
-  skip?: number;
-  limit?: number;
-}
-
-export interface ListThingsQuery extends ListPublicThingsQuery {
   archived?: boolean;
   deleted?: boolean;
   cursor?: string;
-}
-
-export interface LoginResponse {
-  user?: UserProfile;
+  limit?: number;
 }
 
 export interface ProfileResponse {

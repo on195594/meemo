@@ -37,10 +37,21 @@ describe('auth offline cache coordination', () => {
     before.resolve();
     await entered.promise;
     expect(api.auth.login).toHaveBeenCalledOnce();
+    expect(api.auth.profile).not.toHaveBeenCalled();
     expect(auth.user.value).toBeNull();
     after.resolve();
     expect(await login).toEqual({ success: true });
     expect(auth.user.value?.id).toBe(bob.id);
+  });
+
+  it('does not restore a different session when the login profile is missing', async () => {
+    vi.mocked(api.auth.login).mockRestore();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({}));
+    const auth = useAuth();
+    expect(await auth.login('bob', 'synthetic-password')).toMatchObject({ success: false });
+    expect(api.auth.profile).not.toHaveBeenCalled();
+    expect(auth.user.value).toBeNull();
+    expect(hasSessionHint()).toBe(false);
   });
 
   it('finishes logout cleanup before a concurrent login can start', async () => {

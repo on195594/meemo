@@ -43,7 +43,7 @@ describe('masonry', () => {
     const rich = { content: '短', richContent: '长'.repeat(1000) };
     const plain = { content: 'short' };
     const next = { content: 'next' };
-    const layout = layoutMasonry([rich, plain, next], 2, 16);
+    const layout = layoutMasonry([rich, plain, next], 2, 16, estimateItemHeight);
     expect(layout.placements).toEqual([
       { item: rich, column: 0, top: 0 },
       { item: plain, column: 1, top: 0 },
@@ -88,6 +88,6 @@ describe('masonry', () => {
       { item: items[2], column: 1, top: 116 },
     ]);
     expect(layout.height).toBe(236);
-    expect(layoutMasonry([], 2, 16)).toEqual({ placements: [], height: 0 });
+    expect(layoutMasonry([], 2, 16, estimateItemHeight)).toEqual({ placements: [], height: 0 });
   });
 });

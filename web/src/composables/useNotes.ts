@@ -6,7 +6,9 @@ import { buildNoteUpdate, mergeNoteUpdate, type NoteChanges } from '../domain/no
 const things = shallowRef<Thing[]>([]);
 const isLoading = ref(false);
 const isLoadingMore = ref(false);
-const hasMore = ref(true);
+// undefined retries the first page; null means the server has no further page.
+const nextCursor = ref<string | null>();
+const hasMore = computed(() => nextCursor.value !== null);
 const error = ref<string | null>(null);
 
 const searchQuery = ref('');
@@ -14,11 +16,8 @@ const selectedTag = ref<string | null>(null);
 const isArchived = ref(false);
 const isDeleted = ref(false);
 
-const limit = ref(15);
 let userGeneration = 0;
 let notesRequestGeneration = 0;
-let hasLoadedPage = false;
-let nextCursor: string | null = null;
 const noteMutationQueues = new Map<string, Promise<unknown>>();
 
 type NoteMutationResult = {
@@ -36,13 +35,11 @@ export function getNotesGeneration(): number {
 export function resetNotesState(): void {
   userGeneration++;
   notesRequestGeneration++;
-  hasLoadedPage = false;
-  nextCursor = null;
+  nextCursor.value = undefined;
   noteMutationQueues.clear();
   things.value = [];
   isLoading.value = false;
   isLoadingMore.value = false;
-  hasMore.value = true;
   error.value = null;
   searchQuery.value = '';
   selectedTag.value = null;
@@ -74,22 +71,19 @@ export function useNotes() {
     if (restartReset) {
       // Keep the reset loading; coalesce mutations and yield to newer filters/session resets.
       void Promise.resolve().then(() => {
-        if (requestGeneration === notesRequestGeneration) return fetchNotes(true);
+        if (requestGeneration === notesRequestGeneration) return fetchPage();
       });
     }
   }
 
-  async function fetchNotes(reset = true): Promise<void> {
-    const generation = userGeneration;
+  async function fetchPage(cursor?: string): Promise<void> {
+    const reset = !cursor;
     const requestGeneration = reset ? ++notesRequestGeneration : notesRequestGeneration;
     if (reset) {
-      hasLoadedPage = false;
-      nextCursor = null;
-      hasMore.value = true;
+      nextCursor.value = undefined;
       isLoading.value = true;
       error.value = null;
     } else {
-      if (isLoadingMore.value || !hasMore.value || !nextCursor) return;
       isLoadingMore.value = true;
     }
 
@@ -98,16 +92,13 @@ export function useNotes() {
         filter: activeFilter.value || undefined,
         archived: isArchived.value,
         ...(isDeleted.value ? { deleted: true } : {}),
-        ...(!reset && nextCursor ? { cursor: nextCursor } : {}),
-        limit: limit.value,
+        ...(cursor ? { cursor } : {}),
+        limit: 15,
       });
+      if (requestGeneration !== notesRequestGeneration) return;
 
-      if (generation !== userGeneration || requestGeneration !== notesRequestGeneration) return;
-
-      const fetchedThings = res.things || [];
-      hasLoadedPage = true;
-      nextCursor = res.nextCursor ?? null;
-      hasMore.value = Boolean(nextCursor);
+      const fetchedThings = res.things;
+      nextCursor.value = res.nextCursor || null;
       if (reset) {
         things.value = fetchedThings;
       } else {
@@ -117,21 +108,20 @@ export function useNotes() {
         things.value = [...merged.values()].sort(compareNotes);
       }
     } catch (err: any) {
-      if (generation !== userGeneration || requestGeneration !== notesRequestGeneration) return;
-      if (err.status !== 401) {
+      if (requestGeneration === notesRequestGeneration && err.status !== 401) {
         error.value = err.message || 'Failed to load notes';
       }
     } finally {
-      if (generation !== userGeneration || requestGeneration !== notesRequestGeneration) return;
-      isLoading.value = false;
-      isLoadingMore.value = false;
+      if (requestGeneration === notesRequestGeneration) {
+        isLoading.value = false;
+        isLoadingMore.value = false;
+      }
     }
   }
 
   async function fetchMore(): Promise<void> {
-    if (isLoading.value || isLoadingMore.value || !hasMore.value) return;
-    // Nothing loaded for this view (e.g. its reset failed): load the first page as a replacement.
-    await fetchNotes(!hasLoadedPage || !nextCursor);
+    if (isLoading.value || isLoadingMore.value || nextCursor.value === null) return;
+    await fetchPage(nextCursor.value);
   }
 
   async function setFilters(filters: { search: string; tag: string | null; archived: boolean; deleted?: boolean }): Promise<void> {
@@ -139,10 +129,9 @@ export function useNotes() {
     selectedTag.value = filters.tag;
     isArchived.value = filters.archived;
     isDeleted.value = filters.deleted === true;
-    await fetchNotes(true);
+    await fetchPage();
   }
 
-  // Write path operations (RF-504)
   function createNote(content: string, attachments: AttachmentDescriptor[] = [], color?: NoteColor) {
     return addNote(content?.trim(), attachments, color);
   }
@@ -275,7 +264,7 @@ export function useNotes() {
     });
   }
 
-  async function deleteNote(id: string, snapshot?: Thing): Promise<{ success: boolean; thing?: Thing; error?: string; code?: string }> {
+  async function deleteNote(id: string, snapshot?: Thing): Promise<NoteMutationResult> {
     const generation = userGeneration;
     return enqueueNoteMutation(id, generation, 'Failed to delete note', async () => {
       const existing = things.value.find((t) => t._id === id) || (snapshot?._id === id ? snapshot : undefined);
@@ -318,7 +307,7 @@ export function useNotes() {
       if (prev) {
         things.value = things.value.map((t) => (t._id === thing._id ? thing : t));
       }
-      void fetchNotes(true);
+      void fetchPage();
       return;
     }
     supersedeListRequests();
@@ -370,53 +359,24 @@ export function useNotes() {
     ids: string[],
     op: (id: string) => Promise<NoteMutationResult>
   ) {
-    const errors: Record<string, string> = {};
     const successfulIds: string[] = [];
     const items: Thing[] = [];
-    const failedIds: string[] = [];
-    await Promise.all(
-      ids.map(async (id) => {
-        const res = await op(id);
-        if (res.success) {
-          successfulIds.push(id);
-          if (res.thing) items.push(res.thing);
-        } else {
-          failedIds.push(id);
-          if (res.error) errors[id] = res.error;
-        }
-      })
-    );
-    return {
-      success: failedIds.length === 0,
-      successfulIds,
-      items,
-      failedIds,
-      errors: Object.keys(errors).length > 0 ? errors : undefined,
-    };
+    await Promise.all(ids.map(async id => {
+      const result = await op(id);
+      if (!result.success) return;
+      successfulIds.push(id);
+      if (result.thing) items.push(result.thing);
+    }));
+    const count = successfulIds.length;
+    return { success: count === ids.length, count, failedCount: ids.length - count, successfulIds, items };
   }
 
-  async function batchUpdateNotes(ids: string[], updates: NoteChanges) {
-    const res = await runBatch(ids, (id) => updateNote(id, updates));
-    return {
-      success: res.success,
-      updatedCount: res.successfulIds.length,
-      successfulIds: res.successfulIds,
-      updatedThings: res.items,
-      failedIds: res.failedIds,
-      errors: res.errors,
-    };
+  function batchUpdateNotes(ids: string[], updates: NoteChanges) {
+    return runBatch(ids, id => updateNote(id, updates));
   }
 
-  async function batchDeleteNotes(ids: string[]) {
-    const res = await runBatch(ids, (id) => deleteNote(id));
-    return {
-      success: res.success,
-      deletedCount: res.successfulIds.length,
-      successfulIds: res.successfulIds,
-      deletedThings: res.items,
-      failedIds: res.failedIds,
-      errors: res.errors,
-    };
+  function batchDeleteNotes(ids: string[]) {
+    return runBatch(ids, id => deleteNote(id));
   }
 
   return {
@@ -433,7 +393,7 @@ export function useNotes() {
     activeFilter,
 
     // Read Actions
-    fetchNotes,
+    fetchNotes: () => fetchPage(),
     fetchMore,
     setFilters,
 

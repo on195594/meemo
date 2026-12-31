@@ -1,7 +1,7 @@
 import type { AttachmentDescriptor } from '../api/client';
 import { isImageAttachment } from './markdown';
 
-export interface MasonryNote {
+interface MasonryNote {
   content?: string;
   richContent?: string;
   attachments?: Partial<AttachmentDescriptor>[];
@@ -75,23 +75,11 @@ export interface MasonryPlacement<T> {
   top: number;
 }
 
-export function layoutMasonry<T extends MasonryNote>(
-  items: readonly T[],
-  columnCount: number,
-  gap: number,
-  getHeight?: (item: T) => number
-): { placements: MasonryPlacement<T>[]; height: number };
 export function layoutMasonry<T>(
   items: readonly T[],
   columnCount: number,
   gap: number,
   getHeight: (item: T) => number
-): { placements: MasonryPlacement<T>[]; height: number };
-export function layoutMasonry<T>(
-  items: readonly T[],
-  columnCount: number,
-  gap: number,
-  getHeight?: (item: T) => number
 ): { placements: MasonryPlacement<T>[]; height: number } {
   const n = Math.max(1, Math.floor(columnCount) || 1);
   if (items.length === 0) return { placements: [], height: 0 };
@@ -101,7 +89,7 @@ export function layoutMasonry<T>(
 
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
-    const rawH = getHeight ? getHeight(item) : estimateItemHeight(item as MasonryNote);
+    const rawH = getHeight(item);
     const height = Number.isFinite(rawH) && rawH > 0 ? rawH : 100;
 
     let shortest = 0;

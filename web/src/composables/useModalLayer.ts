@@ -1,7 +1,7 @@
 import { ref, watch, onUnmounted, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import { createFocusTrap, type FocusTrap } from 'focus-trap';
 
-export interface UseModalLayerOptions {
+interface UseModalLayerOptions {
   open: MaybeRefOrGetter<boolean>;
   containerRef: Ref<HTMLElement | null>;
   initialFocus?: () => HTMLElement | false | undefined;

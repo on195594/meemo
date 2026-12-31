@@ -651,8 +651,8 @@ async function handleBatchColor(color: NoteColor) {
     return {
       ...res,
       toast: res.success
-        ? `Updated color for ${res.updatedCount} note${res.updatedCount > 1 ? 's' : ''}`
-        : `Updated ${res.updatedCount} notes. ${res.failedIds.length} failed.`,
+        ? `Updated color for ${res.count} note${res.count > 1 ? 's' : ''}`
+        : `Updated ${res.count} notes. ${res.failedCount} failed.`,
     };
   });
 }
@@ -665,8 +665,8 @@ async function handleBatchPin() {
     return {
       ...res,
       toast: res.success
-        ? `${verb} ${res.updatedCount} note${res.updatedCount > 1 ? 's' : ''}`
-        : `${verb} ${res.updatedCount} notes. ${res.failedIds.length} failed.`,
+        ? `${verb} ${res.count} note${res.count > 1 ? 's' : ''}`
+        : `${verb} ${res.count} notes. ${res.failedCount} failed.`,
     };
   });
 }
@@ -675,13 +675,12 @@ async function handleBatchArchive() {
   await runBatchAction(async (ids) => {
     const shouldArchive = !isArchived.value;
     const res = await batchUpdateNotes(ids, { archived: shouldArchive });
-    const changed = res.updatedThings;
     return {
       ...res,
       toast: res.success
-        ? `${shouldArchive ? 'Archived' : 'Unarchived'} ${res.updatedCount} note${res.updatedCount > 1 ? 's' : ''}`
-        : `${shouldArchive ? 'Archived' : 'Restored'} ${res.updatedCount} notes. ${res.failedIds.length} failed.`,
-      undo: () => undoMany(changed, undoArchive),
+        ? `${shouldArchive ? 'Archived' : 'Unarchived'} ${res.count} note${res.count > 1 ? 's' : ''}`
+        : `${shouldArchive ? 'Archived' : 'Restored'} ${res.count} notes. ${res.failedCount} failed.`,
+      undo: () => undoMany(res.items, undoArchive),
     };
   });
 }
@@ -689,13 +688,12 @@ async function handleBatchArchive() {
 async function handleBatchDelete() {
   await runBatchAction(async (ids) => {
     const res = await batchDeleteNotes(ids);
-    const deleted = res.deletedThings;
     return {
       ...res,
       toast: res.success
-        ? `Moved ${res.deletedCount} note${res.deletedCount > 1 ? 's' : ''} to Trash`
-        : `Moved ${res.deletedCount} notes to Trash. ${res.failedIds.length} failed.`,
-      undo: () => undoMany(deleted, undoDelete),
+        ? `Moved ${res.count} note${res.count > 1 ? 's' : ''} to Trash`
+        : `Moved ${res.count} notes to Trash. ${res.failedCount} failed.`,
+      undo: () => undoMany(res.items, undoDelete),
     };
   });
 }
@@ -811,7 +809,7 @@ watch([things, viewMode], (current) => {
 });
 
 function handleImportEvent() {
-  fetchNotes(true);
+  fetchNotes();
   showToast('Notes refreshed after import');
 }
 

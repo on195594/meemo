@@ -18,7 +18,7 @@ const authError = ref<string | null>(null);
 const sessionExpired = ref(false);
 const logoutPending = ref(false);
 const isFirstUser = ref(false);
-const initialized = ref(false);
+let initialized = false;
 const SESSION_STORAGE_KEY = 'meemo_has_session';
 const LOGOUT_PENDING_KEY = 'meemo_logout_pending';
 let authChanges: Promise<unknown> = Promise.resolve();
@@ -99,18 +99,17 @@ onUnauthorized((path: string) => {
 export function useAuth() {
   const isAuthenticated = computed(() => !!user.value);
 
-  async function checkFirstUser(): Promise<boolean> {
+  async function checkFirstUser(): Promise<void> {
     try {
       const res = await api.public.users();
       isFirstUser.value = !res.users || res.users.length === 0;
     } catch {
       isFirstUser.value = false;
     }
-    return isFirstUser.value;
   }
 
-  async function init(force = false): Promise<void> {
-    if (initialized.value && !force) return;
+  async function init(): Promise<void> {
+    if (initialized) return;
 
     isLoading.value = true;
     authError.value = null;
@@ -152,7 +151,7 @@ export function useAuth() {
       }
     } finally {
       isLoading.value = false;
-      initialized.value = true;
+      initialized = true;
     }
   }
 
@@ -162,11 +161,11 @@ export function useAuth() {
       authError.value = null;
       try {
         await clearOfflineData();
-        const loginRes = await api.auth.login(username.trim().toLowerCase(), password);
+        const response = await api.auth.login(username.trim().toLowerCase(), password);
         await clearOfflineData();
-        const userProfile = loginRes?.user || (await api.auth.profile()).user;
+        if (!response?.user?.id) throw new Error('Missing login profile');
         if (!user.value) resetUserScopedState();
-        setUser(userProfile);
+        setUser(response.user);
         sessionExpired.value = false;
         isFirstUser.value = false;
         setSessionMarker(true);
@@ -193,13 +192,7 @@ export function useAuth() {
         password: payload.password,
       });
 
-      // Automatically log in following successful registration
-      const loginRes = await login(payload.username, payload.password);
-      if (loginRes.success) {
-        isFirstUser.value = false;
-        return { success: true };
-      }
-      return loginRes;
+      return await login(payload.username, payload.password);
     } catch (err: any) {
       const msg = err.message || 'Registration failed';
       authError.value = msg;
@@ -254,7 +247,7 @@ export function useAuth() {
     sessionExpired.value = false;
     logoutPending.value = false;
     isFirstUser.value = false;
-    initialized.value = false;
+    initialized = false;
   }
 
   return {
