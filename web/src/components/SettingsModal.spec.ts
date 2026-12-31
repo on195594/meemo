@@ -14,7 +14,7 @@ function render() {
 }
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(useSettings).mockReturnValue({ settings: ref({ ...initial }), isLoading: ref(false), saveSettings } as unknown as ReturnType<typeof useSettings>);
+  vi.mocked(useSettings).mockReturnValue({ settings: ref({ ...initial }), hasLoaded: ref(false), loadSettings: vi.fn(), saveSettings });
   saveSettings.mockResolvedValue({ success: true });
 });
 
@@ -63,19 +63,13 @@ describe('SettingsModal', () => {
     expect((wrapper.get('#settings-title-input').element as HTMLInputElement).value).toBe('Unsaved');
   });
 
-  it('allows closing during background settings loading and blocks close and navigation while saving', async () => {
+  it('allows closing before settings load and blocks close and navigation while saving', async () => {
     let finishSave!: (result: { success: boolean; error?: string }) => void;
     saveSettings.mockImplementationOnce(
       () => new Promise<{ success: boolean; error?: string }>((resolve) => {
         finishSave = resolve;
       })
     );
-    vi.mocked(useSettings).mockReturnValue({
-      settings: ref({ ...initial }),
-      isLoading: ref(true),
-      saveSettings,
-    } as unknown as ReturnType<typeof useSettings>);
-
     const bgWrapper = render();
     expect(bgWrapper.get('[type="submit"]').text()).toBe('Save Settings');
     await bgWrapper.get('.close-btn').trigger('click');

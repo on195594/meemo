@@ -52,9 +52,7 @@ const defaultSettings: AppSettings = {
 };
 
 const settings = ref<AppSettings>({ ...defaultSettings, theme: getStoredTheme() });
-const isLoading = ref(false);
 const hasLoaded = ref(false);
-const error = ref<string | null>(null);
 let requestGeneration = 0;
 let activeSettingsPromise: Promise<AppSettings> | null = null;
 
@@ -82,9 +80,7 @@ export function resetSettingsState(): void {
   requestGeneration++;
   activeSettingsPromise = null;
   settings.value = { ...defaultSettings, theme: getStoredTheme() };
-  isLoading.value = false;
   hasLoaded.value = false;
-  error.value = null;
   applyToDOM(settings.value);
 }
 
@@ -92,8 +88,6 @@ export function useSettings() {
   async function loadSettings(): Promise<AppSettings> {
     if (activeSettingsPromise) return activeSettingsPromise;
     const generation = ++requestGeneration;
-    isLoading.value = true;
-    error.value = null;
     activeSettingsPromise = (async () => {
       try {
         const res = await api.settings.get();
@@ -110,15 +104,11 @@ export function useSettings() {
         hasLoaded.value = true;
         applyToDOM(settings.value);
         return settings.value;
-      } catch (err: any) {
-        if (generation !== requestGeneration) return settings.value;
-        if (err.status !== 401) {
-          error.value = err.message || 'Failed to load settings';
-        }
+      } catch {
+        // Keep the current device/session settings if the request fails.
         return settings.value;
       } finally {
-        if (generation === requestGeneration) isLoading.value = false;
-        activeSettingsPromise = null;
+        if (generation === requestGeneration) activeSettingsPromise = null;
       }
     })();
     return activeSettingsPromise;
@@ -127,8 +117,6 @@ export function useSettings() {
   async function saveSettings(updates: Partial<AppSettings>): Promise<{ success: boolean; error?: string }> {
     activeSettingsPromise = null;
     const generation = ++requestGeneration;
-    isLoading.value = true;
-    error.value = null;
     if (updates.theme) {
       setStoredTheme(updates.theme);
     }
@@ -146,19 +134,13 @@ export function useSettings() {
       return { success: true };
     } catch (err: any) {
       if (generation !== requestGeneration) return { success: false, error: 'Session changed' };
-      const msg = err.message || 'Failed to save settings';
-      error.value = msg;
-      return { success: false, error: msg };
-    } finally {
-      if (generation === requestGeneration) isLoading.value = false;
+      return { success: false, error: err.message || 'Failed to save settings' };
     }
   }
 
   return {
     settings,
-    isLoading,
     hasLoaded,
-    error,
     loadSettings,
     saveSettings,
   };

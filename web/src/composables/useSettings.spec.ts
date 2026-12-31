@@ -154,22 +154,23 @@ describe('useSettings theme and wallpaper DOM state', () => {
     expect(res2.title).toBe('Deduplicated');
   });
 
-  it('clears active in-flight settings promise when saving new settings', async () => {
-    const pendingGet = deferred<{ settings: Record<string, unknown> }>();
-    apiMock.settings.get.mockReturnValue(pendingGet.promise);
-    apiMock.settings.save.mockResolvedValue({});
-    const { loadSettings, saveSettings } = useSettings();
+  it('keeps the current load shared when a save supersedes an earlier load', async () => {
+    const old = deferred<{ settings: Record<string, unknown> }>();
+    const fresh = deferred<{ settings: Record<string, unknown> }>();
+    apiMock.settings.get.mockReturnValueOnce(old.promise).mockReturnValueOnce(fresh.promise);
+    const { loadSettings, saveSettings, settings } = useSettings();
 
-    // Start a load
-    loadSettings();
-    expect(apiMock.settings.get).toHaveBeenCalledTimes(1);
+    const stale = loadSettings();
+    await saveSettings({ title: 'Saved' });
+    const current = loadSettings();
+    old.resolve({ settings: { title: 'Stale' } });
+    await stale;
+    expect(settings.value.title).toBe('Saved');
+    const shared = loadSettings();
+    fresh.resolve({ settings: { title: 'Fresh' } });
+    await Promise.all([current, shared]);
 
-    // Save should invalidate active in-flight load
-    await saveSettings({ title: 'New Title' });
-
-    // Next load should trigger a new GET request
-    apiMock.settings.get.mockResolvedValue({ settings: { title: 'New Title' } });
-    await loadSettings();
     expect(apiMock.settings.get).toHaveBeenCalledTimes(2);
+    expect(settings.value.title).toBe('Fresh');
   });
 });
