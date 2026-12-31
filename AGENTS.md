@@ -4,7 +4,7 @@ Instructions for coding agents working in Meemo.
 
 ## Project Overview
 
-Meemo is a lightweight Node.js/Express notes app with a Vue 3 frontend, MongoDB persistence, filesystem attachments, and Docker deployment.
+Meemo currently uses Node.js/Express, Vue 3 + TypeScript, MongoDB, filesystem attachments, and Docker. The [refactoring plan](docs/REFACTOR_PLAN.md) describes the target, not the running system. A request to review or update the plan is not a request to implement it.
 
 ## Source Map
 
@@ -15,33 +15,42 @@ Meemo is a lightweight Node.js/Express notes app with a Vue 3 frontend, MongoDB 
 - `src/storage/`: Filesystem attachments and short-lived MCP bootstrap callback storage.
 - `src/users.js`: User accounts and bcrypt password handling.
 - `web/`: Vue 3 + TypeScript frontend (`public/` and `web/dist/` are generated build output; do not hand-edit).
-- `web/src/api/types.ts`: Frontend HTTP DTO definitions paired with `web/src/api/client.ts`.
+- `web/src/api/`: HTTP types and client. During refactoring, use `web/src/domain/` for pure client decisions and `shared/` only for rules with real consumers on both sides.
 - `src/test/` & `web/src/`: Backend and frontend test suites.
 - `docs/`: Architecture, assistant, and operational runbooks (see [docs/README.md](docs/README.md)).
 
 ## Core Rules
 
 1. **Investigate first**: Inspect relevant callers and tests before modifying code.
-2. **Layer separation**: Keep HTTP concerns in `src/http/`, business logic in `src/services/`, persistence in `src/database/`, files in `src/storage/`.
-3. **No over-engineering**: Make the smallest root-cause change. Reuse existing code; do not add speculative abstractions, unrequested scripts, or extra layers. Stop as soon as the task works.
-4. **Style**: Preserve CommonJS with Promise-first `async`/`await`. Follow `.editorconfig` (4-space JS indentation).
+2. **Layer separation**: Keep HTTP concerns in `src/http/`, application workflows in `src/services/`, persistence in `src/database/` and files in `src/storage/`. Pure rules do not import those I/O layers.
+3. **One owner per rule**: Reuse the platform and existing libraries (Vue 3, Vue Router, Zod, markdown-it, DOMPurify, focus-trap). Keep business decisions independent of Vue and I/O. Do not rebuild framework features or add speculative layers. Migrate internal callers together; preserve external behavior.
+4. **Language**: Keep existing CommonJS entry points working. Prefer strict TypeScript for new business modules once T1 establishes loading and type checks. Migrate touched logic incrementally, not by bulk conversion. Use Promise-first `async`/`await` for async work and follow `.editorconfig`.
 5. **Security & State**: Never weaken auth or validation. Never commit secrets, hashes, or local data. Preserve unrelated user changes.
-6. **Single-maintainer workflow**: Direct commits and pushes to `master` with Conventional Commits (`feat:`, `fix:`, etc.) after targeted verification. No PRs required.
+6. **Delivery**: Use focused Conventional Commits. For ordinary tasks, verify the requested behavior, commit and push directly to `master`; no PR required. For the refactor, use the workflow below.
 
-## Targeted Validation
+## Long-running refactor
 
-Run only the narrowest check relevant to your change:
+- **Scope**: When asked to implement the [plan](docs/REFACTOR_PLAN.md), follow its dependencies and acceptance criteria through the requested scope. A full run includes its tooling, tests, CI, documentation, isolated experiments and verification. A named subset stops at that subset. Do not stop at the first working slice or ask for routine phase approvals.
+- **Progress**: Start with the smallest useful check, then run the milestone checks. Fix failures at their source and rerun. If blocked, continue independent work; never mark missing evidence as a pass. Use the plan's SQLite decision gate, not a calendar deadline. Report a blocker when no safe work remains or a user decision is required.
+- **Git**: Commit verified slices locally. Push the independently releasable A phase (including T1) to `master` after its checks. Keep B1–B5 on a separate branch off the verified A baseline; merge and push to `master` only after the full B acceptance checks. Never publish a partial storage switch or force-push.
+- **Resume**: Maintain one local, untracked `.pi/tasks/meemo-refactor.md` when implementation begins. Overwrite at milestones, before interruption and during long jobs: scope, branch/HEAD, completed checks and evidence, pending changes, jobs, blockers and next action. On resume verify Git state, logs and exit status before repeating work. Keep secrets and local data out of checkpoints and build contexts.
+- **Resources**: On the 2-vCPU host, run at most two CPU-heavy jobs at once and serialize builds/integration. Background long jobs with reduced priority, capture PID, log and exit status, and continue other work. Starting a job is not passing its check.
 
+## Validation
+
+Use targeted checks while editing; expand for shared contracts, builds and milestone acceptance. Run scripts only after they exist in the checkout.
+
+- **Docs/rules**: `git diff --check` and relative Markdown links.
+- **Pure logic / server types**: `npm run test:unit` after A1; `npm run typecheck` after T1.
 - **Frontend single test**: `npm --prefix web test -- src/path/to/file.spec.ts` (fast)
 - **Frontend types**: `npm --prefix web run typecheck`
-- **Frontend bundle** (only when bundling or preparing release): `npm run build`
-- **Backend / Database / API**: `npm test` (full suite) or `npm test -- src/test/<file>-test.js` (targeted; starts temporary MongoDB container unless `MEEMO_TEST_MONGODB_URL` with `test` in the URI is set)
+- **Frontend suite / bundle**: `npm --prefix web test` / `npm run build`
+- **Backend / Database / API**: `npm test` or `npm test -- src/test/<file>-test.js`. Use disposable test databases and attachment directories only. Until A1, unset `MEEMO_TEST_MONGODB_URL` and use the runner's temporary MongoDB container; never point destructive suites at an existing database.
 - **Deploy Script Check**: `bash -n deploy.sh && npx --no-install mocha src/test/deploy-test.js`
-
-**Do not run heavy Compose integration (`npm run verify:integration`) unless explicitly requested** — it rebuilds containers and is too heavy for a 2-vCPU host.
+- **Compose**: `npm run verify:integration` is included when implementing a milestone requiring it (B5) or when explicitly requested. First verify a unique disposable project, fresh volumes, isolated ports, test credentials and no production mounts, external services or shared resources. Scope teardown to that project. Otherwise skip heavy Compose for routine work.
 
 ## Deployment
 
-- Host deployment requires explicit user authorization.
-- Use `./deploy.sh`: updates only the Meemo container (MongoDB is shared and deployed independently).
+- Refactoring targets a fresh installation, not historical data migration. Never treat this as authorization to discard existing databases, attachments, browser drafts or credentials.
+- Production deployment, traffic changes, destructive migrations, credential changes and data removal outside disposable task resources require separate explicit authorization. For the current deployment use `./deploy.sh` only as authorized; shared MongoDB and other apps are out of scope.
 - Docs or test-only changes do not require rebuilding or redeploying.

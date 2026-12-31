@@ -15,7 +15,7 @@
 
 ## Proposals
 
-- [Refactoring plan (中文)](REFACTOR_PLAN.md): note ownership, isolated tests, and decision criteria for a fresh SQLite installation. Not the current deployment contract.
+- [Refactoring plan (中文)](REFACTOR_PLAN.md): pure TypeScript rules, Vue view boundaries, milestone checks, and the SQLite decision for a fresh installation. Not the current deployment contract.
 
 ## Repository maintenance
 
