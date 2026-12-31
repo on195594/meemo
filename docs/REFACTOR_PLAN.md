@@ -16,7 +16,7 @@
 
 ### TypeScript 与 Vue 的边界
 
-- **`shared/`：两端已在使用且语义相同的规则。** 从颜色键和标签词法开始。用常量推导类型；共用 DTO 仅含公开传输字段，不共享数据库行、凭证、UI 展示或权限判断。不能依赖 Node 专用模块、Vue、DOM 或 I/O。只有一个调用方的逻辑留在所属模块。
+- **`shared/`：两端已在使用且语义相同的规则。** 从颜色键和标签词法开始。共享模块可互相导入，但不依赖第三方运行时包、Node 专用模块、DOM 或 I/O。共用 DTO 仅含公开传输字段，不共享数据库行、凭证、UI 展示或权限判断。只有一个调用方的逻辑留在所属模块。
 - **`src/`：服务端规则与 I/O。** 全部后端源码和测试使用严格 TS。沿用 Express、Zod 和现有 MCP SDK 做边界校验；TS 类型不代替运行时校验。Markdown 上下文扫描归后端，浏览器继续用 markdown-it 和 DOMPurify 渲染、消毒。
 - **`web/src/domain/`：仅前端使用的纯决策。** 用普通数据实现更新构造、字段合并；不导入 Vue、路由、HTTP 客户端或浏览器存储。`api/` 管传输，`composables/` 管响应式状态、请求顺序、生命周期与副作用，`.vue` 管展示和交互。
 - **复用优先。** 路由、响应式更新、组件销毁和焦点约束继续交给 Vue Router、Vue 和 focus-trap。不重写 DOM 渲染器、事件总线、校验器或状态库；语言转换不改变无关业务行为，不拆空模块或引入整套 ORM、DI、构建框架。
@@ -52,7 +52,7 @@ REST / MCP / 公开列表 → 确定可见范围 + 解析词项 → MongoDB 过�
 
 - **全量转换。** `app.js` → `app.ts`；`src/` 下全部源码、测试和辅助文件、`scripts/build-frontend.js` 与 `scripts/gc-attachments.js` 一并改为 TS。保留浏览器直接加载的 `web/public/sw.js` 和 Shell 运维脚本；它们不是第二套后端。生成物不入库。
 - **一个运行路径。** 根包显式声明 ESM，使用 Node 24 原生类型擦除，统一以 `node app.ts` 启动。相对导入写实际扩展名，类型用 `import type`。替换 CommonJS 启动判断和目录定位，验证导入模块不会启动服务或执行 GC。核实本机、CI 和 Alpine 镜像支持所用 Node API；不为旧运行时留后备入口。
-- **类型检查覆盖整个范围。** 根包声明 TypeScript 和所需类型依赖；根 `tsconfig.json` 使用 `strict`、`noEmit`、`NodeNext`、`allowImportingTsExtensions` 和 `erasableSyntaxOnly`，覆盖入口、服务、共享模块、测试和 Node 脚本。CI 执行 `npm run typecheck`，不靠 `allowJs`、排除测试、批量 `any` 或关闭检查来达标。
+- **类型检查覆盖整个范围。** 根包声明 TypeScript 和所需类型依赖；根 `tsconfig.json` 使用 `strict`、`noEmit`、`NodeNext`、`allowImportingTsExtensions` 和 `erasableSyntaxOnly`，覆盖入口、服务、共享模块、测试和 Node 脚本。启用 `verbatimModuleSyntax: true`，让类型检查拒绝将纯类型作为值导入，避免 Node 启动时找不到导出。CI 执行 `npm run typecheck`，不靠 `allowJs`、排除测试、批量 `any` 或关闭检查来达标。
 - **共享源码直接消费。** `web/tsconfig.json` 保持 `noEmit`，开启 `allowImportingTsExtensions`，让 `vue-tsc` 接受共享模块间的 `.ts` 导入。沿用 Vite 和现有两套类型检查，不另建共享包或禁止模块互引。验证开发服务器能读取 `shared/`，不放开整个文件系统。Docker 的 `web-builder` 和最终镜像各自按相同相对布局复制 `shared/`；运行镜像保留根 `package.json`，不依赖开发工具。
 - **入口一起更新。** 同步根包脚本、锁文件、`runTests` 的 Mocha 匹配与定向命令、`localdevelopment`、`start.sh`、CI、GC 调用与文档。排除本地检查点和生成物。
 
@@ -63,7 +63,7 @@ REST / MCP / 公开列表 → 确定可见范围 + 解析词项 → MongoDB 过�
 | 任务与入口 | 改动 | 完成标准 |
 |---|---|---|
 | A1 测试隔离：`runTests`、`src/test/helpers.js` | 默认使用一次性容器。测试入口统一生成本次专用库名，按驱动解析的实际库名核对；外部测试连接也只能使用明确指定的可丢弃测试库。直接运行套件未获测试目标时拒绝清理，不回退到应用配置。纯搜索、内容测试移出 MongoDB 钩子，`npm run test:unit` 复用 Mocha。 | 主机名或参数带 `test` 但库名不合规时，在任何清理前拒绝；无 Docker、无数据库连接时纯测试通过。 |
-| T1 共享颜色契约：`src/note-colors.js`、`web/src/api/types.ts`、`web/src/constants/noteColors.ts` | 用唯一的 `as const` 颜色键列表推导 `NoteColor` 和 Zod 枚举；前端只维护显示名与样式，后端保留错误码和缺省策略。让两端直接引用同一份定义。 | 12 色顺序、缺省值和非法值行为不变；REST、MCP、导入与颜色选择器消费同一组键。无手写重复联合类型，干净安装、开发、测试、生产镜像均能加载。 |
+| T1 共享颜色契约：`src/note-colors.js`、`web/src/api/types.ts`、`web/src/constants/noteColors.ts` | `shared/note-colors.ts` 定义 `NOTE_COLORS` 常量并用 `as const` 推导 `NoteColor`。`src/http/` 用 `z.enum(NOTE_COLORS)` 校验 REST 和 MCP 输入；前端只维护显示名与样式，后端保留错误码和缺省策略。 | 12 色顺序、缺省值和非法值行为不变；REST、MCP、导入与颜色选择器消费同一组键。无手写重复联合类型，干净安装、开发、测试、生产镜像均能加载。 |
 | A2 内容派生：`thing-service.js`、`mcp-note-service.js`、`import-export-service.js` | 从 `src/tags.js` 和 `web/src/utils/markdown.ts` 提取共享标签词法，搜索和高亮仅复用相同语义。抽出纯扫描、派生与富文本渲染，复用现有上下文扫描器。输入为 `{content, attachments}`，附件必须显式传入。MCP 创建显式传空附件；更新使用原附件，正文未变时复用已存标签和链接类型，保持不渲染。 | 附件 `plan#123.txt`，正文 `see [plan#123.txt] #real`，REST、MCP 更新及导入均只得到 `real`；移除附件但保留正文后重算。代码块、链接、WikiLink 和重复标签不回退。 |
 | A3 写入契约：`src/http/routes/things.js`、两个笔记服务、`src/database/things.js` | 把 13 个位置参数改为 `put(ownerId, id, change)`。REST 解析全量替换，MCP 先按白名单合并局部变更，再共用字段构造。只写显式允许的字段，不增加 REST 写前读取。 | 同版本竞争仅一次成功；未授权、已删除或版本错误不修改任何派生数据。助手不可修改公开或共享笔记，保留单级撤销记录和所有者接管语义。 |
 | A4 前端变更：`useNotes.ts`、`NoteDetailModal.vue` | 抽出纯 TS `noteMutation.ts`，用 `UpdateThingRequest` 约束更新、撤销及三方合并，直接用 Vitest 的 Node 环境测试，不挂载组件。区分“未编辑正文”与“正文为空”；只在校验时判断空白，不把 `trim()` 后的旧正文写回。比较基线时保留有意义的缩进。 | 对 `"    #work\n"` 置顶、改色、归档或撤销后正文逐字不变，标签仍为空。并发修改不同字段可合并；同字段冲突或助手抢先写入时保留草稿。 |
@@ -96,15 +96,4 @@ REST / MCP / 公开列表 → 确定可见范围 + 解析词项 → MongoDB 过�
 2. 运行纯测试、两端类型检查、前后端全套测试和前端构建。对照基线核对 Mocha 实际发现的套件，防止改扩展名后漏跑或零测试通过。验证定向执行、应用启动与关闭、附件 GC 隔离 dry-run。
 3. 完成隔离 Compose 验证。确认最终镜像加载共享 TS，走通注册、登录、附件、笔记、分享与导入导出。验收通过后一次合入，不自动部署。需撤回时整体 revert 该代码提交，不重置数据库。回退也会撤掉 A1 与 A4；旧版本只用临时容器测试，恢复编辑前复核正文保护。
 
-按 [AGENTS.md](../AGENTS.md) 维护一个本地检查点，不为每个模块另写设计文档。最终交付按下表对比基线，列出已验证提交、未通过或未执行的检查，以及可恢复的下一步。明确区分本地验证和 CI 结果。
-
-| 指标 | 基线 → 目标 |
-|---|---|
-| 后端语言 | CommonJS 源码与测试 → 严格 TS、原生 ESM、单一启动入口，无旧 JS 实现 |
-| 共享规则 | 颜色和值类型、标签词法多处定义 → 各有一个 TS 来源，两端实际消费并检查类型 |
-| 前端业务决策 | 必须通过 Vue store 测试更新 → 普通数据即可测试提交和合并，组件测试只验证交互与生命周期 |
-| 内容规则修改 | 纯逻辑与数据库用例混排 → 无数据库即可验证 Markdown、标签和搜索解析 |
-| 笔记更新 | 13 个位置参数、两条写入路径 → 具名变更对象、同一字段构造与原子写入 |
-| 元数据编辑 | 可能改正文与标签 → 正文字节不变，冲突不吞草稿 |
-| 测试隔离 | 共享可变连接 → 双实例互不影响，临时资源按套件独立 |
-| 搜索边界 | 从 MongoDB 查询树反推业务意图 → 显式范围和搜索条件，原生查询只在数据库模块构造 |
+交付时按第 3、4 节对照基线，列出已验证提交、本地与 CI 结果、失败或未执行的检查及恢复步骤；沿用 [AGENTS.md](../AGENTS.md) 的单一检查点。
