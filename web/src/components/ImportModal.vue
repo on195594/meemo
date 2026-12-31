@@ -20,7 +20,7 @@
 
       <div class="modal-body">
         <p class="import-desc">
-          Select or drop a <code>.tar</code> archive previously exported from Meemo. Notes and attachments will be merged into your account.
+          Select or drop a <code>.tar</code> archive previously exported from {{ APP_NAME }} or Meemo. Notes and attachments will be merged into your account.
         </p>
 
         <!-- Drop Zone -->
@@ -37,7 +37,7 @@
             {{ selectedFile.name }} ({{ formatFileSize(selectedFile.size) || '0 B' }})
           </span>
           <span v-else class="drop-text">
-            Drop your <code>meemo-export.tar</code> here, or click to browse
+            Drop your <code>{{ EXPORT_FILENAME }}</code> here, or click to browse
           </span>
         </div>
         <input
@@ -104,6 +104,7 @@
 </template>
 
 <script setup lang="ts">
+import { APP_NAME, EXPORT_FILENAME } from '../../../shared/brand.ts';
 import { ref } from 'vue';
 import UiIcon from './UiIcon.vue';
 import { api } from '../api/client';
@@ -185,7 +186,7 @@ async function executeImport() {
     successResult.value = result;
     emit('imported');
   } catch (err: any) {
-    errorMessage.value = err.message || 'Import failed. Verify that archive is a valid Meemo tar file.';
+    errorMessage.value = err.message || 'Import failed. Verify that archive is a valid notes archive.';
   } finally {
     isImporting.value = false;
   }

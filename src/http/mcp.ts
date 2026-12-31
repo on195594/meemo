@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../shared/brand.ts';
 import express from 'express';
 import type { ErrorRequestHandler, Request } from 'express';
 import crypto from 'node:crypto';
@@ -107,7 +108,7 @@ export function createMcp(options: Options, logger: Logger, repos: Pick<Repos, '
         next();
     }, express.urlencoded({ extended: false, limit: authService.OAUTH_REQUEST_BYTES }), express.json({ limit: authService.OAUTH_REQUEST_BYTES }));
     protocol.get('/.well-known/oauth-protected-resource/mcp', function (req, res) {
-        res.json({ resource: settings.publicUrl + '/mcp', authorization_servers: [settings.publicUrl], scopes_supported: authService.ALLOWED_SCOPES, resource_name: 'Meemo private notes' });
+        res.json({ resource: settings.publicUrl + '/mcp', authorization_servers: [settings.publicUrl], scopes_supported: authService.ALLOWED_SCOPES, resource_name: `${APP_NAME} private notes` });
     });
     protocol.get('/.well-known/oauth-authorization-server', function (req, res) {
         res.json({ issuer: settings.publicUrl, authorization_endpoint: settings.publicUrl + '/oauth/authorize',

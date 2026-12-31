@@ -1,5 +1,5 @@
 <template>
-  <div id="meemo-app" :class="{ 'has-custom-bg': !!settings.backgroundImageDataUrl }">
+  <div id="emo-app" :class="{ 'has-custom-bg': !!settings.backgroundImageDataUrl }">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <!-- Session Expiration Alert Banner -->
     <div v-if="sessionExpired" class="session-expired-banner" role="alert">
@@ -45,14 +45,14 @@
         >
           <UiIcon name="menu" />
         </button>
-        <router-link to="/" class="brand-logo" title="Meemo Home">
+        <router-link to="/" class="brand-logo" :title="`${APP_NAME} Home`">
           <svg class="logo-mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
             <rect width="28" height="28" rx="8" fill="var(--md-sys-color-primary)" />
             <path d="M8.5 7.5h7.5l4.5 4.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-10.5a1.5 1.5 0 0 1-1.5-1.5v-11.5a1.5 1.5 0 0 1 1.5-1.5z" fill="var(--md-sys-color-on-primary)" />
             <path d="M16 7.5v3.5a1 1 0 0 0 1 1h3.5" fill="var(--md-sys-color-primary-container)" />
             <path d="M10.5 14.75h7M10.5 17.75h4.5" stroke="var(--md-sys-color-primary)" stroke-width="1.6" stroke-linecap="round" />
           </svg>
-          <span class="logo-text">{{ settings.title || 'Meemo' }}</span>
+          <span class="logo-text">{{ settings.title || APP_NAME }}</span>
         </router-link>
 
         <!-- Center: Header Global Sticky Search Bar -->
@@ -127,7 +127,7 @@
                   <a :href="`/api/rss/${user.username}`" target="_blank" rel="noopener" role="menuitem" tabindex="-1" class="dropdown-item" @click="closeUserMenu()">RSS Feed</a>
                   <hr class="dropdown-divider" role="separator" />
                   <button type="button" role="menuitem" tabindex="-1" class="dropdown-item" @click="openImport">Import</button>
-                  <a href="/api/export" download="meemo-export.tar" role="menuitem" tabindex="-1" class="dropdown-item" @click="closeUserMenu()">Export</a>
+                  <a href="/api/export" :download="EXPORT_FILENAME" role="menuitem" tabindex="-1" class="dropdown-item" @click="closeUserMenu()">Export</a>
                   <hr class="dropdown-divider" role="separator" />
                   <button type="button" role="menuitem" tabindex="-1" class="dropdown-item logout-btn menu-danger" @click="handleLogout">Log Out</button>
                 </div>
@@ -201,6 +201,7 @@
 </template>
 
 <script setup lang="ts">
+import { APP_NAME, EXPORT_FILENAME } from '../../shared/brand.ts';
 import { ref, computed, onMounted, onUnmounted, provide, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuth, hasSessionHint } from './composables/useAuth';
@@ -418,7 +419,7 @@ function onAuthSuccess() {
 
 function handleImportFinished() {
   // Keep ImportModal open so the user sees the completion banner and closes via Done.
-  window.dispatchEvent(new CustomEvent('meemo:imported'));
+  window.dispatchEvent(new CustomEvent('emo:imported'));
 }
 
 async function handleLogout() {
@@ -584,7 +585,7 @@ video {
   box-shadow: var(--keep-shadow-rest);
 }
 
-#meemo-app.has-custom-bg .app-nav {
+#emo-app.has-custom-bg .app-nav {
   background-color: color-mix(in srgb, var(--md-sys-color-surface) 92%, transparent);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);

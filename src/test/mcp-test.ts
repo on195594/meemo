@@ -17,12 +17,13 @@ import { createLogger } from '../http/middleware/logger.ts';
 import { hash } from '../services/mcp-auth-service.ts';
 import { clearDatabase, connectTestDb, insertThing } from './helpers.ts';
 
-const origin = 'https://meemo.example';
+const origin = 'https://emo.example';
+const mcpHost = new URL(origin).host;
 const callback = 'https://client.example/oauth/callback';
 const resource = origin + '/mcp';
 
 function protocol(app: express.Express, method: 'get' | 'post' | 'put' | 'delete' | 'options', path: string) {
-    return request(app)[method](path).set('Host', 'meemo.example');
+    return request(app)[method](path).set('Host', mcpHost);
 }
 function challenge(verifier: string) { return crypto.createHash('sha256').update(verifier).digest('base64url'); }
 
@@ -132,10 +133,11 @@ describe('MCP read/write tools and OAuth isolation', function () {
         await request(disabled).get('/oauth/token').expect(404);
         await request(disabled).get('/api/mcp/connections').expect(404);
         await request(disabled).post('/api/mcp/consent').set('Content-Type', 'application/json').send('{invalid').expect(404);
-        assert.throws(function () { createApp({ db, sessionMemory: true, mcp: { enabled: true, publicUrl: 'http://meemo.example', redirectUris: [callback] } }); });
+        assert.throws(function () { createApp({ db, sessionMemory: true, mcp: { enabled: true, publicUrl: 'http://emo.example', redirectUris: [callback] } }); });
         assert.throws(function () { createApp({ db, sessionMemory: true, mcp: { enabled: true, publicUrl: origin, redirectUris: ['https://client.example/*'] } }); });
         const metadata = await protocol(app, 'get', '/.well-known/oauth-protected-resource/mcp').expect(200);
         assert.equal(metadata.body.resource, resource);
+        assert.equal(metadata.body.resource_name, 'emo private notes');
         const oauth = await protocol(app, 'get', '/.well-known/oauth-authorization-server').expect(200);
         assert.deepEqual(oauth.body.grant_types_supported, ['authorization_code']);
         const unauthenticated = await protocol(app, 'post', '/mcp').expect(401);
@@ -328,7 +330,7 @@ describe('MCP read/write tools and OAuth isolation', function () {
         const oversized = Object.assign({}, params, { state: 's'.repeat(20000) });
         await protocol(app, 'get', '/oauth/authorize').query(oversized).expect(431);
         const server = http.createServer({ maxHeaderSize: 32768 }, app);
-        await request(server).get('/oauth/authorize').set('Host', 'meemo.example').query(oversized).expect(414);
+        await request(server).get('/oauth/authorize').set('Host', mcpHost).query(oversized).expect(414);
         await protocol(app, 'post', '/oauth/authorize').type('form').send(oversized).expect(413);
         for (const length of [5300, 6000]) {
             const inflatedState = '~'.repeat(length);
@@ -826,7 +828,7 @@ describe('MCP read/write tools and OAuth isolation', function () {
 
     it('enforces strict two-way isolation between browser sessions and MCP tokens', async function () {
         // 1. Browser session cookie cannot authenticate /mcp protocol endpoint without Bearer token
-        const sessionToMcp = await alice.post('/mcp').set('Host', 'meemo.example').set('Accept', 'application/json, text/event-stream')
+        const sessionToMcp = await alice.post('/mcp').set('Host', mcpHost).set('Accept', 'application/json, text/event-stream')
             .send({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
         assert.equal(sessionToMcp.status, 401);
         assert.equal(sessionToMcp.body.error, 'invalid_token');
@@ -898,7 +900,7 @@ describe('MCP read/write tools and OAuth isolation', function () {
                 closed = Promise.withResolvers<void>();
                 release = Promise.withResolvers<void>();
                 pending = http.request({ host: '127.0.0.1', port: address.port, path: '/mcp', method: 'POST', headers: {
-                    Host: 'meemo.example', Authorization: 'Bearer ' + aliceToken, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream'
+                    Host: mcpHost, Authorization: 'Bearer ' + aliceToken, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream'
                 } });
                 pending.on('error', function () {});
                 pending.end(JSON.stringify({ jsonrpc: '2.0', id: i, method: 'tools/list' }));
@@ -967,7 +969,7 @@ describe('MCP read/write tools and OAuth isolation', function () {
             const started = Date.now();
             const error = await new Promise<NodeJS.ErrnoException>(function (resolve, reject) {
                 const pending = http.request({ host: '127.0.0.1', port: address.port, path: '/mcp', method: 'POST', headers: {
-                    Host: 'meemo.example', Authorization: 'Bearer ' + aliceToken, 'Content-Type': 'application/json', 'Content-Length': '1000'
+                    Host: mcpHost, Authorization: 'Bearer ' + aliceToken, 'Content-Type': 'application/json', 'Content-Length': '1000'
                 } });
                 pending.setTimeout(2000, function () { pending.destroy(new Error('Server deadline did not close request')); });
                 pending.on('error', resolve);

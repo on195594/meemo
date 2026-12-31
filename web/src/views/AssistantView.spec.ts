@@ -27,7 +27,7 @@ describe('Assistant consent and connections', () => {
     mocks.route.name = 'assistant-authorize';
     mocks.route.query.request = 'a'.repeat(43);
     mocks.consent.mockResolvedValue({ clientName: '<script>malicious</script>', username: 'Alice', scope: 'notes.read', expiresIn: 86400, csrfToken: 'synthetic-csrf' });
-    mocks.connections.mockResolvedValue({ enabled: true, resource: 'https://meemo.example/mcp', csrfToken: 'synthetic-csrf', connections: [
+    mocks.connections.mockResolvedValue({ enabled: true, resource: 'https://emo.example/mcp', csrfToken: 'synthetic-csrf', connections: [
       { id: 'synthetic-grant', clientName: 'Gemini', scope: 'notes.read', expiresAt: '2026-10-13T00:00:00Z', createdAt: '2026-10-12T00:00:00Z' },
     ] });
     mocks.revoke.mockResolvedValue(undefined);

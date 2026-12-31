@@ -13,7 +13,7 @@
     <div class="modal-card">
       <header class="modal-header">
         <h2 id="modal-title" class="modal-title">
-          {{ isFirstUser ? 'Create First Account' : (activeTab === 'login' ? 'Log In to Meemo' : 'Create Account') }}
+          {{ isFirstUser ? 'Create First Account' : (activeTab === 'login' ? `Log In to ${APP_NAME}` : 'Create Account') }}
         </h2>
         <button type="button" class="close-btn" :disabled="isSubmitting" @click="handleClose" aria-label="Close modal">
           <UiIcon name="close" />
@@ -161,6 +161,7 @@
 </template>
 
 <script setup lang="ts">
+import { APP_NAME } from '../../../shared/brand.ts';
 import { ref, watch } from 'vue';
 import UiIcon from './UiIcon.vue';
 import { useAuth } from '../composables/useAuth';

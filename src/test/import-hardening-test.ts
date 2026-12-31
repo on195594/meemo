@@ -49,7 +49,7 @@ describe('Import Safety and Consistency', function () {
         client = await connectTestDb();
         const db = client.db();
         things = createThings(db);
-        testAttachmentDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meemo-import-storage-'));
+        testAttachmentDir = fs.mkdtempSync(path.join(os.tmpdir(), 'emo-import-storage-'));
         storage = createStorage(testAttachmentDir);
         const app = createApp({ db, storage, sessionMemory: true, sessionSecret: 'test' });
         const users = createUsers(db);

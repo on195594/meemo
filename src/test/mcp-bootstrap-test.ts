@@ -18,7 +18,7 @@ const origin = 'https://bootstrap.example',
     callback = 'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-synthetic-meemo';
 
 function directories() {
-    return fs.readdirSync(os.tmpdir()).filter(function (name) { return name.startsWith('meemo-mcp-bootstrap-'); });
+    return fs.readdirSync(os.tmpdir()).filter(function (name) { return name.startsWith('emo-mcp-bootstrap-'); });
 }
 
 function call(app: express.Express, method: 'get' | 'post', url: string) {

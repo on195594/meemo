@@ -281,7 +281,7 @@ describe('Runtime Dependency Injection and Graceful Shutdown', function () {
             const first = dbClient.db(db.databaseName + '_a');
             const second = dbClient.db(db.databaseName + '_b');
             const credentials = { username: 'sameuser', password: 'password123' };
-            const mcp = { enabled: true, publicUrl: 'https://meemo.example', redirectUris: ['https://client.example/cb'] };
+            const mcp = { enabled: true, publicUrl: 'https://emo.example', redirectUris: ['https://client.example/cb'] };
             async function launch(database: Db, name: string) {
                 const instance = await startServer({ ...defaults, mcp, db: database, attachmentDir: path.join(root, name) });
                 instances.push(instance);

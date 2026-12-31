@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 export default function createCaptureStore(until: number) {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'meemo-mcp-bootstrap-'));
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'emo-mcp-bootstrap-'));
     const filename = path.join(directory, 'callbacks.json');
     const entries: { receivedAt: string; redirectUris: string[] }[] = [];
     let saving = Promise.resolve();

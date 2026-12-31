@@ -278,7 +278,7 @@ describe('App authenticated note flows', () => {
     wrapper = (await renderApp(fetchMock)).wrapper;
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(wrapper.get('.theme-toggle-btn').attributes('aria-label')).toContain('Dark');
-    expect(wrapper.get('#meemo-app').classes()).toContain('has-custom-bg');
+    expect(wrapper.get('#emo-app').classes()).toContain('has-custom-bg');
     expect(document.body.style.backgroundImage).toContain(WALLPAPER);
 
     await wrapper.get('.user-profile-btn').trigger('click');
@@ -286,7 +286,7 @@ describe('App authenticated note flows', () => {
     (document.querySelector('.action-menu-panel .logout-btn') as HTMLButtonElement).click();
     await settle();
 
-    expect(wrapper.get('#meemo-app').classes()).not.toContain('has-custom-bg');
+    expect(wrapper.get('#emo-app').classes()).not.toContain('has-custom-bg');
     expect(document.body.style.backgroundImage).toBe('');
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
@@ -326,7 +326,7 @@ describe('App authenticated note flows', () => {
     expect(calledUrls().filter((u) => u === '/api/settings')).toHaveLength(1);
     expect(calledUrls().filter((u) => u.startsWith('/api/things?'))).toHaveLength(1);
     expect(wrapper.text()).toContain('A private note');
-    expect(wrapper.get('#meemo-app').classes()).toContain('has-custom-bg');
+    expect(wrapper.get('#emo-app').classes()).toContain('has-custom-bg');
   });
 
   it('recovers cleanly when parallel boot hits an expired session and user logs in again', async () => {

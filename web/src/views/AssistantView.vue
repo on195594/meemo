@@ -5,7 +5,7 @@
       <span>Back to notes</span>
     </router-link>
     <h1 id="assistant-heading">{{ authorizing ? 'Connect an assistant' : 'Assistant connections' }}</h1>
-    <p v-if="!isAuthenticated">Log in to your Meemo account to continue.</p>
+    <p v-if="!isAuthenticated">Log in to your {{ APP_NAME }} account to continue.</p>
     <button v-if="!isAuthenticated" type="button" @click="openAuthModal?.('login')">Log in</button>
     <p v-else-if="loading" role="status">Loading connection details…</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
@@ -40,7 +40,7 @@
             <button type="button" :disabled="busy" :aria-label="`Revoke ${connection.clientName}`" @click="revoke(connection.id)">Revoke</button>
           </li>
         </ul>
-        <p>Revoking stops subsequent calls, not content already returned. Logging out of Meemo does not revoke these connections.</p>
+        <p>Revoking stops subsequent calls, not content already returned. Logging out of {{ APP_NAME }} does not revoke these connections.</p>
       </template>
       <p v-if="notice" role="status">{{ notice }}</p>
       <button v-if="error" type="button" :disabled="busy" @click="load">Retry</button>
@@ -50,6 +50,7 @@
 </template>
 
 <script setup lang="ts">
+import { APP_NAME } from '../../../shared/brand.ts';
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import UiIcon from '../components/UiIcon.vue';

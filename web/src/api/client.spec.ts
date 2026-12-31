@@ -125,13 +125,13 @@ describe('API unauthorized generation', () => {
   });
 
   it('discards the unused boot list on the first changed filter', async () => {
-    const win = window as Window & { __meemoPrefetch?: unknown };
-    win.__meemoPrefetch = {
+    const win = window as Window & { __emoPrefetch?: unknown };
+    win.__emoPrefetch = {
       '/api/things': { url: '/api/things?archived=false', response: Promise.resolve(Response.json({ things: ['stale'] })) },
     };
     fetchMock.mockImplementation(async () => Response.json({ things: [] }));
     expect(await api.things.list({ archived: true })).toEqual({ things: [] });
-    expect(win.__meemoPrefetch).toBeUndefined();
+    expect(win.__emoPrefetch).toBeUndefined();
     expect(await api.things.list({ archived: false })).toEqual({ things: [] });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -162,8 +162,8 @@ describe('API unauthorized generation', () => {
   });
 
   it('consumes boot prefetch once for GET and discards unused prefetches across auth changes', async () => {
-    const win = window as Window & { __meemoPrefetch?: unknown };
-    win.__meemoPrefetch = {
+    const win = window as Window & { __emoPrefetch?: unknown };
+    win.__emoPrefetch = {
       '/api/profile': { url: '/api/profile', response: Promise.resolve(Response.json({ user: { id: 'prefetched' } })) },
       '/api/settings': { url: '/api/settings', response: Promise.resolve(Response.json({ settings: { title: 'Stale' } })) },
     };
@@ -179,7 +179,7 @@ describe('API unauthorized generation', () => {
     // Auth transition clears any remaining unused prefetches.
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     await api.auth.logout();
-    expect(win.__meemoPrefetch).toBeUndefined();
+    expect(win.__emoPrefetch).toBeUndefined();
 
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ settings: { title: 'Fresh' } }), { status: 200 }));
     expect(await api.settings.get()).toEqual({ settings: { title: 'Fresh' } });

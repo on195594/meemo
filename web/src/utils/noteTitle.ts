@@ -1,4 +1,4 @@
-// Meemo stores only `content`; a leading `# Heading` line acts as the Keep-style note title.
+// emo stores only `content`; a leading `# Heading` line acts as the Keep-style note title.
 const TITLE_RE = /^# (.+)\r?\n?/;
 
 export function splitTitle(content: string): { title: string; body: string } {
