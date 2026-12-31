@@ -1,5 +1,5 @@
 /**
- * Paper Journal Design System Tokens for emo
+ * Paper Journal Design System Tokens for Meemo
  * Warm writing-paper surfaces, ink text, pine-green accent, and a 12-tone watercolor stationery palette.
  * Explicit Light and Dark token sets maintain WCAG AA contrast across all surfaces.
  */
@@ -284,25 +284,25 @@ kbd,
   background-color: var(--md-sys-color-outline);
 }
 
-#emo-app {
+#meemo-app {
   min-height: 100vh;
   color: var(--md-sys-color-on-surface);
   background-color: transparent;
 }
 
 /* Protective canvas overlay when a custom background wallpaper is active.
-   NOTE: Do NOT use backdrop-filter on #emo-app as it forms a containing block
+   NOTE: Do NOT use backdrop-filter on #meemo-app as it forms a containing block
    for position: fixed descendants (modals, floating batch action bar). */
-#emo-app.has-custom-bg {
+#meemo-app.has-custom-bg {
   background-color: rgba(245, 241, 232, 0.88);
 }
 
-:root[data-theme="dark"] #emo-app.has-custom-bg {
+:root[data-theme="dark"] #meemo-app.has-custom-bg {
   background-color: rgba(27, 25, 22, 0.88);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) #emo-app.has-custom-bg {
+  :root:not([data-theme="light"]) #meemo-app.has-custom-bg {
     background-color: rgba(27, 25, 22, 0.88);
   }
 }

@@ -53,19 +53,19 @@ const unauthorizedHandlers = new Set<UnauthorizedHandler>();
 let authGeneration = 0;
 
 type PrefetchWindow = Window & {
-  __emoPrefetch?: Record<string, { url: string; response: Promise<Response> }>;
+  __meemoPrefetch?: Record<string, { url: string; response: Promise<Response> }>;
 };
 
 function clearPrefetch(): void {
   if (typeof window !== 'undefined') {
-    delete (window as PrefetchWindow).__emoPrefetch;
+    delete (window as PrefetchWindow).__meemoPrefetch;
   }
 }
 
 function consumePrefetch(path: string, options: RequestInit, requestGeneration: number): Promise<Response> | null {
   if (typeof window === 'undefined' || requestGeneration !== 0) return null;
   if (options.method && options.method !== 'GET') return null;
-  const map = (window as PrefetchWindow).__emoPrefetch;
+  const map = (window as PrefetchWindow).__meemoPrefetch;
   const endpoint = path.split('?')[0];
   const entry = map?.[endpoint];
   if (!map || !entry) return null;

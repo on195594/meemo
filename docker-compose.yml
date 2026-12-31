@@ -1,8 +1,8 @@
 services:
-  emo:
+  meemo:
     build:
       context: .
-    image: emo:local
+    image: meemo:local
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m

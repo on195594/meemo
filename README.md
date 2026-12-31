@@ -1,4 +1,4 @@
-# emo
+# Meemo
 
 A self-hosted notes app with a Vue 3 interface, Express, MongoDB and filesystem attachments.
 
@@ -20,8 +20,6 @@ Open <http://localhost:3000> and register the first account. Keep the secret sta
 Before public use, secure registration, set `APP_ORIGIN` to the public HTTPS origin and configure a trusted [reverse proxy](docs/nginx-reverse-proxy.conf).
 
 ## Configuration
-
-Upgrading from Meemo? Keep the original Compose project name (`docker compose -p <original-project> ...`) to reuse the database and attachment volumes. The standalone app service is now `emo`. Database names, `MEEMO_*` settings, browser storage keys and archive format are unchanged.
 
 The [standalone Compose file](docker-compose.yml) sets production mode, internal port `3000`, MongoDB at `mongodb://mongodb:27017/meemo` and storage at `/app/data/storage`. It reads these host variables from the environment or `.env`:
 
@@ -67,9 +65,5 @@ To inspect orphan attachments without deleting them, run `node scripts/gc-attach
 ## Production deployment
 
 The managed host uses a separate Compose project and shared MongoDB. Follow the [release checklist](docs/RELEASE_CHECKLIST.md), not the standalone quick start. See [backup and restore](docs/BACKUP_RESTORE.md) before data operations.
-
-## Project history
-
-emo is independently maintained by [on195594](https://github.com/on195594). It builds on [Meemo](https://github.com/jakoblo/meemo) under the [MIT license](LICENSE). Earlier pull requests and release notes remain in the [original repository](https://github.com/on195594/meemo).
 
 [Documentation](docs/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT License](LICENSE)

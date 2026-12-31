@@ -1,4 +1,3 @@
-import { APP_NAME } from '../../shared/brand.ts';
 import { MongoServerError } from 'mongodb';
 import type { Db } from 'mongodb';
 
@@ -26,7 +25,7 @@ export function createSettings(db: Db) {
     async function get(ownerId: string): Promise<SettingsValue> {
         const doc = await settings.findOne({ ownerId });
         if (doc && typeof doc.value === 'object') return doc.value;
-        return { title: APP_NAME };
+        return { title: 'Meemo' };
     }
 
     return { get, put, ensureIndexes };

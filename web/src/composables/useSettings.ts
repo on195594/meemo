@@ -1,4 +1,3 @@
-import { APP_NAME } from '../../../shared/brand.ts';
 import { ref } from 'vue';
 import { api } from '../api/client';
 
@@ -47,7 +46,7 @@ interface AppSettings {
 
 // theme is intentionally absent: the device-local meemo_theme is the fallback, not 'auto'.
 const defaultSettings: AppSettings = {
-  title: APP_NAME,
+  title: 'Meemo',
   wide: false,
   backgroundImageDataUrl: '',
 };
@@ -59,7 +58,7 @@ let activeSettingsPromise: Promise<AppSettings> | null = null;
 
 function applyToDOM(s: AppSettings) {
   if (typeof document !== 'undefined') {
-    document.title = s.title || APP_NAME;
+    document.title = s.title || 'Meemo';
     const activeTheme = s.theme || getStoredTheme();
     applyThemeToDOM(activeTheme);
     if (s.backgroundImageDataUrl) {

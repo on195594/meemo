@@ -1,4 +1,3 @@
-import { APP_NAME } from '../../shared/brand.ts';
 import { McpServer } from '@modelcontextprotocol/server';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
@@ -21,7 +20,7 @@ function failure(code: string, message: string): CallToolResult {
 }
 
 export default function createServer(things: Things, logger: Logger, requestId: string) {
-    const server = new McpServer({ name: APP_NAME, version: '1.0.0' });
+    const server = new McpServer({ name: 'Meemo', version: '1.0.0' });
 
     function register<Shape extends z.ZodRawShape>(
         name: string, description: string, inputSchema: z.ZodObject<Shape>,
@@ -51,7 +50,7 @@ export default function createServer(things: Things, logger: Logger, requestId: 
                 // Envelope headroom includes request IDs, capped at 256 serialized bytes by the transport entrypoint.
                 if (Buffer.byteLength(JSON.stringify(response)) > 128 * 1024 - 1024) {
                     code = 'result_too_large';
-                    return failure(code, `Result exceeds 128 KiB; use a smaller page or read this note in ${APP_NAME}. Content was not truncated.`);
+                    return failure(code, 'Result exceeds 128 KiB; use a smaller page or read this note in Meemo. Content was not truncated.');
                 }
                 return response;
             } catch (error) {

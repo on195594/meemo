@@ -70,7 +70,7 @@ describe('Export and Import Round-Trip Safety Net', function () {
 
     it('step 2: exports source account data into a valid tarball archive', async () => {
         const res = await exporterAgent.get('/api/export').buffer(true).parse(binaryParser).expect(200);
-        assert(res.header['content-disposition'].includes('emo-export.tar'));
+        assert(res.header['content-disposition'].includes('meemo-export.tar'));
         assert(Buffer.isBuffer(res.body));
         assert(res.body.length > 512);
         exportedTarBuffer = res.body;

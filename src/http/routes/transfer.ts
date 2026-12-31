@@ -1,4 +1,3 @@
-import { EXPORT_FILENAME } from '../../../shared/brand.ts';
 import type { RequestHandler, Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import type { Things } from '../../database/things.ts';
@@ -19,7 +18,7 @@ export function registerRoutes(router: Router, auth: RequestHandler, upload: Req
 
     router.get('/api/export', auth, transferRateLimit, asyncHandler(async (req, res) => {
         const stream = await createExport(things, storage, req.user.id);
-        res.attachment(EXPORT_FILENAME);
+        res.attachment('meemo-export.tar');
         stream.pipe(res);
     }));
     router.post('/api/import', auth, transferRateLimit, upload, asyncHandler(async (req, res) => {

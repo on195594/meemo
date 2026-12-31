@@ -34,4 +34,4 @@ The test runner creates a private attachment directory and a fresh database per 
 
 `npm run verify:integration` requires Docker Compose 2.24.4+ (port override), curl and Python 3. It builds a unique image and uses fresh project volumes and a loopback-only port, then removes those resources. Do not run it against a production configuration.
 
-Routine host deployment uses [Deployment and releases](docs/RELEASE_CHECKLIST.md#routine-host-deployment) and updates only the emo container.
+Routine host deployment uses [Deployment and releases](docs/RELEASE_CHECKLIST.md#routine-host-deployment) and updates only the Meemo container.

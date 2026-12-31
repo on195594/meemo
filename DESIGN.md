@@ -1,6 +1,6 @@
 ---
-name: emo Design System
-description: Paper Journal visual system for emo (warm writing paper, ink text, pine-green accent, and watercolor stationery sheets)
+name: Meemo Design System
+description: Paper Journal visual system for Meemo (warm writing paper, ink text, pine-green accent, and watercolor stationery sheets)
 colors:
   primary: "#3d5f52"
   on-primary: "#ffffff"

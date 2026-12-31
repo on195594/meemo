@@ -1,4 +1,3 @@
-import { APP_NAME } from '../../../shared/brand.ts';
 import type { Request, Router } from 'express';
 import RSS from 'rss';
 import type { Repos } from '../../database/index.ts';
@@ -43,7 +42,7 @@ export function registerRoutes(router: Router, repos: Pick<Repos, 'things' | 'us
         const webServer = (process.env.APP_ORIGIN || 'http://localhost').replace(/\/+$/, '');
         const title = data.settings?.title;
         const rss = new RSS({
-            title: typeof title === 'string' && title ? title : APP_NAME,
+            title: typeof title === 'string' && title ? title : 'Meemo',
             feed_url: '',
             image_url: webServer + '/favicon.png',
             site_url: webServer

@@ -42,7 +42,7 @@
             v-model="formTitle"
             type="text"
             class="form-input"
-            :placeholder="APP_NAME"
+            placeholder="Meemo"
             :disabled="isSaving"
           />
         </div>
@@ -115,7 +115,6 @@
 </template>
 
 <script setup lang="ts">
-import { APP_NAME } from '../../../shared/brand.ts';
 import { ref, computed, watch } from 'vue';
 import UiIcon from './UiIcon.vue';
 import { useSettings, type ThemeMode, getStoredTheme } from '../composables/useSettings';
@@ -131,7 +130,7 @@ const emit = defineEmits<{
 
 const { settings, saveSettings } = useSettings();
 
-const formTitle = ref<string>(APP_NAME);
+const formTitle = ref('Meemo');
 const formTheme = ref<ThemeMode>('auto');
 const formWide = ref(false);
 const formBackgroundUrl = ref('');
@@ -157,7 +156,7 @@ watch(
     if (open) {
       errorMessage.value = null;
       isSaving.value = false;
-      formTitle.value = settings.value.title || APP_NAME;
+      formTitle.value = settings.value.title || 'Meemo';
       formTheme.value = settings.value.theme || getStoredTheme();
       formWide.value = !!settings.value.wide;
       formBackgroundUrl.value = settings.value.backgroundImageDataUrl || '';
@@ -223,7 +222,7 @@ async function handleSave() {
   isSaving.value = true;
   try {
     const result = await saveSettings({
-      title: formTitle.value.trim() || APP_NAME,
+      title: formTitle.value.trim() || 'Meemo',
       theme: formTheme.value,
       wide: formWide.value,
       backgroundImageDataUrl: formBackgroundUrl.value,

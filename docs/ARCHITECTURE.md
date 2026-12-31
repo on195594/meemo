@@ -1,6 +1,6 @@
 # Architecture
 
-emo is a modular monolith: one Express application serves the Vue 3 SPA, REST API and optional MCP/OAuth endpoints. MongoDB stores structured data, the filesystem stores attachments. Keep these boundaries unless measurements justify more infrastructure.
+Meemo is a modular monolith: one Express application serves the Vue 3 SPA, REST API and optional MCP/OAuth endpoints. MongoDB stores structured data, the filesystem stores attachments. Keep these boundaries unless measurements justify more infrastructure.
 
 ## Runtime and ownership
 

@@ -305,7 +305,7 @@ async function extractArchive(filePath: string, tempExtractDir: string) {
 }
 
 export async function importArchive(things: Things, storage: Storage, userId: string, filePath: string) {
-    const directory = await files.mkdtemp(path.join(os.tmpdir(), 'emo-import-'));
+    const directory = await files.mkdtemp(path.join(os.tmpdir(), 'meemo-import-'));
     return withCleanup('remove temporary extraction directory', directory, storage.removeDirectory, async () => {
         await extractArchive(filePath, directory);
         const rows = await readArchiveData(directory);

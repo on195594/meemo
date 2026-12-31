@@ -9,14 +9,14 @@ for command in docker curl python3; do
     }
 done
 docker info >/dev/null
-work="$(mktemp -d "${TMPDIR:-/tmp}/emo-verify.XXXXXXXX")"
-project="emo-verify-$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
+work="$(mktemp -d "${TMPDIR:-/tmp}/meemo-verify.XXXXXXXX")"
+project="meemo-verify-$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
 port="${MEEMO_VERIFY_PORT:-}"
 [[ -z "$port" || "$port" =~ ^[0-9]{1,5}$ ]] || exit 2
 compose=(docker compose --env-file /dev/null --project-name "$project" -f docker-compose.yml -f "$work/override.yml")
 
 # Never tag the normal development image or expose the disposable registration endpoint publicly.
-printf '%s\n' 'services:' '  emo:' "    image: $project:smoke" '    ports: !override' \
+printf '%s\n' 'services:' '  meemo:' "    image: $project:smoke" '    ports: !override' \
     "      - \"127.0.0.1:$port:3000\"" > "$work/override.yml"
 export SESSION_SECRET='ci-only-session-secret-at-least-32-characters'
 export REGISTRATION_MODE=open APP_ORIGIN=http://localhost:3000 MEEMO_PORT=3000
@@ -28,8 +28,8 @@ cleanup() {
 trap cleanup EXIT
 
 "${compose[@]}" up --build --detach --wait --wait-timeout 120
-base="http://$("${compose[@]}" port emo 3000)"
-"${compose[@]}" exec -T emo node --input-type=module -e '
+base="http://$("${compose[@]}" port meemo 3000)"
+"${compose[@]}" exec -T meemo node --input-type=module -e '
     import assert from "node:assert/strict";
     import { NOTE_COLORS } from "./shared/note-colors.ts";
     import { startServer } from "./app.ts";

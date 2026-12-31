@@ -29,7 +29,7 @@ if (args[0] === 'build') {
 } else if (args[0] === 'inspect') console.log(state.running);
 else if (args[0] === 'image' && args[1] === 'inspect') console.log(state.latest);
 else if (args[0] === 'tag') {
-    assert.deepEqual(args, ['tag', 'old-image', 'emo:latest']);
+    assert.deepEqual(args, ['tag', 'old-image', 'meemo:latest']);
     state.latest = 'old-image';
 } else if (args[0] === 'compose') {
     assert.deepEqual(args.slice(1, 3), ['--project-directory', '/home/lin/meemo']);

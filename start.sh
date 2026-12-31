@@ -4,5 +4,5 @@ set -eu
 
 mkdir -p "${ATTACHMENT_DIR}"
 
-echo "=> Start emo"
+echo "=> Start Meemo"
 exec node /app/code/app.ts

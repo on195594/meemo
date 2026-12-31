@@ -66,6 +66,6 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           push: false
-          tags: emo:ci
+          tags: meemo:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max

@@ -1,4 +1,4 @@
-// emo service worker: cached app assets for instant start, cached reads for offline viewing.
+// Meemo service worker: cached app assets for instant start, cached reads for offline viewing.
 // Writes, auth, assistant/OAuth and file routes always go straight to the network.
 const VERSION = 'v1';
 const SHELL = 'meemo-shell-' + VERSION;

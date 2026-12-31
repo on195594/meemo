@@ -32,7 +32,7 @@ export function createUploads() {
     const maxAttachmentSize = parseInt(process.env.MAX_ATTACHMENT_SIZE || '', 10) || (10 * 1024 * 1024);
     const maxImportSize = parseInt(process.env.MAX_IMPORT_SIZE || '', 10) || (50 * 1024 * 1024);
     const owner = process.geteuid?.() ?? process.pid;
-    const dir = path.join(os.tmpdir(), 'emo-uploads-' + owner);
+    const dir = path.join(os.tmpdir(), 'meemo-uploads-' + owner);
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     fs.chmodSync(dir, 0o700);
     return {

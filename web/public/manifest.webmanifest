@@ -1,6 +1,6 @@
 {
-  "name": "emo",
-  "short_name": "emo",
+  "name": "Meemo",
+  "short_name": "Meemo",
   "description": "Self-hosted notes",
   "start_url": "/",
   "scope": "/",

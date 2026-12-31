@@ -57,7 +57,7 @@ describe('Upload Limits and Storage Key Hardening', function () {
     it('removes temporary disk files when a multipart uploader disconnects', async function () {
         this.timeout(6000);
         const owner = typeof process.geteuid === 'function' ? process.geteuid() : process.pid;
-        const directory = path.join(os.tmpdir(), 'emo-uploads-' + owner);
+        const directory = path.join(os.tmpdir(), 'meemo-uploads-' + owner);
         const receiver = express();
         receiver.use(createUploads().attachmentUpload, (req, res) => res.end());
         const server = http.createServer(receiver);

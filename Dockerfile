@@ -24,10 +24,10 @@ LABEL org.opencontainers.image.authors="on195594" \
       org.opencontainers.image.created="${CREATED}" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${COMMIT}" \
-      org.opencontainers.image.url="https://github.com/on195594/emo" \
-      org.opencontainers.image.documentation="https://github.com/on195594/emo/blob/master/README.md" \
-      org.opencontainers.image.source="https://github.com/on195594/emo" \
-      org.opencontainers.image.title="emo" \
+      org.opencontainers.image.url="https://github.com/on195594/meemo" \
+      org.opencontainers.image.documentation="https://github.com/on195594/meemo/blob/master/README.md" \
+      org.opencontainers.image.source="https://github.com/on195594/meemo" \
+      org.opencontainers.image.title="Meemo" \
       org.opencontainers.image.description="Personal notes, ideas, links, and tasks"
 
 RUN apk add --no-cache nodejs \

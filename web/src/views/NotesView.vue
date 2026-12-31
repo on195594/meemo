@@ -4,7 +4,7 @@
     <template v-if="!isAuthenticated">
       <div v-if="authLoading" class="loading-state">
         <span class="spinner"></span>
-        <p>Loading {{ APP_NAME }}...</p>
+        <p>Loading Meemo...</p>
       </div>
 
       <!-- Guest Welcome / Sign In Prompt -->
@@ -16,7 +16,7 @@
       >
         <div class="hero-copy">
           <template v-if="isFirstUser">
-            <h1 id="welcome-heading">Welcome to {{ APP_NAME }}</h1>
+            <h1 id="welcome-heading">Welcome to Meemo</h1>
             <p>Create your administrator account to capture markdown notes, checklists, and files in a calm workspace.</p>
             <button type="button" class="hero-btn primary" @click="triggerAuthModal('register')">
               Create Administrator Account
@@ -222,7 +222,6 @@
 </template>
 
 <script setup lang="ts">
-import { APP_NAME } from '../../../shared/brand.ts';
 import { ref, shallowRef, computed, watch, nextTick, onMounted, onUnmounted, inject, type Ref, type CSSProperties } from 'vue';
 import UiIcon from '../components/UiIcon.vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -830,7 +829,7 @@ watch(streamRef, (el) => {
 
 onMounted(() => {
   setupIntersectionObserver();
-  window.addEventListener('emo:imported', handleImportEvent);
+  window.addEventListener('meemo:imported', handleImportEvent);
   window.addEventListener('keydown', handleGlobalKeydown);
 });
 
@@ -841,7 +840,7 @@ onUnmounted(() => {
   if (snackbarTimer) clearTimeout(snackbarTimer);
   resizeObserver?.disconnect();
   disconnectCardObserver();
-  window.removeEventListener('emo:imported', handleImportEvent);
+  window.removeEventListener('meemo:imported', handleImportEvent);
   window.removeEventListener('keydown', handleGlobalKeydown);
 });
 </script>

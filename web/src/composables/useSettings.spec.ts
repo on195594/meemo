@@ -67,7 +67,7 @@ describe('useSettings theme and wallpaper DOM state', () => {
     await saveSettings({ theme: 'dark', backgroundImageDataUrl: WALLPAPER });
 
     expect(apiMock.settings.save).toHaveBeenCalledWith(
-      expect.objectContaining({ theme: 'dark', backgroundImageDataUrl: WALLPAPER, title: 'emo' }),
+      expect.objectContaining({ theme: 'dark', backgroundImageDataUrl: WALLPAPER, title: 'Meemo' }),
     );
   });
 
@@ -102,7 +102,7 @@ describe('useSettings theme and wallpaper DOM state', () => {
     resetSettingsState();
 
     expect(settings.value.backgroundImageDataUrl).toBe('');
-    expect(settings.value.title).toBe('emo');
+    expect(settings.value.title).toBe('Meemo');
     expect(settings.value.theme).toBe('dark');
     expect(document.body.style.backgroundImage).toBe('');
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');

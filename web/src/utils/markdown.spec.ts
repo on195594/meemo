@@ -98,9 +98,9 @@ describe('renderMarkdown', () => {
 
 describe('highlightKeyword', () => {
   it('highlights single keyword in text nodes', () => {
-    const html = '<p>Hello world from emo</p>';
+    const html = '<p>Hello world from Meemo</p>';
     const highlighted = highlightKeyword(html, 'world');
-    expect(highlighted).toBe('<p>Hello <mark>world</mark> from emo</p>');
+    expect(highlighted).toBe('<p>Hello <mark>world</mark> from Meemo</p>');
   });
 
   it('highlights multiple terms separated by whitespace or Chinese punctuation', () => {
