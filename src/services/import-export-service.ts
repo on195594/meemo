@@ -222,11 +222,22 @@ async function rollback(things: Things, storage: Storage, userId: string, ids: s
             failures.push({ operation: 'remove imported things', target: chunk.length + ' things', error });
         }
     }
+    // Edited rows survive purgeImported. As in GC, recheck the storage key immediately before deletion.
     for (const file of copiedFiles) {
+        const target = path.basename(file);
+        try {
+            if (await things.hasReference(target)) {
+                failures.push({ operation: 'remove imported attachment', target, error: new Error('still referenced') });
+                continue;
+            }
+        } catch (error) {
+            failures.push({ operation: 'check references before further attachment cleanup', target, error });
+            break;
+        }
         try {
             await storage.removeFile(file);
         } catch (error) {
-            failures.push({ operation: 'remove imported attachment', target: path.basename(file), error });
+            failures.push({ operation: 'remove imported attachment', target, error });
         }
     }
     return failures;

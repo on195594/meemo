@@ -12,6 +12,7 @@ import { createThings, encodeCursor } from '../database/things.ts';
 import type { Things } from '../database/things.ts';
 import { createApp } from '../http/app.ts';
 import { createExport, importArchive, importUploadedArchive } from '../services/import-export-service.ts';
+import { put } from '../services/thing-service.ts';
 import { createStorage } from '../storage/local-storage.ts';
 import type { Storage } from '../storage/local-storage.ts';
 import { createUsers } from '../users.ts';
@@ -307,10 +308,60 @@ describe('Import Safety and Consistency', function () {
             assert.equal(await count('other-owner'), 1);
         });
 
-        it('attempts every rollback and reports failures without replacing the primary error', async () => {
+        it('keeps a copied file referenced by an edited import but removes the unreferenced copy', async () => {
+            const folder = await storage.ensureUserDirectory(testUserId);
+            const kept = 'a-edited.txt';
+            const orphan = 'b-orphan.txt';
+            const collision = 'z-collision.txt';
+            fs.writeFileSync(path.join(folder, collision), 'original');
+            const concurrent: Storage = {
+                ...storage,
+                async copyAttachment(ownerId, source, key) {
+                    if (key === collision) {
+                        const rows = await things.getAll(ownerId, { scope: 'active' }, 0, 10);
+                        const row = rows.find(row => row.content === 'edit me')!;
+                        await put(things, ownerId, row._id, { ...row, content: 'edited', expectedRevision: row.revision });
+                    }
+                    return storage.copyAttachment(ownerId, source, key);
+                }
+            };
+            await assert.rejects(importEntries(testUserId, [
+                attachmentEntry(kept, 'still live'), attachmentEntry(orphan, 'remove me'), attachmentEntry(collision, 'new'),
+                thingsJson([
+                    { content: 'edit me', attachments: [{ identifier: kept }] },
+                    { content: 'roll back', attachments: [{ identifier: orphan }, { identifier: collision }] }
+                ])
+            ], things, concurrent), { code: 'EEXIST' });
+            const remaining = await things.getAll(testUserId, { scope: 'active' }, 0, 10);
+            assert.deepEqual(remaining.map(row => row.content), ['edited']);
+            assert.equal(fs.readFileSync(path.join(folder, kept), 'utf8'), 'still live');
+            assert(!fs.existsSync(path.join(folder, orphan)));
+        });
+
+        it('stops file cleanup when live references cannot be checked', async () => {
+            const folder = await storage.ensureUserDirectory(testUserId);
+            const files = ['a-unverified.txt', 'b-unverified.txt', 'z-occupied.txt'];
+            fs.writeFileSync(path.join(folder, files[2]), 'original');
+            const lookupError = new Error('reference lookup unavailable');
+            const unavailable = { ...things, async hasReference() { throw lookupError; } };
+            await assert.rejects(importEntries(testUserId, [
+                ...files.map(key => attachmentEntry(key, key)),
+                thingsJson([{ content: 'note', attachments: files.map(identifier => ({ identifier })) }])
+            ], unavailable), (error: unknown) => {
+                assert(error instanceof Error && 'code' in error && error.code === 'EEXIST');
+                for (const key of files.slice(0, 2)) assert.equal(fs.readFileSync(path.join(folder, key), 'utf8'), key);
+                assert('cleanupErrors' in error && Array.isArray(error.cleanupErrors));
+                assert.deepEqual(error.cleanupErrors.map(item => item.error), [lookupError]);
+                return true;
+            });
+            assert.equal(await count(), 0);
+        });
+
+        it('attempts every safe rollback and reports failures without replacing the primary error', async () => {
             const userFolder = await storage.ensureUserDirectory(testUserId);
             const firstFile = 'a-rollback-fails.txt';
             const secondFile = 'b-rollback-succeeds.txt';
+            const referenced = 'c-live-after-failed-purge.txt';
             const existingFile = 'z-primary-collision.txt';
             const firstTarget = path.join(userFolder, firstFile);
             const secondTarget = path.join(userFolder, secondFile);
@@ -346,18 +397,20 @@ describe('Import Safety and Consistency', function () {
                 async purgeImported(userId, ids) {
                     assert.equal(userId, testUserId);
                     deletedIds = ids.slice();
+                    await things.purgeImported(userId, ids.slice(0, 1));
                     throw rollbackError;
                 }
             };
             try {
                 await assert.rejects(importEntries(testUserId, [
-                    attachmentEntry(firstFile, 'first'), attachmentEntry(secondFile, 'second'), attachmentEntry(existingFile, 'collision'),
+                    attachmentEntry(firstFile, 'first'), attachmentEntry(secondFile, 'second'),
+                    attachmentEntry(referenced, 'live'), attachmentEntry(existingFile, 'collision'),
                     thingsJson([
                         {
                             content: 'rollback one',
                             attachments: [{ identifier: firstFile }, { identifier: secondFile }, { identifier: existingFile }]
                         },
-                        { content: 'rollback two' }
+                        { content: 'rollback two', attachments: [{ identifier: referenced }] }
                     ])
                 ], failingThings, failingStorage), (error: unknown) => {
                     assert.equal(error, primaryError);
@@ -365,21 +418,23 @@ describe('Import Safety and Consistency', function () {
                     assert.equal(error.cause, primaryCause);
                     assert.match(error.message, /rollback\/cleanup incomplete/);
                     assert('cleanupErrors' in error && Array.isArray(error.cleanupErrors));
-                    assert.equal(error.cleanupErrors.length, 3);
+                    assert.equal(error.cleanupErrors.length, 4);
                     assert.equal(error.cleanupErrors[0].error, rollbackError);
                     assert.equal(error.cleanupErrors[1].error, fileRollbackError);
-                    assert.equal(error.cleanupErrors[2].error, tempCleanupError);
+                    assert.equal(error.cleanupErrors[2].target, referenced);
+                    assert.equal(error.cleanupErrors[3].error, tempCleanupError);
                     return true;
                 });
             } finally {
                 if (tempTarget) await storage.removeDirectory(tempTarget);
             }
             assert.equal(deletedIds.length, 2);
-            assert.deepEqual(copiedIdentifiers, [firstFile, secondFile, existingFile]);
+            assert.deepEqual(copiedIdentifiers, [firstFile, secondFile, referenced, existingFile]);
             assert(fs.existsSync(firstTarget));
             assert(!fs.existsSync(secondTarget));
+            assert.equal(fs.readFileSync(path.join(userFolder, referenced), 'utf8'), 'live');
             assert.equal(fs.readFileSync(existingTarget, 'utf8'), 'preserve primary file');
-            assert.equal(await count(), 2);
+            assert.equal(await count(), 1);
         });
 
         it('successfully imports notes and attachments and returns statistics', async () => {
