@@ -15,7 +15,7 @@
 
 ## Proposals
 
-- [Refactoring plan (中文)](REFACTOR_PLAN.md): pure TypeScript rules, Vue view boundaries, milestone checks, and the SQLite decision for a fresh installation. Not the current deployment contract.
+- [Refactoring plan (中文)](REFACTOR_PLAN.md): pure TypeScript rules, Vue view boundaries, MongoDB instance isolation, and milestone checks. Not the current deployment contract.
 
 ## Repository maintenance
 

@@ -30,9 +30,9 @@ Meemo currently uses Node.js/Express, Vue 3 + TypeScript, MongoDB, filesystem at
 
 ## Long-running refactor
 
-- **Scope**: When asked to implement the [plan](docs/REFACTOR_PLAN.md), follow its dependencies and acceptance criteria through the requested scope. A full run includes its tooling, tests, CI, documentation, isolated experiments and verification. A named subset stops at that subset. Do not stop at the first working slice or ask for routine phase approvals.
-- **Progress**: Start with the smallest useful check, then run the milestone checks. Fix failures at their source and rerun. If blocked, continue independent work; never mark missing evidence as a pass. Use the plan's SQLite decision gate, not a calendar deadline. Report a blocker when no safe work remains or a user decision is required.
-- **Git**: Commit verified slices locally. Push the independently releasable A phase (including T1) to `master` after its checks. Keep B1–B5 on a separate branch off the verified A baseline; merge and push to `master` only after the full B acceptance checks. Never publish a partial storage switch or force-push.
+- **Scope**: When asked to implement the [plan](docs/REFACTOR_PLAN.md), follow its dependencies and acceptance criteria through the requested scope. A full run retains MongoDB and includes the planned tooling, tests, CI, documentation and final integration checks. Do not add a second backend or a generic persistence framework. A named subset stops at that subset. Do not stop at the first working slice or ask for routine phase approvals.
+- **Progress**: Start with the smallest useful check, then run the milestone checks. Fix failures at their source and rerun. If blocked, continue independent work; never mark missing evidence as a pass. Report a blocker when no safe work remains or a user decision is required.
+- **Git**: Commit verified slices locally. Push to `master` after the requested scope passes its acceptance checks. For the full plan, complete the final integration checks first. Never force-push.
 - **Resume**: Maintain one local, untracked `.pi/tasks/meemo-refactor.md` when implementation begins. Overwrite at milestones, before interruption and during long jobs: scope, branch/HEAD, completed checks and evidence, pending changes, jobs, blockers and next action. On resume verify Git state, logs and exit status before repeating work. Keep secrets and local data out of checkpoints and build contexts.
 - **Resources**: On the 2-vCPU host, run at most two CPU-heavy jobs at once and serialize builds/integration. Background long jobs with reduced priority, capture PID, log and exit status, and continue other work. Starting a job is not passing its check.
 
@@ -47,10 +47,10 @@ Use targeted checks while editing; expand for shared contracts, builds and miles
 - **Frontend suite / bundle**: `npm --prefix web test` / `npm run build`
 - **Backend / Database / API**: `npm test` or `npm test -- src/test/<file>-test.js`. Use disposable test databases and attachment directories only. Until A1, unset `MEEMO_TEST_MONGODB_URL` and use the runner's temporary MongoDB container; never point destructive suites at an existing database.
 - **Deploy Script Check**: `bash -n deploy.sh && npx --no-install mocha src/test/deploy-test.js`
-- **Compose**: `npm run verify:integration` is included when implementing a milestone requiring it (B5) or when explicitly requested. First verify a unique disposable project, fresh volumes, isolated ports, test credentials and no production mounts, external services or shared resources. Scope teardown to that project. Otherwise skip heavy Compose for routine work.
+- **Compose**: `npm run verify:integration` is included in final acceptance of the full refactor or when explicitly requested. First verify a unique disposable project, fresh volumes, isolated ports, test credentials and no production mounts, external services or shared resources. Scope teardown to that project. Otherwise skip heavy Compose for routine work.
 
 ## Deployment
 
-- Refactoring targets a fresh installation, not historical data migration. Never treat this as authorization to discard existing databases, attachments, browser drafts or credentials.
+- Keep the existing MongoDB storage and deployment model. The refactor requires no database reset, data migration, account recreation or credential invalidation.
 - Production deployment, traffic changes, destructive migrations, credential changes and data removal outside disposable task resources require separate explicit authorization. For the current deployment use `./deploy.sh` only as authorized; shared MongoDB and other apps are out of scope.
 - Docs or test-only changes do not require rebuilding or redeploying.
