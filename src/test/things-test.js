@@ -89,6 +89,15 @@ describe('Things', function () {
             expect(tags[2]).to.equal('深度学习');
         });
 
+        it('extracts full-width hash, hyphenated, slash, and punctuated Chinese tags while ignoring code blocks', function () {
+            expect(extractTags('全角 ＃工作 ＃工作-计划 ＃项目/2026，测试')).to.eql(['工作', '工作-计划', '项目/2026']);
+            expect(extractTags('测试 #工作，还有 #学习。(#项目) #工作-计划 #工作/周报 #工作- 结束')).to.eql([
+                '工作', '学习', '项目', '工作-计划', '工作/周报', '工作'
+            ]);
+            expect(extractTags('Some code `#工作 ＃测试 #a-b` end')).to.eql([]);
+            expect(extractTags('```\n＃工作 #工作-计划\n```')).to.eql([]);
+        });
+
         it('succeeds with a tag starting with numbers', function () {
             var test = 'Hello #1337tag there!';
 
@@ -117,13 +126,26 @@ describe('Things', function () {
             expect(tags[0]).to.equal('tag');
         });
 
-        it('extract tags from urls ending with a tag in multiple urls', function () {
-            var test = 'Hello #tag there! more https://example.com/#11/52.5194/13.3456 tags foo  https://example.com/#11/52.5194/13.3456#bar';
+        it('ignores # fragments inside urls including multiple hashes and Chinese fragments', function () {
+            var test = 'Hello #tag there! more https://example.com/#11/52.5194/13.3456 tags foo https://example.com/#11/52.5194/13.3456#bar https://example.com/#工作-计划';
 
             var tags = extractTags(test);
-            expect(tags.length).to.equal(2);
-            expect(tags[0]).to.equal('tag');
-            expect(tags[1]).to.equal('bar');
+            expect(tags).to.eql(['tag']);
+        });
+
+        it('handles all Codex Markdown context counterexamples without corrupting tags or structure', function () {
+            expect(extractTags('＃ 标题\n    #工作')).to.eql(['工作']);
+            expect(extractTags('＃work\n\n    ＃work')).to.eql(['work']);
+            expect(extractTags('#work https://example.com/x#work?y=1')).to.eql(['work']);
+            expect(extractTags('https://example.com/#工作-计划')).to.eql([]);
+            expect(extractTags('#work [doc](url(foo)#work)')).to.eql(['work']);
+            expect(extractTags('<a href="#工作">查看</a> #工作')).to.eql(['工作']);
+            expect(extractTags('[[笔记 ＃工作]]')).to.eql([]);
+            expect(extractTags('# Heading #t1\r\n\r\n> Quote #t2\r\n\r\n    #code\r\n\r\n#t3')).to.eql(['t1', 't2', 't3']);
+            expect(logic.deriveContentFields('[plan#123.txt]', [
+                { fileName: 'plan#123.txt', identifier: 'id-1', type: logic.TYPE_UNKNOWN }
+            ]).tags).to.eql([]);
+            expect(extractTags('#1' + '/1'.repeat(35000))).to.eql([]);
         });
 
         it('succeeds for tags starting with other tags', function () {
@@ -255,6 +277,77 @@ describe('Things', function () {
             expect(result).to.contain('![/api/files/' + USER_ID + '/' + thing._id + '/ident-diagram.png]');
             expect(result).to.contain('[#work](#search?#work)');
         });
+
+        it('renders Chinese tags followed by punctuation, full-width hash, hyphen, and slash without corrupting overlapping tags or protected spans', function () {
+            var content = '测试 #工作，还有 #学习。＃全角 #工作-计划 #工作/周报 #work #search #工作计划 `#工作` [link](#工作)';
+            var thing = {
+                tags: extractTags(content),
+                externalContent: [],
+                attachments: [],
+                content: content
+            };
+            var result = logic.facelift(USER_ID, thing);
+            expect(result).to.equal(
+                '测试 [#工作](#search?#工作)，还有 [#学习](#search?#学习)。[#全角](#search?#全角) [#工作-计划](#search?#工作-计划) [#工作/周报](#search?#工作/周报) [#work](#search?#work) [#search](#search?#search) [#工作计划](#search?#工作计划) `#工作` [link](#工作)'
+            );
+        });
+
+        it('preserves URLs, attachments, HTML attrs, indented code, nested parens, WikiLinks, and placeholder text in facelift', function () {
+            var noteWithUrl = '＃ 标题\n    #工作\n\n    ＃工作\n#work https://example.com/x#work?y=1\nhttps://example.com/#工作-计划\n#work [doc](url(foo)#work)\n<a href="#工作">查看</a>\n[[笔记 ＃工作]]\n#foo @@PROTECTED_SPAN_0@@ `text`';
+            var derived = logic.deriveContentFields(noteWithUrl);
+            var rendered = logic.facelift(USER_ID, {
+                _id: 'note-ctx',
+                content: noteWithUrl,
+                tags: derived.tags,
+                externalContent: derived.externalContent,
+                attachments: []
+            });
+            expect(rendered).to.contain('＃ 标题\n    [#工作](#search?#工作)');
+            expect(rendered).to.contain('\n    ＃工作\n');
+            expect(rendered).to.contain('(https://example.com/x#work?y=1)');
+            expect(rendered).to.contain('https://example.com/#%E5%B7%A5%E4%BD%9C-%E8%AE%A1%E5%88%92');
+            expect(rendered).to.contain('[doc](url(foo)#work)');
+            expect(rendered).to.contain('<a href="#工作">查看</a>');
+            expect(rendered).to.contain('[[笔记 ＃工作]]');
+            expect(rendered).to.contain('[#foo](#search?#foo) @@PROTECTED_SPAN_0@@ `text`');
+
+            var attContent = '[plan#123.txt]';
+            var attRendered = logic.facelift(USER_ID, {
+                _id: 'note-att',
+                content: attContent,
+                tags: logic.deriveContentFields(attContent, [
+                    { fileName: 'plan#123.txt', identifier: 'id-1', type: logic.TYPE_UNKNOWN }
+                ]).tags,
+                externalContent: [],
+                attachments: [{ fileName: 'plan#123.txt', identifier: 'id-1', type: logic.TYPE_UNKNOWN }]
+            });
+            expect(attRendered).to.equal('[id-1](/api/files/' + USER_ID + '/note-att/id-1)');
+        });
+
+        it('handles overlong tags and adversarial unclosed brackets in linear time without throwing', function () {
+            var overlong = '#1' + '/1'.repeat(35000);
+            var overlongDerived = logic.deriveContentFields(overlong);
+            expect(overlongDerived.tags).to.eql([]);
+            expect(logic.facelift(USER_ID, {
+                _id: 'note-long',
+                content: overlong,
+                tags: overlongDerived.tags,
+                externalContent: [],
+                attachments: []
+            })).to.equal(overlong);
+
+            var adversarial = '#work ' + '[x'.repeat(24000);
+            var start = Date.now();
+            var advRendered = logic.facelift(USER_ID, {
+                _id: 'note-adv',
+                content: adversarial,
+                tags: ['work'],
+                externalContent: [],
+                attachments: []
+            });
+            expect(Date.now() - start).to.be.below(200);
+            expect(advRendered).to.contain('[#work](#search?#work) [x');
+        });
     });
 
     describe('HTTP /api/things and shared note routes', function () {
@@ -318,6 +411,117 @@ describe('Things', function () {
 
             var filtered = await aliceAgent.get('/api/things').query({ filter: '置顶 #roadmap' }).expect(200);
             expect(filtered.body.things.map(function (t) { return t._id; })).to.eql([sticky.body.thing._id]);
+        });
+
+        it('creates and searches distinct Chinese, full-width, compound, and extended-Latin tag notes accurately', async function () {
+            var nWork = (await aliceAgent.post('/api/things').send({ content: '需求整理 #工作，测试' }).expect(201)).body.thing._id;
+            var nHyphen = (await aliceAgent.post('/api/things').send({ content: '排期 #工作-计划' }).expect(201)).body.thing._id;
+            var nSlash = (await aliceAgent.post('/api/things').send({ content: '总结 #工作/周报' }).expect(201)).body.thing._id;
+            var nFull = (await aliceAgent.post('/api/things').send({ content: '输入法 ＃全角标签' }).expect(201)).body.thing._id;
+            var nLatin = (await aliceAgent.post('/api/things').send({ content: '拉丁 ＃é ＃Ü-Ö' }).expect(201)).body.thing._id;
+            await aliceAgent.post('/api/things').send({ content: '这是工作计划和周报' }).expect(201);
+
+            var expectations = [
+                ['#工作', [nWork]],
+                ['＃工作。', [nWork]],
+                ['#工作-计划', [nHyphen]],
+                ['#工作/周报', [nSlash]],
+                ['＃全角标签', [nFull]],
+                ['＃é', [nLatin]],
+                ['＃Ü-Ö', [nLatin]]
+            ];
+            for (var i = 0; i < expectations.length; i++) {
+                var filter = expectations[i][0];
+                var expectedIds = expectations[i][1];
+                var res = await aliceAgent.get('/api/things').query({ filter: filter }).expect(200);
+                expect(res.body.things.map(function (t) { return t._id; })).to.eql(expectedIds);
+            }
+        });
+
+        it('backfills realistic legacy tags idempotently without clobbering concurrent edits or metadata', async function () {
+            var thingsDb = require('../database/things.js');
+            var ObjectId = require('mongodb').ObjectId;
+            var legacyId = new ObjectId('000000000000000000000301');
+            var concurrentId = new ObjectId('000000000000000000000302');
+            var legacyModifiedAt = 1700000000000;
+            try {
+                await thingsDb.getUnifiedCollection().insertOne({
+                    _id: legacyId,
+                    ownerId: 'legacy-tag-owner',
+                    content: '历史 #工作-计划 #工作-计划',
+                    tags: ['工作', '工作'],
+                    attachments: [],
+                    externalContent: [],
+                    createdAt: legacyModifiedAt,
+                    modifiedAt: legacyModifiedAt,
+                    public: false,
+                    shared: false,
+                    archived: false,
+                    sticky: false,
+                    revision: 3
+                });
+
+                var updatedFirst = await logic.reindexTags();
+                expect(updatedFirst).to.equal(1);
+
+                var doc = await thingsDb.getUnifiedCollection().findOne({ _id: legacyId });
+                expect(doc.tags).to.eql(['工作-计划', '工作-计划']);
+                expect(doc.revision).to.equal(3);
+                expect(doc.modifiedAt).to.equal(legacyModifiedAt);
+
+                var updatedSecond = await logic.reindexTags();
+                expect(updatedSecond).to.equal(0);
+
+                // Concurrent content edit between read and bulkWrite must not be overwritten with stale tags.
+                await thingsDb.getUnifiedCollection().insertOne({
+                    _id: concurrentId,
+                    ownerId: 'legacy-tag-owner',
+                    content: '#old-plan',
+                    tags: ['old'],
+                    attachments: [],
+                    externalContent: [],
+                    createdAt: legacyModifiedAt,
+                    modifiedAt: legacyModifiedAt,
+                    public: false,
+                    shared: false,
+                    archived: false,
+                    sticky: false,
+                    revision: 1
+                });
+
+                var originalCollectionFn = config.db.collection;
+                var collection = thingsDb.getUnifiedCollection();
+                var originalBulkWrite = collection.bulkWrite;
+                var intercepted = false;
+                collection.bulkWrite = async function (ops, options) {
+                    intercepted = true;
+                    await originalCollectionFn.call(config.db, 'things').updateOne(
+                        { _id: concurrentId },
+                        { $set: { content: 'edited', tags: [], revision: 2 } }
+                    );
+                    return originalBulkWrite.call(collection, ops, options);
+                };
+                config.db.collection = function (name) {
+                    if (name === 'things') return collection;
+                    return originalCollectionFn.call(config.db, name);
+                };
+                var concurrentUpdated;
+                try {
+                    concurrentUpdated = await logic.reindexTags();
+                } finally {
+                    config.db.collection = originalCollectionFn;
+                    collection.bulkWrite = originalBulkWrite;
+                }
+                expect(intercepted).to.be(true);
+                expect(concurrentUpdated).to.equal(0);
+
+                var concurrentDoc = await collection.findOne({ _id: concurrentId });
+                expect(concurrentDoc.content).to.equal('edited');
+                expect(concurrentDoc.tags).to.eql([]);
+                expect(concurrentDoc.revision).to.equal(2);
+            } finally {
+                await thingsDb.getUnifiedCollection().deleteMany({ _id: { $in: [legacyId, concurrentId] } });
+            }
         });
 
         it('serves shared notes on GET /api/public/shared/things/:thingId while blocking non-shared notes', async function () {

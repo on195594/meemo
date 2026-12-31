@@ -450,12 +450,54 @@ async function purgeImported(userId, thingIds) {
     }
 }
 
+function sameTagList(a, b) {
+    if (a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) return false;
+    }
+    return true;
+}
+
+async function reindexTags(deriveTags) {
+    var collection = getUnifiedCollection();
+    var cursor = collection.find(
+        { content: { $regex: '[#\uff03]' } },
+        { projection: { _id: 1, content: 1, tags: 1, attachments: 1 } }
+    );
+    var ops = [];
+    var updated = 0;
+
+    for await (var doc of cursor) {
+        var currentTags = Array.isArray(doc.tags) ? doc.tags : [];
+        var nextTags = deriveTags(doc.content, doc.attachments);
+        if (sameTagList(currentTags, nextTags)) continue;
+        ops.push({
+            updateOne: {
+                filter: { _id: doc._id, content: doc.content },
+                update: { $set: { tags: nextTags } }
+            }
+        });
+        if (ops.length >= IMPORT_BATCH_SIZE) {
+            var batchResult = await collection.bulkWrite(ops, { ordered: false });
+            updated += (batchResult && batchResult.modifiedCount) || 0;
+            ops = [];
+        }
+    }
+
+    if (ops.length > 0) {
+        var finalResult = await collection.bulkWrite(ops, { ordered: false });
+        updated += (finalResult && finalResult.modifiedCount) || 0;
+    }
+    return updated;
+}
+
 module.exports = {
     getAll: getAll,
     encodeCursor: encodeCursor,
     isValidCursor: isValidCursor,
     getExportRows: getExportRows,
     getTagUsage: getTagUsage,
+    reindexTags: reindexTags,
     getSummaries: getSummaries,
     getSnapshot: getSnapshot,
     getSnapshots: getSnapshots,

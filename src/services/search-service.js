@@ -1,5 +1,7 @@
 'use strict';
 
+var tagsUtil = require('../tags.js');
+
 function escapeRegExp(value) {
     return value.replace(/[\-\[\]\/\{\}\(\)\*\+\?\.\\\^\$\|]/g, '\\$&');
 }
@@ -31,6 +33,17 @@ function sanitizeTextQuery(textWords) {
     return raw;
 }
 
+function pushTagConditions(word, target) {
+    var extracted = tagsUtil.extractTagsFromText(word);
+    var seen = new Set();
+    for (var i = 0; i < extracted.length; i++) {
+        var tag = extracted[i];
+        if (seen.has(tag)) continue;
+        seen.add(tag);
+        target.push({ tags: tag });
+    }
+}
+
 /**
  * Builds a MongoDB query filter from a user query string.
  *
@@ -50,27 +63,22 @@ function buildSearchFilter(filterStr, mode) {
     var words = parseTokens(filterStr);
     if (!words.length) return null;
 
-    var WORD_CHAR_PATTERN = /[a-zA-Z0-9_\u4e00-\u9fa5\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]/;
-
     if (mode === 'text') {
         var tagConditions = [];
         var textWords = [];
         words.forEach(function (word) {
-            if (word.startsWith('#')) {
-                var tag = word.replace(/^#+/, '');
-                if (WORD_CHAR_PATTERN.test(tag)) {
-                    tagConditions.push({ tags: tag.toLowerCase() });
-                }
+            if (tagsUtil.TAG_PREFIX_RE.test(word)) {
+                pushTagConditions(word, tagConditions);
                 return;
             }
 
-            if (!WORD_CHAR_PATTERN.test(word)) {
+            if (!tagsUtil.WORD_CHAR_PATTERN.test(word)) {
                 return;
             }
 
             if (word.startsWith('-')) {
                 var termAfterHyphen = word.replace(/^-+/, '');
-                if (!WORD_CHAR_PATTERN.test(termAfterHyphen)) {
+                if (!tagsUtil.WORD_CHAR_PATTERN.test(termAfterHyphen)) {
                     return;
                 }
             }
@@ -81,7 +89,7 @@ function buildSearchFilter(filterStr, mode) {
         var conditions = tagConditions.slice();
         if (textWords.length > 0) {
             var searchStr = sanitizeTextQuery(textWords);
-            if (searchStr && WORD_CHAR_PATTERN.test(searchStr)) {
+            if (searchStr && tagsUtil.WORD_CHAR_PATTERN.test(searchStr)) {
                 conditions.push({ $text: { $search: searchStr } });
             }
         }
@@ -89,32 +97,28 @@ function buildSearchFilter(filterStr, mode) {
         return conditions.length === 1 ? conditions[0] : { $and: conditions };
     }
 
-    var validWords = words.filter(function (word) {
-        return WORD_CHAR_PATTERN.test(word);
-    });
-    if (!validWords.length) return null;
-
-    var wordConditions = validWords.map(function (word) {
-        if (word.startsWith('#') && word.length > 1) {
-            var tagOnly = word.replace(/^#+/, '');
-            if (WORD_CHAR_PATTERN.test(tagOnly)) {
-                return { tags: tagOnly.toLowerCase() };
-            }
+    var wordConditions = [];
+    words.forEach(function (word) {
+        if (tagsUtil.TAG_PREFIX_RE.test(word)) {
+            pushTagConditions(word, wordConditions);
+            return;
         }
+        if (!tagsUtil.WORD_CHAR_PATTERN.test(word)) return;
         var pattern = word;
         if (pattern.startsWith('"') && pattern.endsWith('"') && pattern.length >= 2) {
             pattern = pattern.slice(1, -1);
         } else {
             pattern = pattern.replace(/^"+|"+$/g, '');
         }
-        return {
+        wordConditions.push({
             $or: [
                 { content: { $regex: escapeRegExp(pattern), $options: 'i' } },
                 { tags: pattern.toLowerCase() }
             ]
-        };
+        });
     });
 
+    if (!wordConditions.length) return null;
     return wordConditions.length === 1 ? wordConditions[0] : { $and: wordConditions };
 }
 

@@ -243,22 +243,32 @@ export function highlightKeyword(html: string, keyword: string): string {
   }
 
   // Collect individual terms: "#tag word" → ["tag", "word"]
-  // Also extract [[target]] or [[target|label]] and support multi-delimiter
-  const tokens = keyword.trim().match(/\[\[[^\]\n]+\]\]|[^\s,，、；;]+/g) || [];
-  const terms = tokens
-    .map((t) => {
-      let term = t.trim();
-      if (term.startsWith('[[') && term.endsWith(']]')) {
-        term = term.slice(2, -2).trim();
-        if (term.includes('|')) {
-          term = term.split('|')[0].trim();
-        }
-      } else if (term.startsWith('#')) {
-        term = term.slice(1).trim();
+  // Match backend query parsing: unwrap quotes/wikilinks first, then normalize tag prefixes.
+  const tagWordChar = '\\u00C0-\\u017Fa-zA-Z0-9\\u4e00-\\u9fa5\\u3040-\\u309f\\u30a0-\\u30ff\\uac00-\\ud7af_';
+  const tagTokenRe = new RegExp(`[#\uff03]([${tagWordChar}]+(?:[-/][${tagWordChar}]+)*)`, 'g');
+  const tagPrefixRe = /^[#\uff03]+/;
+  const tokens = keyword.trim().match(/"[^"]+"|\[\[[^\]\n]+\]\]|[^\s,，、；;]+/g) || [];
+  const terms: string[] = [];
+  for (const raw of tokens) {
+    let term = raw.trim();
+    if (term.startsWith('[[') && term.endsWith(']]')) {
+      term = term.slice(2, -2).trim();
+      if (term.includes('|')) {
+        term = term.split('|')[0].trim();
       }
-      return term;
-    })
-    .filter(Boolean);
+    } else if (term.startsWith('"') && term.endsWith('"') && term.length >= 2) {
+      term = term.slice(1, -1).trim();
+    }
+    if (tagPrefixRe.test(term)) {
+      tagTokenRe.lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while ((match = tagTokenRe.exec(term)) !== null) {
+        terms.push(match[1]);
+      }
+    } else if (term) {
+      terms.push(term);
+    }
+  }
   if (!terms.length) return html;
   // Sort longer terms first so alternation prioritizes longer matches
   terms.sort((a, b) => b.length - a.length);

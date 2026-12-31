@@ -154,6 +154,14 @@ describe('highlightKeyword', () => {
     expect(highlighted).toContain('<mark>docker</mark>');
   });
 
+  it('strips full-width hash and normalizes compound, chained, punctuated, and wikilink tag terms when highlighting', () => {
+    const html = '<p>记录 工作 与 工作-计划 的进展</p>';
+    expect(highlightKeyword(html, '＃工作 #工作-计划')).toBe('<p>记录 <mark>工作</mark> 与 <mark>工作-计划</mark> 的进展</p>');
+    expect(highlightKeyword('<p>记录 工作 和 学习</p>', '#工作#学习')).toBe('<p>记录 <mark>工作</mark> 和 <mark>学习</mark></p>');
+    expect(highlightKeyword('<p>这是 工作 内容</p>', '＃工作。')).toBe('<p>这是 <mark>工作</mark> 内容</p>');
+    expect(highlightKeyword('<p>查看 <a class="wikilink">工作</a></p>', '[[＃工作|计划]]')).toBe('<p>查看 <a class="wikilink"><mark>工作</mark></a></p>');
+  });
+
   it('highlights multi-word wikilinks and extracts target from aliased wikilinks', () => {
     const html = '<p>Check <a class="wikilink" href="/?q=Architecture%20Design">Architecture Design</a> and API Guide</p>';
     const highlighted = highlightKeyword(html, '[[Architecture Design]] [[API Guide|API 手册]]');

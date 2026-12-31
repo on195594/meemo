@@ -91,6 +91,26 @@ describe('MongoDB $text Full-Text Index and Search (Task 3)', function () {
             expect(search.buildSearchFilter('-negation hello', 'text')).to.eql({ $text: { $search: '-negation hello' } });
             expect(search.buildSearchFilter('#', 'regex')).to.be(null);
             expect(search.buildSearchFilter('!!!', 'regex')).to.be(null);
+            expect(search.buildSearchFilter('＃', 'regex')).to.be(null);
+            expect(search.buildSearchFilter('＃', 'text')).to.be(null);
+        });
+
+        it('supports full-width hash prefix, extended Latin, compound tags, and punctuation normalization in both modes', function () {
+            var cases = [
+                ['＃工作', { tags: '工作' }],
+                ['＃é', { tags: 'é' }],
+                ['＃Ü-Ö', { tags: 'ü-ö' }],
+                ['#工作-计划', { tags: '工作-计划' }],
+                ['#工作/周报', { tags: '工作/周报' }],
+                ['＃工作。', { tags: '工作' }],
+                ['＃工作-', { tags: '工作' }],
+                ['[[＃工作|计划]]', { tags: '工作' }],
+                ['#工作#学习', { $and: [{ tags: '工作' }, { tags: '学习' }] }]
+            ];
+            cases.forEach(function (pair) {
+                expect(search.buildSearchFilter(pair[0], 'regex')).to.eql(pair[1]);
+                expect(search.buildSearchFilter(pair[0], 'text')).to.eql(pair[1]);
+            });
         });
 
         it('splits regex search by multi-delimiters, wikilinks, and escapes metacharacters', function () {

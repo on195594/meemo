@@ -163,10 +163,11 @@ async function insertImportedData(userId, data, state) {
         var createdAt = normalizeTimestamp(thing.createdAt, Date.now());
         var modifiedAt = normalizeTimestamp(thing.modifiedAt, createdAt);
 
+        var attachments = Array.isArray(thing.attachments) ? thing.attachments : [];
         return {
             content: thing.content,
-            tags: thingService.deriveContentFields(thing.content).tags,
-            attachments: Array.isArray(thing.attachments) ? thing.attachments : [],
+            tags: thingService.deriveContentFields(thing.content, attachments).tags,
+            attachments: attachments,
             externalContent: Array.isArray(thing.externalContent) ? thing.externalContent : [],
             createdAt: createdAt,
             modifiedAt: modifiedAt,

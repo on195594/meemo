@@ -219,6 +219,45 @@ describe('NoteCard behavior', () => {
     expect(wrapper.emitted('tagClick')).toEqual([['work']]);
   });
 
+  it('decodes percent-encoded Chinese, hyphenated, slash, and umlaut tag chips on click', async () => {
+    const wrapper = mount(NoteCard, {
+      props: {
+        thing: note({
+          content: '#工作 #工作-计划 #工作/周报 #küche',
+          richContent: '[#工作](#search?#工作) [#工作-计划](#search?#工作-计划) [#工作/周报](#search?#工作/周报) [#küche](#search?#küche)',
+        }),
+      },
+    });
+
+    const links = wrapper.findAll('a[href^="#search?#"]');
+    expect(links).toHaveLength(4);
+    for (const link of links) {
+      await link.trigger('click');
+    }
+
+    expect(wrapper.emitted('tagClick')).toEqual([
+      ['工作'],
+      ['工作-计划'],
+      ['工作/周报'],
+      ['küche'],
+    ]);
+  });
+
+  it('ignores click when a tag chip href contains invalid percent-encoding', async () => {
+    const wrapper = mount(NoteCard, {
+      props: {
+        thing: note({
+          content: 'Malformed',
+          richContent: '[#bad](#search?#%FF)',
+        }),
+      },
+    });
+
+    await wrapper.get('a[href^="#search?#"]').trigger('click');
+
+    expect(wrapper.emitted('tagClick')).toBeUndefined();
+  });
+
   it('emits wikilinkClick when a wikilink anchor inside markdown is clicked', async () => {
     const wrapper = mount(NoteCard, {
       props: {

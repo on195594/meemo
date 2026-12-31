@@ -71,7 +71,12 @@ export function useNoteBodyInteraction(options: {
     const href = anchor.getAttribute('href') || '';
     if (href.startsWith('#search?#')) {
       event.preventDefault();
-      const tag = href.replace('#search?#', '').trim();
+      let tag: string;
+      try {
+        tag = decodeURIComponent(href.slice('#search?#'.length)).trim();
+      } catch {
+        return;
+      }
       if (tag) options.onTag(tag);
     }
   }
